@@ -5,6 +5,8 @@
 **Status:** Submitted for independent re-review. **Phase 1 still blocked.**  
 **Scope:** Resolve Phase 0 blockers only — integrated OpenEvolve↔MPE2 feasibility, fail-closed isolation, outcome semantics, reproducibility.
 
+**Content commit:** `15f7703` (full SHA in `artifacts/phase0_1/PHASE0_1_SHA.txt`).
+
 Architecture remains frozen (v1.2). CoAgentics unmodified.
 
 ---
