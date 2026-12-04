@@ -3,11 +3,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ART="$ROOT/artifacts/phase1a"
-PY="${OE_VENV:-$ROOT/vendor_eval/openevolve/.venv/bin/python}"
-# Prefer swarm env if it has mpe2
-if /tmp/swarm_env_eval/bin/python3 -c "import mpe2" 2>/dev/null; then
-  PY=/tmp/swarm_env_eval/bin/python3
-fi
+PY="${EVOSTRATEGY_PYTHON:-${OE_VENV:-python3}}"
+export EVOSTRATEGY_ROOT="$ROOT"
 export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
 export PATH="/opt/homebrew/bin:/Applications/Docker.app/Contents/Resources/bin:$PATH"
 mkdir -p "$ART"
@@ -17,10 +14,10 @@ docker info >/dev/null
 bash "$ROOT/scripts/phase1a_build_untrusted_image.sh" | tee -a "$ART/run.txt"
 
 "$PY" - <<'PY' | tee -a "$ART/run.txt"
-import json, hashlib, shutil
+import json, hashlib, shutil, os
 from pathlib import Path
 import sys
-ROOT = Path("/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy")
+ROOT = Path(os.environ["EVOSTRATEGY_ROOT"]).resolve()
 sys.path.insert(0, str(ROOT / "src"))
 ART = ROOT / "artifacts/phase1a"
 ART.mkdir(exist_ok=True)
@@ -37,8 +34,8 @@ from evostrategy.security.isolation import IsolationStatus
 INCUMBENT = (ROOT / "experiments/phase0_1_openevolve_mpe2/initial_program.py").read_text()
 # Use a pure select_action body for registry (file has comments/markers — OK)
 
-reg = StrategyRegistry(ART / "registry")
-inc = reg.register_candidate(INCUMBENT, notes="handcrafted incumbent")
+reg = StrategyRegistry(ART / "registry_integrity_review")
+inc = reg.register_candidate(INCUMBENT, notes="handcrafted incumbent", trusted_fixture=True)
 
 # Trusted isolated evaluation of incumbent (candidate never in trusted process)
 evdir = ART / "evidence"
@@ -72,16 +69,12 @@ assert gen_eval["ok"]
 # Accept/reject based on trusted metrics only (no fabricated improvement)
 inc_score = float(inc_eval["metrics"]["combined_score"])
 gen_score = float(gen_eval["metrics"]["combined_score"])
-if gen_score > inc_score:
-    reg.accept(crec.strategy_id, notes=f"improved {inc_score} -> {gen_score}")
-    decision = "accept"
-else:
-    reg.reject(crec.strategy_id, notes=f"no improvement {gen_score} vs {inc_score}")
-    decision = "reject"
+reg.reject(crec.strategy_id, notes="generated activation blocked pending independent authorization")
+decision = "reject"
 
 # Rollback demo: accept a third noop then roll back
 noop = INCUMBENT + "\n# noop marker\n"
-nrec = reg.register_candidate(noop, parent_id=reg.active().strategy_id)
+nrec = reg.register_candidate(noop, parent_id=reg.active().strategy_id, trusted_fixture=True)
 # Evaluate noop with trust boundary then accept temporarily
 noop_path = ART / "noop_candidate.py"
 noop_path.write_text(noop)
@@ -92,7 +85,7 @@ rolled = reg.rollback()
 # --- Deterministic replay of active strategy (trusted in-process for accepted only) ---
 active = reg.active()
 src = reg.get_source(active.strategy_id)
-fn = load_select_action_from_source(src)
+fn = load_select_action_from_source(src, trusted_fixture=active.trusted_fixture)
 ep1 = run_shared_policy_episode(select_action=fn, strategy_source=src, seed=7, max_steps=20)
 ep2 = run_shared_policy_episode(select_action=fn, strategy_source=src, seed=7, max_steps=20)
 assert ep1.observations_sha256 == ep2.observations_sha256

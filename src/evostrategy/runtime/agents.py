@@ -49,7 +49,7 @@ def run_shared_policy_episode(
     max_steps: int = 25,
     env_name: str = "mpe2.simple_tag_v4",
 ) -> EpisodeRecord:
-    """Trusted in-process rollout for already-accepted / handcrafted strategies."""
+    """Host rollout for explicitly reviewed trusted fixture callables only."""
     from mpe2 import simple_tag_v4
 
     env = simple_tag_v4.parallel_env(max_cycles=max_steps)
@@ -100,7 +100,13 @@ def run_shared_policy_episode(
     )
 
 
-def load_select_action_from_source(source: str) -> SelectAction:
+def load_select_action_from_source(
+    source: str, *, trusted_fixture: bool = False
+) -> SelectAction:
+    """Only the exact reviewed handcrafted fixture may execute in the host."""
+    approved = "35f06a0177f14f043595415e0275b755e4d07c842ce3ec6594900c04d82108eb"
+    if not trusted_fixture or hashlib.sha256(source.encode("utf-8")).hexdigest() != approved:
+        raise PermissionError("Host execution is restricted to the explicitly reviewed fixture")
     ns: dict = {}
     exec(compile(source, "<strategy>", "exec"), ns, ns)
     if "select_action" not in ns:
