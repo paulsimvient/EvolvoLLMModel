@@ -1,9 +1,12 @@
-"""Harmless denial tests for the review-stage generated-code execution hold."""
+"""Harmless denial tests for the review-stage generated-code execution hold.
+
+Administrative CI installs no scientific packages. Hold enforcement is verified
+via launchers, the isolation gate, and source inspection of the evaluator entry.
+"""
 from __future__ import annotations
 
 import subprocess
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -33,19 +36,21 @@ class ExecutionHoldTests(unittest.TestCase):
 
         with self.assertRaises(IsolationUnavailableError) as ctx:
             require_isolation_for_untrusted(trusted_fixture=False)
-        self.assertIn("disabled", str(ctx.exception).lower())
+        msg = str(ctx.exception).lower()
+        self.assertIn("disabled", msg)
+        # Must not require Docker probing to deny.
+        self.assertIn("runtime-integrity", msg)
 
-    def test_evaluate_candidate_refuses_under_hold(self):
-        sys.path.insert(0, str(ROOT / "src"))
-        from evostrategy.evaluation.trusted_mpe2 import evaluate_candidate_file
-        from evostrategy.security.isolation import IsolationUnavailableError
-
-        with tempfile.TemporaryDirectory() as tmp:
-            cand = Path(tmp) / "c.py"
-            cand.write_text(
-                "def select_action(observation, memory, available_actions, rng):\n"
-                "    return int(available_actions[0]), dict(memory or {})\n",
-                encoding="utf-8",
-            )
-            with self.assertRaises(IsolationUnavailableError):
-                evaluate_candidate_file(cand, seeds=[0], max_steps=1)
+    def test_trusted_evaluator_entry_requires_hold_gate(self):
+        """SOURCE_INSPECTED: evaluator calls the hold before env/worker work."""
+        src = (ROOT / "src" / "evostrategy" / "evaluation" / "trusted_mpe2.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("require_isolation_for_untrusted", src)
+        # Gate must appear before episode execution helper usage in evaluate_candidate_file.
+        eval_fn = src.split("def evaluate_candidate_file", 1)[1]
+        gate_at = eval_fn.find("require_isolation_for_untrusted")
+        episode_at = eval_fn.find("run_trusted_episode")
+        self.assertGreaterEqual(gate_at, 0)
+        self.assertGreaterEqual(episode_at, 0)
+        self.assertLess(gate_at, episode_at)
