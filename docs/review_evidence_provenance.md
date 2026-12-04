@@ -33,9 +33,17 @@ Prefer a detached OpenPGP signature over the exact archival review record bytes.
 
 Retain the original record and detached signature as separate objects; do not alter a historical record to add a signature or generate a surrogate reviewer identity. Unsigned, invalid, unknown-key, or otherwise unverified evidence remains explicitly unverified. No signature is generated or claimed in this revision. Do not place private signing keys or credentials in Git or CI.
 
+## Local GnuPG / Git verification (this assignment)
+
+Commands: `git verify-commit <sha>` using GnuPG 2.4.8.
+
+Observed for `60bdfe23`, `baecd00`, `31e1f2c6`, and `9e0c58de`: **unsigned** (no signature material presented to GnuPG). Classification: `AUTHENTICATION_OUTSTANDING`. No substitute reviewer identity was generated. Private keys were not created or committed.
+
+Raw log: `artifacts/review/tooling/git_gpg_verify.txt`.
+
 ## Disposition
 
-Administrative CI: observed success. Review evidence authenticity: not established. Full Phase 1A acceptance: withheld. Execution hold remains unchanged. No automatic recovery, deployment, or activation is permitted by this document.
+Administrative CI at baseline `60bdfe23`: observed success (run 47422554760). Review evidence authenticity: not established. Full Phase 1A acceptance: withheld. Execution hold remains unchanged. No automatic recovery, deployment, or activation is permitted by this document.
 
 References:
 - Git verification documentation: https://git-scm.com/docs/git-verify-commit

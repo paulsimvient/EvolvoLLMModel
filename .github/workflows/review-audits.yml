@@ -17,7 +17,12 @@ jobs:
       fail-fast: false
       matrix:
         python: ['3.12', '3.13']
-        suite: [test_review_manifest.py, test_review_registry.py]
+        suite:
+          - test_review_manifest.py
+          - test_review_registry.py
+          - test_review_cli_errors.py
+          - test_review_filesystem.py
+          - test_execution_hold.py
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +35,7 @@ jobs:
           REVIEW_SUITE: ${{ matrix.suite }}
         run: |
           python --version
+          git rev-parse HEAD
           python -m unittest discover -s tests -p "$REVIEW_SUITE" -v
       - name: Record scope of verification
         if: always()

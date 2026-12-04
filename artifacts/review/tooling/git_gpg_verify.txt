@@ -1,0 +1,17 @@
+gpg=gpg (GnuPG) 2.4.8
+=== verify-commit 60bdfe2398227976f1b17f2e90111e9b90cceb72 ===
+commit=60bdfe2398227976f1b17f2e90111e9b90cceb72
+author=Paul Cummings <paulsimvient@gmail.com>
+unsigned_unless_gpg_shows_below
+=== verify-commit baecd00a2e20a49d84a936de4d5f53adf1c8501f ===
+commit=baecd00a2e20a49d84a936de4d5f53adf1c8501f
+author=Paul Cummings <paulcummings@mac.myfiosgateway.com>
+unsigned_unless_gpg_shows_below
+=== verify-commit 31e1f2c6abbe757524e617b1174dbc7f09679c4f ===
+commit=31e1f2c6abbe757524e617b1174dbc7f09679c4f
+author=Paul Cummings <paulsimvient@gmail.com>
+unsigned_unless_gpg_shows_below
+=== verify-commit 9e0c58de97baf8b772855793e8b16ecc951a0a1a ===
+commit=9e0c58de97baf8b772855793e8b16ecc951a0a1a
+author=Paul Cummings <paulsimvient@gmail.com>
+unsigned_unless_gpg_shows_below
