@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import inspect
 import pytest
 from pathlib import Path
 
@@ -22,7 +23,7 @@ def select_action(observation, memory, available_actions, rng):
     return int(available_actions[0]), memory
 
 
-POLICY = "reviewed inert test fixture"
+POLICY = inspect.getsource(select_action)
 
 
 
