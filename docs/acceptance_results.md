@@ -55,7 +55,7 @@ for s in test_review_manifest.py test_review_registry.py test_review_cli_errors.
 done
 ```
 
-Prior baseline CI for `60bdfe23`: run [47422554760](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47422554760) conclusion **success** (four jobs; older suite set of 23 tests). New CI for the consolidation commit must be inspected separately after push — configuration alone is not CI_CONFIRMED for the new tip.
+Prior baseline CI for `60bdfe23`: run [47422554760](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47422554760) conclusion **success** (four jobs; older suite set of 23 tests). CI for tip `aa657a6d`: run [47429483711](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47429483711) conclusion **success** (10 jobs). Prior tip `df0254d` run 47427592623 **failed** on package-free CI due to numpy import in hold tests; fixed without enabling generated execution. Observation: `artifacts/review/observation-aa657a6d.json`.
 
 ## Open-source tooling
 

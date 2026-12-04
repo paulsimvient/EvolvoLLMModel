@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "record_type": "administrative_review_observation",
+  "reviewed_commit": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+  "repository": "paulsimvient/EvolvoLLMModel",
+  "method": [
+    "local unittest administrative suites",
+    "ruff/bandit/pip-audit in isolated review venv",
+    "git verify-commit / GnuPG",
+    "GitHub Actions job metadata"
+  ],
+  "tests_local": {
+    "discovered": 35,
+    "executed": 35,
+    "passed": 35,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "evidence_class": "TEST_PASSED"
+  },
+  "ci": {
+    "run_id": 47429483711,
+    "url": "https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47429483711",
+    "conclusion": "success",
+    "evidence_class": "CI_CONFIRMED",
+    "jobs": [
+      {
+        "id": 145378677024,
+        "name": "Python 3.13 / test_review_manifest.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677369,
+        "name": "Python 3.12 / test_execution_hold.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677409,
+        "name": "Python 3.13 / test_review_registry.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677428,
+        "name": "Python 3.12 / test_review_manifest.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677468,
+        "name": "Python 3.13 / test_review_filesystem.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677472,
+        "name": "Python 3.12 / test_review_cli_errors.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677487,
+        "name": "Python 3.12 / test_review_filesystem.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677493,
+        "name": "Python 3.12 / test_review_registry.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677497,
+        "name": "Python 3.13 / test_execution_hold.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 145378677646,
+        "name": "Python 3.13 / test_review_cli_errors.py",
+        "head_sha": "aa657a6dba88d64330611b3bdbed899bc3f8c358",
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "prior_failed_run_on_df0254d": {
+      "run_id": 47427592623,
+      "conclusion": "failure",
+      "cause": "test_execution_hold imported trusted_mpe2/numpy unavailable in package-free CI",
+      "fix_commit": "aa657a6dba88d64330611b3bdbed899bc3f8c358"
+    }
+  },
+  "gpg": {
+    "evidence_class": "AUTHENTICATION_OUTSTANDING"
+  },
+  "historical_artifacts_rewritten": false,
+  "generated_execution_authorized": false,
+  "phase1a_acceptance": "withheld",
+  "gates": {
+    "G01": "TEST_PASSED+CI_CONFIRMED",
+    "G02": "TEST_PASSED+CI_CONFIRMED",
+    "G03": "CONTENT_VERIFIED",
+    "G04": "SOURCE_INSPECTED",
+    "G05": "TEST_PASSED",
+    "G06": "manual_review_required",
+    "G07": "TEST_PASSED+CI_CONFIRMED",
+    "G08": "TEST_PASSED+CI_CONFIRMED",
+    "G09": "TEST_EXECUTED+CI_CONFIRMED",
+    "G10": "AUTHENTICATION_OUTSTANDING"
+  }
+}
