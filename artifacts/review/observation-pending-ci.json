@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "record_type": "administrative_review_observation",
+  "reviewed_commit": "6f21f444ad431f3be3f32992a239c8c6558f13ef",
+  "repository": "paulsimvient/EvolvoLLMModel",
+  "method": [
+    "local unittest administrative suites",
+    "ruff/bandit/pip-audit in isolated review venv",
+    "git verify-commit / GnuPG",
+    "SOURCE_INSPECTED of hold and audit tools"
+  ],
+  "tests": {
+    "discovered": 35,
+    "executed": 35,
+    "passed": 35,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suites": [
+      "test_review_manifest.py",
+      "test_review_registry.py",
+      "test_review_cli_errors.py",
+      "test_review_filesystem.py",
+      "test_execution_hold.py"
+    ]
+  },
+  "baseline_ci_for_prior_tip_60bdfe23": {
+    "run_id": 47422554760,
+    "conclusion": "success",
+    "note": "Applies to prior tip only; new tip CI pending after push"
+  },
+  "new_tip_ci": {
+    "status": "NOT_RUN",
+    "evidence_class": "NOT_RUN"
+  },
+  "gpg": {
+    "evidence_class": "AUTHENTICATION_OUTSTANDING",
+    "commits_checked": [
+      "60bdfe23",
+      "baecd00",
+      "6f21f444"
+    ]
+  },
+  "historical_artifacts_rewritten": false,
+  "generated_execution_authorized": false,
+  "phase1a_acceptance": "withheld",
+  "gates": {
+    "G01": "TEST_PASSED",
+    "G02": "TEST_PASSED",
+    "G03": "CONTENT_VERIFIED",
+    "G04": "SOURCE_INSPECTED",
+    "G05": "TEST_PASSED",
+    "G06": "manual_review_required",
+    "G07": "TEST_PASSED",
+    "G08": "TEST_PASSED",
+    "G09": "TEST_EXECUTED",
+    "G10": "AUTHENTICATION_OUTSTANDING"
+  }
+}
