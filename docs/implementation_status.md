@@ -35,3 +35,11 @@ Protective changes restrict host loading to the exact reviewed handcrafted fixtu
 The review branch uses a fresh output directory for every vertical-slice invocation; prior acceptance artifacts are not rewritten. Do not execute the generated-code evaluation path until the outstanding deadline and IPC controls have been independently resolved. The fixture trust designation is a trusted-operator assertion, not an independent acceptance credential; concurrent writers and interruption recovery are not verified.
 
 Specification: [Phase 1A defensive runtime integrity](phase1a_runtime_integrity_spec.md). The current source enforces a generated-code execution hold before Docker probing and closes the two primary experiment launchers. No new test results are claimed by this commit.
+
+## Read-only evidence checker
+
+`scripts/review_manifest.py` checks declared file bytes in a static, trusted review directory. It refuses duplicate and unsafe paths and distinguishes missing, mismatched and non-file records. It does not verify Git identity, authenticate evidence, assess execution or authorize acceptance. It is not designed for a concurrently changing or adversary-controlled directory.
+
+Input format: JSON object with a full `commit` ID and a nonempty `files` array of objects containing repository-relative `path` and lowercase `sha256`. Run `python scripts/review_manifest.py ROOT MANIFEST.json`. Exit zero only denotes matching declared files, not an experiment PASS.
+
+Local verification of the two exact source blobs (Python 3.13.5, isolated temporary directory, standard-library unittest): 10 tests run, 10 passed, 0 failures, 0 errors, 0 skips. Command: `python -m unittest discover -s tests -p test_review_manifest.py -v`. Source blob: cb0367c7f1193654515c5d03189a91117c8824fe. Test blob: 645bf1cf127f884b2539d5cf29197421b7b1a6b7. Python 3.12, full checkout and Docker verification were not run. No changes to execution hold or learning functionality.
