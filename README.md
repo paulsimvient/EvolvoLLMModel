@@ -6,10 +6,11 @@ Independent repository. Intended for eventual CoAgentics integration. **CoAgenti
 
 ## Status
 
-- Phase 0 closure: `docs/phase0_closure.md`
-- **Phase 0.1 corrective closure: submitted for independent review** (`docs/phase0_1_closure.md`)
-- Phase 1 design intent recorded (gated): `docs/design_intent_phase1.md`
-- **Phase 1 implementation blocked** until Phase 0.1 acceptance
+- Phase 0.1 integration feasibility: **accepted**
+- Evaluation integrity trust boundary: **implemented** (Phase 1A)
+- Phase 1A vertical slice: `artifacts/phase1a/` + `scripts/phase1a_vertical_slice.sh`
+- Design intent (frozen): `docs/design_intent_phase1.md`
+- CoAgentics: unchanged
 
 ## Frozen demonstration stack
 

@@ -1,0 +1,23 @@
+==== PHASE1A Fri Dec  4 14:39:05 EST 2026 ====
+BUILT evostrategy-phase01-untrusted:latest
+Id=sha256:df722dbc2bed92136d125ff70d86708a8cc6b194e40dedaaf6922fa0716a61c9
+{
+  "phase": "1A",
+  "decision_on_generated": "reject",
+  "incumbent_score": 0.0,
+  "generated_score": 0.0,
+  "active_strategy_id": "35f06a0177f14f04",
+  "rollback_to": "35f06a0177f14f04",
+  "trust_boundary": {
+    "untrusted": "docker_action_worker_jsonl",
+    "trusted": "host_mpe2_env_and_scoring",
+    "candidate_exec_in_trusted_process": false,
+    "scores_from_candidate": false
+  },
+  "fail_closed_ok": true,
+  "replay_deterministic": true,
+  "visualization": "/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase1a/trajectory.html",
+  "registry_index": "/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase1a/registry/index.json"
+}
+PHASE1A_VERTICAL_SLICE_OK
+DONE

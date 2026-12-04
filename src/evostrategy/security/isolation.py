@@ -161,99 +161,174 @@ except Exception as e:
         return data
 
 
-def run_untrusted_policy_file_in_docker(
-    *,
-    candidate_path: Path | str,
-    image: str = "evostrategy-phase01-evaluator:latest",
-    seeds: str = "0,1,2",
-    max_steps: int = 25,
-    timeout_s: int = 90,
-    mem_limit: str = "512m",
-    cpus: str = "1.0",
-) -> dict[str, Any]:
-    """Evaluate an untrusted select_action policy via the trusted MPE2 harness in Docker.
+class UntrustedActionSession:
+    """Interactive Docker session that only serves select_action via JSON lines.
 
-    Fail-closed: raises IsolationUnavailableError when Docker is unavailable.
-    Ordinary host/subprocess execution of untrusted candidates is forbidden.
+    Trusted evaluation must keep the environment and scoring outside this session.
     """
-    status = require_isolation_for_untrusted(trusted_fixture=False)
-    docker = shutil.which("docker")
-    assert docker is not None
 
-    candidate_path = Path(candidate_path).resolve()
-    if not candidate_path.is_file():
-        return {"ok": False, "isolation": status.mechanism, "error": f"missing candidate: {candidate_path}"}
+    def __init__(
+        self,
+        *,
+        candidate_code: str,
+        image: str = "evostrategy-phase01-untrusted:latest",
+        mem_limit: str = "512m",
+        cpus: str = "1.0",
+        timeout_s: int = 120,
+    ) -> None:
+        self.candidate_code = candidate_code
+        self.image = image
+        self.mem_limit = mem_limit
+        self.cpus = cpus
+        self.timeout_s = timeout_s
+        self._tmpdir: tempfile.TemporaryDirectory | None = None
+        self._proc: subprocess.Popen | None = None
+        self.status = require_isolation_for_untrusted(trusted_fixture=False)
 
-    with _colima_visible_tempdir("evostrategy_policy_iso_") as tmp:
-        work = Path(tmp)
-        # Copy into workdir so container sees a fixed path without host tree exposure.
-        code = candidate_path.read_text(encoding="utf-8")
-        (work / "candidate.py").write_text(code, encoding="utf-8")
-
+    def __enter__(self) -> "UntrustedActionSession":
+        docker = shutil.which("docker")
+        assert docker is not None
+        self._tmpdir = _colima_visible_tempdir("evostrategy_act_")
+        work = Path(self._tmpdir.name)
+        (work / "candidate.py").write_text(self.candidate_code, encoding="utf-8")
         cmd = [
             docker,
             "run",
             "--rm",
+            "-i",
             "--network",
             "none",
             "--read-only",
             "--tmpfs",
             "/tmp:rw,noexec,nosuid,size=64m",
             "--memory",
-            mem_limit,
+            self.mem_limit,
             "--cpus",
-            cpus,
+            self.cpus,
             "--pids-limit",
             "256",
             "--security-opt",
             "no-new-privileges",
             "--cap-drop",
             "ALL",
-            "-e",
-            "SDL_VIDEODRIVER=dummy",
-            "-e",
-            "PYGAME_HIDE_SUPPORT_PROMPT=1",
             "-v",
-            f"{work}:/work:rw",
+            f"{work}:/work:ro",
             "-w",
             "/work",
-            image,
+            self.image,
             "python",
-            "/trusted/trusted_mpe2_eval.py",
-            "--candidate",
-            "/work/candidate.py",
-            "--seeds",
-            seeds,
-            "--max-steps",
-            str(max_steps),
-            "--out",
-            "/work/result.json",
+            "-u",
+            "/trusted/untrusted_action_worker.py",
         ]
-        try:
-            proc = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=timeout_s, check=False
-            )
-        except subprocess.TimeoutExpired as exc:
-            return {
-                "ok": False,
-                "isolation": status.mechanism,
-                "error": f"docker timeout after {timeout_s}s",
-                "stdout": (exc.stdout or "")[-2000:] if isinstance(exc.stdout, str) else "",
-                "stderr": (exc.stderr or "")[-2000:] if isinstance(exc.stderr, str) else "",
-            }
+        self._proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        ready = self._readline(timeout_s=30)
+        if not ready.get("ok") or not ready.get("ready"):
+            self.close()
+            raise RuntimeError(f"untrusted worker failed to start: {ready}")
+        return self
 
-        result_path = work / "result.json"
-        if not result_path.exists():
-            return {
-                "ok": False,
-                "isolation": status.mechanism,
-                "error": "no result.json from container",
-                "stdout": (proc.stdout or "")[-2000:],
-                "stderr": (proc.stderr or "")[-2000:],
-                "returncode": proc.returncode,
-            }
-        data = json.loads(result_path.read_text(encoding="utf-8"))
-        data["isolation"] = status.mechanism
-        data["docker_returncode"] = proc.returncode
-        data["image"] = image
-        return data
+    def _readline(self, timeout_s: float | None = None) -> dict[str, Any]:
+        assert self._proc is not None and self._proc.stdout is not None
+        # Best-effort: rely on docker/process responsiveness; hard wall via caller.
+        line = self._proc.stdout.readline()
+        if not line:
+            err = ""
+            if self._proc.stderr is not None:
+                err = self._proc.stderr.read()[-2000:]
+            raise RuntimeError(f"untrusted worker closed stdout early: {err}")
+        return json.loads(line)
+
+    def act(
+        self,
+        *,
+        observation: list[float],
+        memory: dict[str, Any],
+        available_actions: list[int],
+        rng_seed: int,
+    ) -> dict[str, Any]:
+        assert self._proc is not None and self._proc.stdin is not None
+        req = {
+            "cmd": "act",
+            "observation": observation,
+            "memory": memory,
+            "available_actions": available_actions,
+            "rng_seed": int(rng_seed),
+        }
+        self._proc.stdin.write(json.dumps(req) + "\n")
+        self._proc.stdin.flush()
+        return self._readline()
+
+    def close(self) -> None:
+        if self._proc is not None:
+            try:
+                if self._proc.stdin and self._proc.poll() is None:
+                    self._proc.stdin.write(json.dumps({"cmd": "shutdown"}) + "\n")
+                    self._proc.stdin.flush()
+            except Exception:
+                pass
+            try:
+                self._proc.terminate()
+            except Exception:
+                pass
+            try:
+                self._proc.wait(timeout=5)
+            except Exception:
+                try:
+                    self._proc.kill()
+                except Exception:
+                    pass
+            self._proc = None
+        if self._tmpdir is not None:
+            self._tmpdir.cleanup()
+            self._tmpdir = None
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
+
+def run_untrusted_policy_file_in_docker(
+    *,
+    candidate_path: Path | str,
+    image: str = "evostrategy-phase01-untrusted:latest",
+    seeds: str = "0,1,2",
+    max_steps: int = 25,
+    timeout_s: int = 180,
+    mem_limit: str = "512m",
+    cpus: str = "1.0",
+) -> dict[str, Any]:
+    """Evaluate untrusted policy with process-separated trust boundary.
+
+    Untrusted: Docker action worker (select_action only).
+    Trusted: host MPE2 env + scoring (never exec's candidate).
+    """
+    # Import locally to avoid circular import at module load for lightweight gates.
+    from evostrategy.evaluation.trusted_mpe2 import evaluate_candidate_file
+
+    seed_list = [int(s.strip()) for s in seeds.split(",") if s.strip()]
+    try:
+        return evaluate_candidate_file(
+            candidate_path,
+            seeds=seed_list,
+            max_steps=max_steps,
+            image=image,
+        )
+    except IsolationUnavailableError:
+        raise
+    except Exception as e:
+        return {
+            "ok": False,
+            "isolation": "docker",
+            "error": str(e),
+            "trust_boundary": {
+                "untrusted": "docker_action_worker_jsonl",
+                "trusted": "host_mpe2_env_and_scoring",
+                "candidate_exec_in_trusted_process": False,
+            },
+        }

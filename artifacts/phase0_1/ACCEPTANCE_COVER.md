@@ -1,15 +1,7 @@
-# EvoStrategy Phase 0.1 — Independent Review Archive
+# EvoStrategy Phase 0.1 — Independent Review Disposition
 
-**Purpose:** Final acceptance of Phase 0 corrective closure.
+**Feasibility:** Accepted (independent review).
 
-**Repository tip in this archive:** `90567678bc9800a0c4f2baee9169ce60639b3ac8`
+**Remaining gate (addressed in Phase 1A):** Independent trust boundary between untrusted candidate execution and trusted evaluation — see `artifacts/phase1a/` and `tests/test_trust_boundary.py`.
 
-**Primary closure document:** `docs/phase0_1_closure.md`
-
-**Package index:** `artifacts/phase0_1/PACKAGE_INDEX.md`
-
-**Decision requested:** Accept Phase 0.1 technical closure so Phase 1A vertical-slice implementation may begin.
-
-**Explicitly not requested:** Further architecture amendments, technology surveys, or design documents.
-
-**Phase 1A (after acceptance only):** Working vertical slice per transition brief — multi-agent abstract benchmark, shared policies, replay, isolated LLM-candidate eval, registry/accept/reject/rollback, recorded results, minimal visualization. CoAgentics unchanged.
+**Content commit (Phase 0.1 corrective closure):** `15f7703d6d4d7b90dddf967caacb2cf4b3b1841e`

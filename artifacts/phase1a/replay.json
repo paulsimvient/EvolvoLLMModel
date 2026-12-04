@@ -1,0 +1,16 @@
+{
+  "seed": 7,
+  "env_name": "mpe2.simple_tag_v4",
+  "steps": 20,
+  "sum_reward": -17.893878173770112,
+  "total_reward": {
+    "adversary_0": 0.0,
+    "adversary_1": 0.0,
+    "adversary_2": 0.0,
+    "agent_0": -17.893878173770112
+  },
+  "strategy_sha256": "35f06a0177f14f043595415e0275b755e4d07c842ce3ec6594900c04d82108eb",
+  "observations_sha256": "cb918a431008f52b195ec79fe2447eed644062f9f35dd5f7f47da8722dabddad",
+  "actions_sha256": "875e133520707d41709ea99dada6f8be5b111277fe60e92cd5bc557824330986",
+  "deterministic_match": true
+}

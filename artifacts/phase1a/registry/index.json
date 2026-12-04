@@ -1,0 +1,75 @@
+{
+  "active_id": "35f06a0177f14f04",
+  "history": [
+    {
+      "event": "register",
+      "strategy_id": "35f06a0177f14f04",
+      "t": 1796413145.664853
+    },
+    {
+      "event": "accept",
+      "previous_active": null,
+      "strategy_id": "35f06a0177f14f04",
+      "t": 1796413146.404393
+    },
+    {
+      "event": "register",
+      "strategy_id": "eb88e7bed7930861",
+      "t": 1796413146.404788
+    },
+    {
+      "event": "reject",
+      "strategy_id": "eb88e7bed7930861",
+      "t": 1796413146.815243
+    },
+    {
+      "event": "register",
+      "strategy_id": "945d82fe73bda900",
+      "t": 1796413146.81548
+    },
+    {
+      "event": "accept",
+      "previous_active": "35f06a0177f14f04",
+      "strategy_id": "945d82fe73bda900",
+      "t": 1796413147.1174521
+    },
+    {
+      "event": "rollback",
+      "from": "945d82fe73bda900",
+      "strategy_id": "35f06a0177f14f04",
+      "t": 1796413147.1176362
+    }
+  ],
+  "strategies": {
+    "35f06a0177f14f04": {
+      "created_at": 1796413145.664853,
+      "metrics": {},
+      "notes": "accepted after trust-separated eval",
+      "parent_id": null,
+      "sha256": "35f06a0177f14f043595415e0275b755e4d07c842ce3ec6594900c04d82108eb",
+      "source_path": "/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase1a/registry/sources/35f06a0177f14f04.py",
+      "status": "accepted",
+      "strategy_id": "35f06a0177f14f04"
+    },
+    "945d82fe73bda900": {
+      "created_at": 1796413146.81548,
+      "metrics": {},
+      "notes": "temporary",
+      "parent_id": "35f06a0177f14f04",
+      "sha256": "945d82fe73bda9001268ed6a979446e77b6fe61da18ae2ec466f9fc9cb86a22a",
+      "source_path": "/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase1a/registry/sources/945d82fe73bda900.py",
+      "status": "rolled_back",
+      "strategy_id": "945d82fe73bda900"
+    },
+    "eb88e7bed7930861": {
+      "created_at": 1796413146.404788,
+      "metrics": {},
+      "notes": "no improvement 0.0 vs 0.0",
+      "parent_id": "35f06a0177f14f04",
+      "sha256": "eb88e7bed7930861376d9e3099ad89052547bf647e40196ce51fd2595fcd5ab9",
+      "source_path": "/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase1a/registry/sources/eb88e7bed7930861.py",
+      "status": "rejected",
+      "strategy_id": "eb88e7bed7930861"
+    }
+  }
+}

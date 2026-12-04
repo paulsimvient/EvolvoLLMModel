@@ -1,0 +1,7 @@
+# Untrusted action-worker image: candidate code + numpy ONLY.
+# No PettingZoo/MPE2 — environment and scoring stay in the trusted host process.
+FROM python:3.12-slim
+RUN pip install --no-cache-dir "numpy==2.5.5"
+COPY untrusted_action_worker.py /trusted/untrusted_action_worker.py
+WORKDIR /work
+CMD ["python", "/trusted/untrusted_action_worker.py"]

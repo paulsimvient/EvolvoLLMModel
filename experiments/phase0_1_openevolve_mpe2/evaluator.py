@@ -21,7 +21,8 @@ from evostrategy.security.isolation import (  # noqa: E402
     run_untrusted_policy_file_in_docker,
 )
 
-IMAGE = "evostrategy-phase01-evaluator:latest"
+# Untrusted action-worker image (no MPE2). Trusted scoring runs on host.
+IMAGE = "evostrategy-phase01-untrusted:latest"
 SEEDS = "0,1,2"
 MAX_STEPS = 25
 

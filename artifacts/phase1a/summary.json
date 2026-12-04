@@ -1,0 +1,18 @@
+{
+  "phase": "1A",
+  "decision_on_generated": "reject",
+  "incumbent_score": 0.0,
+  "generated_score": 0.0,
+  "active_strategy_id": "35f06a0177f14f04",
+  "rollback_to": "35f06a0177f14f04",
+  "trust_boundary": {
+    "untrusted": "docker_action_worker_jsonl",
+    "trusted": "host_mpe2_env_and_scoring",
+    "candidate_exec_in_trusted_process": false,
+    "scores_from_candidate": false
+  },
+  "fail_closed_ok": true,
+  "replay_deterministic": true,
+  "visualization": "/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase1a/trajectory.html",
+  "registry_index": "/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase1a/registry/index.json"
+}

@@ -1,0 +1,47 @@
+{
+  "ok": true,
+  "trust_boundary": {
+    "untrusted": "docker_action_worker_jsonl",
+    "trusted": "host_mpe2_env_and_scoring",
+    "candidate_exec_in_trusted_process": false,
+    "scores_from_candidate": false
+  },
+  "candidate_sha256": "35f06a0177f14f043595415e0275b755e4d07c842ce3ec6594900c04d82108eb",
+  "mean_sum_reward": 0.0,
+  "metrics": {
+    "combined_score": 0.0,
+    "mean_sum_reward": 0.0,
+    "n_episodes": 2
+  },
+  "episodes": [
+    {
+      "seed": 0,
+      "steps": 15,
+      "total_reward": {
+        "adversary_0": 0.0,
+        "adversary_1": 0.0,
+        "adversary_2": 0.0,
+        "agent_0": 0.0
+      },
+      "sum_reward": 0.0,
+      "action_trajectory_sha256": "7048917745a5cb0e502570a96c621b743f1042688dd28f8d8fb7280ba242661b",
+      "observation_trajectory_sha256": "eb0334e24d095572bf94f77aa7a8d37a6197e57cd30c61a479e96e3b7200b632"
+    },
+    {
+      "seed": 1,
+      "steps": 15,
+      "total_reward": {
+        "adversary_0": 0.0,
+        "adversary_1": 0.0,
+        "adversary_2": 0.0,
+        "agent_0": 0.0
+      },
+      "sum_reward": 0.0,
+      "action_trajectory_sha256": "7048917745a5cb0e502570a96c621b743f1042688dd28f8d8fb7280ba242661b",
+      "observation_trajectory_sha256": "2a8d0f640ad7344b6aef2602df9f0df9516b0a1b39d5432bfdf87e7bf983417b"
+    }
+  ],
+  "wall_time_s": 0.6868588924407959,
+  "isolation": "docker",
+  "image": "evostrategy-phase01-untrusted:latest"
+}
