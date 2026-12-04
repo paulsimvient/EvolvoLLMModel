@@ -1,31 +1,41 @@
-# Phase 0.1 closure package index
+# Phase 0.1 independent review package — final acceptance archive
 
-## Runtime (Colima / Docker)
-- `runtime_colima.json` — structured Colima + Docker identity
-- `colima_docker_runtime.txt` — raw `colima`/`docker` capture
-- `colima_default.yaml` — Colima profile snapshot used for verification
+## Gate
+Architecture frozen (v1.2). Phase 1A starts only after acceptance of this archive.
 
-## Evaluator image & commands
-- `evaluator_image_id.txt` / `evaluator_image_inspect.json` — image digest/layers/hardening defaults
-- `exact_docker_run_command.txt` — actual hardened `docker run` argv
+## Primary documents
+- `docs/phase0_1_closure.md` — corrective closure (isolation + integrated eval)
+- `docs/phase0_closure.md` — original Phase 0 closure
+- `docs/design_intent_phase1.md` — gated Phase 1 design intent (not implementation)
+- `docs/security_model.md` — fail-closed + Colima
+- `docs/architecture_decisions.md` / amendments v1.1–v1.2
 
-## Security
-- `fail_closed_demo.json` — fail-closed when isolation unavailable; trusted fixture allowed
-- `negative_security_tests.json` — network block, FS jail, fail-closed, positive eval
+## Runtime evidence (Colima / Docker)
+- `artifacts/phase0_1/runtime_colima.json`
+- `artifacts/phase0_1/colima_docker_runtime.txt`
+- `artifacts/phase0_1/colima_default.yaml`
 
-## Integrated experiment
-- `outcome_classification.json` — machine-readable PASS/FAIL semantics (`experiment_pass: true`)
-- `integration_run.txt` — OpenEvolve log
-- `incumbent_isolated_eval.json` — incumbent under Docker
-- `candidates/` — LLM-generated candidate artifacts + metadata
-- `openevolve_mpe2_run/` — checkpoints, best program, lineage
+## Isolation & security
+- `artifacts/phase0_1/evaluator_image_inspect.json`
+- `artifacts/phase0_1/exact_docker_run_command.txt`
+- `artifacts/phase0_1/negative_security_tests.json`
+- `artifacts/phase0_1/fail_closed_demo.json`
+- `src/evostrategy/security/isolation.py`
+
+## Integrated OpenEvolve ↔ MPE2 experiment
+- `artifacts/phase0_1/outcome_classification.json` (`experiment_pass: true`)
+- `artifacts/phase0_1/integration_run.txt`
+- `artifacts/phase0_1/incumbent_isolated_eval.json`
+- `artifacts/phase0_1/candidates/`
+- `artifacts/phase0_1/openevolve_mpe2_run/`
+- `experiments/phase0_1_openevolve_mpe2/`
 
 ## Reproducibility
-- `EXACT_COMMANDS.md`
-- `requirements-phase0_1-freeze.txt` (+ full venv freezes)
-- `environment.txt`
-- `EvoStrategy_phase0_1.bundle` / `PHASE0_1_SHA.txt`
+- `artifacts/phase0_1/EXACT_COMMANDS.md`
+- `artifacts/phase0_1/requirements-*-freeze.txt`
+- `artifacts/phase0_1/EvoStrategy_phase0_1.bundle`
+- `artifacts/phase0_1/PHASE0_1_SHA.txt`
+- `scripts/phase0_1_*.sh`
 
-## Docs
-- `docs/phase0_1_closure.md` (primary)
-- `docs/security_model.md` (Colima + fail-closed)
+## Prior Phase 0 artifacts
+- `artifacts/phase0/` (component smokes, earlier OpenEvolve runs, schemas)
