@@ -4,8 +4,9 @@
 
 # Architecture — Phase 0 Proposal
 
-**Status:** Proposed (awaiting review). No Phase 1 implementation yet.  
-**Principle:** Smallest system that can demonstrate persistent adaptive executable agent behavior.
+**Status:** Frozen via amendments v1.1–v1.2; Phase 0.1 isolation evidence submitted. No Phase 1 implementation yet.  
+**Principle:** Smallest system that can demonstrate persistent adaptive executable agent behavior.  
+**Phase 1+ design intent (gated):** [`design_intent_phase1.md`](design_intent_phase1.md) — learning engine ↔ multi-agent simulation; agent≠strategy; three timescales; expressiveness ladder; CoAgentics boundary.
 
 ---
 
