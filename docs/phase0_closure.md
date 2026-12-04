@@ -33,7 +33,7 @@ See `architecture_amendment_v1.2.md`, `architecture_decisions.md` (freeze sectio
 |-------|-------|
 | Path | `.../Documents/code/EvoStrategy` |
 | Branch | `main` |
-| Closure commit SHA | *(filled after git commit; see section footer / `artifacts/phase0/CLOSURE_SHA.txt`)* |
+| Closure commit SHA | `96bcb1cbfeacc546e68501aa9f0eccc782c7be4a` (see also `artifacts/phase0/CLOSURE_SHA.txt`) |
 | CoAgentics modified? | **No** |
 
 ---
@@ -161,3 +161,8 @@ Documented in `docs/environment_simple_tag.md`. Results must not be framed as re
 | CoAgentics integration | Deferred |
 
 **Next milestone after acceptance:** minimal reproducible multi-agent executable policy system on unmodified `simple_tag` (see amendment review Phase 1 scope)—still abstract/non-operational.
+
+
+---
+
+**Closure content commit:** `96bcb1cbfeacc546e68501aa9f0eccc782c7be4a`
