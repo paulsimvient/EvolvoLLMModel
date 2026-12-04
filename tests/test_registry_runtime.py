@@ -114,3 +114,20 @@ def test_registry_duplicate_and_integrity(tmp_path):
     path.write_text("tampered")
     with pytest.raises(ValueError, match="hash mismatch"):
         reg.get_source(first.strategy_id)
+
+
+def test_historical_active_record_is_not_implicitly_trusted(tmp_path):
+    reg = StrategyRegistry(tmp_path / "reg")
+    fixture = reg.register_candidate(POLICY, trusted_fixture=True)
+    reg.accept(fixture.strategy_id)
+    data = reg._read()
+    del data["strategies"][fixture.strategy_id]["trusted_fixture"]
+    reg._write(data)
+    with pytest.raises(PermissionError):
+        reg.active()
+
+
+def test_unknown_parent_is_rejected(tmp_path):
+    reg = StrategyRegistry(tmp_path / "reg")
+    with pytest.raises(ValueError, match="Unknown parent"):
+        reg.register_candidate(POLICY, parent_id="missing")

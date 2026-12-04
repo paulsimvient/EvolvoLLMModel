@@ -2,7 +2,10 @@
 # Phase 1A vertical slice: runtime + trust-separated eval + registry + viz + evidence
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ART="$ROOT/artifacts/phase1a"
+# Never overwrite the recorded Phase 1A closure evidence.
+mkdir -p "$ROOT/artifacts/phase1a"
+ART="$(mktemp -d "$ROOT/artifacts/phase1a/review-run.XXXXXX")"
+export EVOSTRATEGY_ARTIFACT_DIR="$ART"
 PY="${EVOSTRATEGY_PYTHON:-${OE_VENV:-python3}}"
 export EVOSTRATEGY_ROOT="$ROOT"
 export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
@@ -19,8 +22,7 @@ from pathlib import Path
 import sys
 ROOT = Path(os.environ["EVOSTRATEGY_ROOT"]).resolve()
 sys.path.insert(0, str(ROOT / "src"))
-ART = ROOT / "artifacts/phase1a"
-ART.mkdir(exist_ok=True)
+ART = Path(os.environ["EVOSTRATEGY_ARTIFACT_DIR"]).resolve()
 
 from evostrategy.registry.store import StrategyRegistry
 from evostrategy.runtime.agents import load_select_action_from_source, run_shared_policy_episode
@@ -66,7 +68,7 @@ gen_eval = evaluate_candidate_file(gen, seeds=[0, 1], max_steps=15, evidence_dir
 (ART / "generated_trusted_eval.json").write_text(json.dumps(gen_eval, indent=2))
 assert gen_eval["ok"]
 
-# Accept/reject based on trusted metrics only (no fabricated improvement)
+# Record metrics; automatic generated-candidate promotion remains blocked.
 inc_score = float(inc_eval["metrics"]["combined_score"])
 gen_score = float(gen_eval["metrics"]["combined_score"])
 reg.reject(crec.strategy_id, notes="generated activation blocked pending independent authorization")
@@ -82,7 +84,7 @@ noop_eval = evaluate_candidate_file(noop_path, seeds=[0], max_steps=5, evidence_
 reg.accept(nrec.strategy_id, notes="temporary")
 rolled = reg.rollback()
 
-# --- Deterministic replay of active strategy (trusted in-process for accepted only) ---
+# --- Deterministic replay of explicitly reviewed handcrafted fixture only ---
 active = reg.active()
 src = reg.get_source(active.strategy_id)
 fn = load_select_action_from_source(src, trusted_fixture=active.trusted_fixture)

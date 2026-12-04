@@ -14,3 +14,7 @@ Closure package: `docs/phase0_closure.md`.
 | Independent Phase 0 acceptance | **Pending reviewer** |
 
 Phase 1 must not begin until this package is accepted.
+
+## Phase 1A review-stage disposition
+
+Phase 0.1 component interoperability was accepted by source and recorded-evidence review. Phase 1A connectivity was recorded; full runtime-integrity acceptance remains withheld. This review branch introduces protective restrictions and portable regression tests; no new execution or learning outcomes are claimed. Do not infer acceptance from a fixture-only or skipped-test run. Generated-code evaluation and CoAgentics integration remain deferred pending the applicable review gates.

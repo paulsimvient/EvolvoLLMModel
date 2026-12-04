@@ -60,3 +60,7 @@ Docker daemon was not running during early Phase 0 assessment; AlphaEvolve/OpenA
 - Do not claim a container or subprocess is “secure” merely because it exists; document actual controls applied and residual risk.
 
 **Phase 0.1 evidence:** `artifacts/phase0_1/negative_security_tests.json`, `fail_closed_demo.json`, `exact_docker_run_command.txt`, `evaluator_image_inspect.json`.
+
+## Phase 1A review-stage restriction
+
+Behavioral acceptance does not confer trust. The host source loader permits only the exact reviewed handcrafted fixture digest and an explicit fixture designation. Generated registry entries cannot be promoted automatically; historical entries are not implicitly reclassified as trusted. The worker deadline and IPC limits remain unresolved; do not treat prior Docker availability or these registry restrictions as closure of the isolation gate. No generated-code evaluation should be run pending independent resolution of these controls.

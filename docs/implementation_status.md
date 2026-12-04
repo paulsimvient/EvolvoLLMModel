@@ -29,3 +29,5 @@ python -m pytest tests/test_trust_boundary.py tests/test_registry_runtime.py -v
 ## Runtime integrity review branch
 
 Protective changes restrict host loading to the exact reviewed handcrafted fixture, block automatic promotion of generated registry entries, verify stored source identity and improve single-writer registry durability. These changes are not Phase 1A acceptance. Independent execution, worker deadlines, IPC bounds, evidence identity and CI verification remain outstanding. No new learning, deployment or CoAgentics integration is authorized by this branch. Historical evidence remains historical.
+
+The review branch uses a fresh output directory for every vertical-slice invocation; prior acceptance artifacts are not rewritten. Do not execute the generated-code evaluation path until the outstanding deadline and IPC controls have been independently resolved. The fixture trust designation is a trusted-operator assertion, not an independent acceptance credential; concurrent writers and interruption recovery are not verified.

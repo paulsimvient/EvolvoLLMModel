@@ -70,7 +70,11 @@ class StrategyRegistry:
                 raise ValueError("Stored strategy identity mismatch")
             return prior
         src_path = self.root / "sources" / f"{sid}.py"
-        src_path.write_text(source, encoding="utf-8")
+        # Exclusive creation also refuses an existing symlink or orphaned payload.
+        with src_path.open("x", encoding="utf-8") as stream:
+            stream.write(source)
+            stream.flush()
+            os.fsync(stream.fileno())
         rec = StrategyRecord(
             strategy_id=sid,
             sha256=sha,
@@ -172,7 +176,11 @@ class StrategyRegistry:
         aid = data.get("active_id")
         if not aid:
             return None
-        return StrategyRecord(**data["strategies"][aid])
+        rec = data["strategies"][aid]
+        if rec["status"] != "accepted" or not rec.get("trusted_fixture", False):
+            raise PermissionError("Historical or untrusted active strategy requires independent review")
+        self.get_source(aid)
+        return StrategyRecord(**rec)
 
     def get_source(self, strategy_id: str) -> str:
         data = self._read()
