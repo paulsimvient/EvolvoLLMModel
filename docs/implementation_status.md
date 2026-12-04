@@ -57,3 +57,9 @@ Local verification: Python 3.13.5, standard-library unittest, isolated inert tem
 The workflow `.github/workflows/review-audits.yml` runs only the two named standard-library read-only audit test suites on Ubuntu with Python 3.12 and 3.13. It triggers on pushes to the review branch and supports manual dispatch where GitHub permits it. Jobs have read-only repository permissions, no persisted checkout credentials, no package installation, no candidate execution, and no simulation or Docker commands. Action references use major-version tags; interpreter patch versions and hosted runner images are not immutable.
 
 Workflow configuration is not evidence of execution. Actual GitHub job conclusions must be reviewed at the exact commit before claiming CI success. The execution hold, independent acceptance gate, and limitations of the read-only audits remain unchanged.
+
+## Recovery assessment and ancestry consistency
+
+The registry audit now reports a manual-review disposition for detected inconsistencies and detects multi-record parent cycles. Its output explicitly denies automatic recovery and preserves original records. No mutation, restoration, execution or activation is implemented. An absence of detected defects is not authorization or proof of recoverability.
+
+Previous CI run 47419213274 for commit ed447f258a8c06afece59c9526d72ac4dccfdc2b completed with GitHub conclusion success. New local verification: Python 3.13.5, 13 registry audit tests passed, zero failures/errors/skips, including the two new tests. Tested source blob eca5b12d8c7a3c56af502b57a084f369d20e6675; test blob 3de2c2d60eaab89aec1d62fdd32f42c7132b9d63. New CI execution results are not yet established. Full runtime, Docker and actual crash recovery remain unverified; generated execution remains on HOLD.

@@ -25,7 +25,12 @@ def audit_registry(root: Path) -> dict:
         findings.append({"code": code, "subject": subject})
 
     def report():
-        return {"method": "static_registry_audit", "findings": findings,
+        # This is a disposition for a human review, never an instruction to
+        # restore, activate, rewrite, or execute a stored record.
+        disposition = "manual_review_required" if findings else "no_detected_defects"
+        return {"recovery_disposition": disposition,
+                "automatic_recovery_allowed": False,
+                "preserve_original_records": True,"method": "static_registry_audit", "findings": findings,
                 "consistent": not findings, "authorization_verified": False,
                 "execution_verified": False, "recovery_performed": False}
 
@@ -46,6 +51,7 @@ def audit_registry(root: Path) -> dict:
         return report()
     records = data["strategies"]
     expected = set()
+    parents = {}
     for sid, record in sorted(records.items()):
         if not re.fullmatch(r"[0-9a-f]{16}", sid) or not isinstance(record, dict):
             flag("invalid_record", sid)
@@ -62,6 +68,8 @@ def audit_registry(root: Path) -> dict:
         parent = record.get("parent_id")
         if parent is not None and (not isinstance(parent, str) or parent not in records or parent == sid):
             flag("invalid_parent", sid)
+        elif parent is not None:
+            parents[sid] = parent
         target = sources / name
         if target.is_symlink() or not target.is_file():
             flag("missing_or_unsafe_source", sid)
@@ -69,6 +77,19 @@ def audit_registry(root: Path) -> dict:
             with target.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
                     flag("source_digest_mismatch", sid)
+    # Follow each parent chain once; report cycles without interpreting or
+    # repairing lineage. Invalid references have already been reported.
+    visited = set()
+    for sid in sorted(parents):
+        chain = set()
+        node = sid
+        while node in parents and node not in visited:
+            if node in chain:
+                flag("ancestry_cycle", node)
+                break
+            chain.add(node)
+            node = parents[node]
+        visited.update(chain)
     for entry in sorted(sources.iterdir()):
         if entry.name not in expected:
             flag("unregistered_source_entry", entry.name)

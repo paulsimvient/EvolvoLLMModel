@@ -92,3 +92,28 @@ class RegistryAuditTests(unittest.TestCase):
     def test_invalid_structure(self):
         self.index.write_text("[]")
         self.assertEqual(self.codes(), {"invalid_index_structure"})
+
+    def test_recovery_disposition_is_not_authorization(self):
+        result = audit_registry(self.root)
+        self.assertEqual(result["recovery_disposition"], "no_detected_defects")
+        self.assertFalse(result["automatic_recovery_allowed"])
+        self.source.unlink()
+        result = audit_registry(self.root)
+        self.assertEqual(result["recovery_disposition"], "manual_review_required")
+        self.assertTrue(result["preserve_original_records"])
+        self.assertFalse(result["recovery_performed"])
+        self.assertFalse(self.source.exists())
+
+    def test_ancestry_cycle(self):
+        payload = b"second inert record"
+        sha = hashlib.sha256(payload).hexdigest()
+        sid = sha[:16]
+        name = sid + ".py"
+        (self.root / "sources" / name).write_bytes(payload)
+        self.data["strategies"][sid] = {
+            "strategy_id": sid, "sha256": sha, "source_path": "sources/" + name,
+            "status": "candidate", "parent_id": self.sid,
+        }
+        self.record["parent_id"] = sid
+        self.save()
+        self.assertIn("ancestry_cycle", self.codes())
