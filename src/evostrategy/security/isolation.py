@@ -48,13 +48,11 @@ def require_isolation_for_untrusted(*, trusted_fixture: bool = False) -> Isolati
     """Fail closed for untrusted code when container isolation is unavailable."""
     if trusted_fixture:
         return IsolationStatus(True, "trusted_fixture", "explicit trusted fixture; not untrusted code")
-    status = docker_available()
-    if not status.available:
-        raise IsolationUnavailableError(
-            "Refusing to execute untrusted generated Python: hardened container isolation "
-            f"unavailable ({status.detail}). Ordinary subprocess fallback is forbidden."
-        )
-    return status
+    # Review-stage hold: Docker availability is not authorization. Do not
+    # probe Docker or start a worker while the outstanding controls are open.
+    raise IsolationUnavailableError(
+        "Generated-code execution is disabled pending independent runtime-integrity review."
+    )
 
 
 def _colima_visible_tempdir(prefix: str) -> tempfile.TemporaryDirectory:
@@ -186,6 +184,7 @@ class UntrustedActionSession:
         self.status = require_isolation_for_untrusted(trusted_fixture=False)
 
     def __enter__(self) -> "UntrustedActionSession":
+        require_isolation_for_untrusted(trusted_fixture=False)
         docker = shutil.which("docker")
         assert docker is not None
         self._tmpdir = _colima_visible_tempdir("evostrategy_act_")
@@ -308,6 +307,7 @@ def run_untrusted_policy_file_in_docker(
     Untrusted: Docker action worker (select_action only).
     Trusted: host MPE2 env + scoring (never exec's candidate).
     """
+    require_isolation_for_untrusted(trusted_fixture=False)
     # Import locally to avoid circular import at module load for lightweight gates.
     from evostrategy.evaluation.trusted_mpe2 import evaluate_candidate_file
 

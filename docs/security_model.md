@@ -64,3 +64,5 @@ Docker daemon was not running during early Phase 0 assessment; AlphaEvolve/OpenA
 ## Phase 1A review-stage restriction
 
 Behavioral acceptance does not confer trust. The host source loader permits only the exact reviewed handcrafted fixture digest and an explicit fixture designation. Generated registry entries cannot be promoted automatically; historical entries are not implicitly reclassified as trusted. The worker deadline and IPC limits remain unresolved; do not treat prior Docker availability or these registry restrictions as closure of the isolation gate. No generated-code evaluation should be run pending independent resolution of these controls.
+
+The review-stage hold is now enforced by the common isolation gate and the two experiment launchers. It cannot be overridden by Docker availability. Historical Docker tests remain historical and are explicitly skipped; a denial test is not an isolation test. See [the runtime integrity specification](phase1a_runtime_integrity_spec.md).
