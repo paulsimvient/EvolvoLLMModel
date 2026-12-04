@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "record_type": "administrative_review_observation",
+  "reviewed_commit": "31e1f2c6abbe757524e617b1174dbc7f09679c4f",
+  "repository": "paulsimvient/EvolvoLLMModel",
+  "method": "GitHub connector source inspection and workflow job metadata",
+  "files": [
+    {
+      "path": "scripts/review_manifest.py",
+      "git_blob_sha": "cb0367c7f1193654515c5d03189a91117c8824fe"
+    },
+    {
+      "path": "scripts/review_registry.py",
+      "git_blob_sha": "eca5b12d8c7a3c56af502b57a084f369d20e6675"
+    },
+    {
+      "path": "tests/test_review_manifest.py",
+      "git_blob_sha": "645bf1cf127f884b2539d5cf29197421b7b1a6b7"
+    },
+    {
+      "path": "tests/test_review_registry.py",
+      "git_blob_sha": "3de2c2d60eaab89aec1d62fdd32f42c7132b9d63"
+    },
+    {
+      "path": ".github/workflows/review-audits.yml",
+      "git_blob_sha": "1865b536a131e10a4ca84b4dad5b817b28819b71"
+    }
+  ],
+  "ci": {
+    "run_id": 47419606003,
+    "url": "https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47419606003",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 145344352836,
+        "name": "Python 3.13 / test_review_manifest.py",
+        "head_sha": "31e1f2c6abbe757524e617b1174dbc7f09679c4f",
+        "status": "completed",
+        "conclusion": "success",
+        "test_step": "success"
+      },
+      {
+        "id": 145344353158,
+        "name": "Python 3.12 / test_review_registry.py",
+        "head_sha": "31e1f2c6abbe757524e617b1174dbc7f09679c4f",
+        "status": "completed",
+        "conclusion": "success",
+        "test_step": "success"
+      },
+      {
+        "id": 145344353187,
+        "name": "Python 3.12 / test_review_manifest.py",
+        "head_sha": "31e1f2c6abbe757524e617b1174dbc7f09679c4f",
+        "status": "completed",
+        "conclusion": "success",
+        "test_step": "success"
+      },
+      {
+        "id": 145344353220,
+        "name": "Python 3.13 / test_review_registry.py",
+        "head_sha": "31e1f2c6abbe757524e617b1174dbc7f09679c4f",
+        "status": "completed",
+        "conclusion": "success",
+        "test_step": "success"
+      }
+    ]
+  },
+  "gates": {
+    "administrative_audit_ci": "observed_success",
+    "execution_hold": "source_inspected_not_independently_runtime_verified",
+    "evidence_authentication": "not_verified",
+    "independent_authorization": "not_granted",
+    "crash_recovery": "not_verified",
+    "docker_runtime": "not_run",
+    "phase1a_acceptance": "withheld"
+  },
+  "generated_execution_authorized": false,
+  "limitations": [
+    "GitHub job metadata, not test log counts or an independently witnessed execution.",
+    "Git blob identifiers bind the observed repository contents but are not a reviewer signature.",
+    "No authenticated independent approval, runtime security assessment, or experiment result is claimed."
+  ]
+}

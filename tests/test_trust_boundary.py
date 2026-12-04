@@ -59,20 +59,31 @@ def select_action(observation, memory, available_actions, rng):
 
 @pytest.fixture(scope="module")
 def docker_ok():
-    st = docker_available()
-    if not st.available:
-        pytest.skip(f"docker unavailable: {st.detail}")
-    return st
+    pytest.skip("Generated-code execution on HOLD; historical Docker tests are not new evidence")
 
 
-def test_fail_closed_when_isolation_unavailable():
-    orig = iso.docker_available
-    iso.docker_available = lambda: IsolationStatus(False, "none", "simulated down")
-    try:
-        with pytest.raises(IsolationUnavailableError):
-            require_isolation_for_untrusted(trusted_fixture=False)
-    finally:
-        iso.docker_available = orig
+def test_review_hold_precedes_docker_availability(monkeypatch):
+    def forbidden_probe():
+        pytest.fail("Docker must not be probed during review hold")
+
+    monkeypatch.setattr(iso, "docker_available", forbidden_probe)
+    with pytest.raises(IsolationUnavailableError, match="disabled"):
+        require_isolation_for_untrusted(trusted_fixture=False)
+
+
+def test_review_hold_blocks_legacy_entrypoints(monkeypatch):
+    def forbidden_probe(*args, **kwargs):
+        pytest.fail("Docker must not be launched during review hold")
+
+    monkeypatch.setattr(iso, "docker_available", forbidden_probe)
+    monkeypatch.setattr(iso.subprocess, "run", forbidden_probe)
+    monkeypatch.setattr(iso.subprocess, "Popen", forbidden_probe)
+    with pytest.raises(IsolationUnavailableError, match="disabled"):
+        iso.run_untrusted_python_in_docker(code="", payload={})
+    with pytest.raises(IsolationUnavailableError, match="disabled"):
+        iso.run_untrusted_policy_file_in_docker(candidate_path="not-a-real-file.py")
+    with pytest.raises(IsolationUnavailableError, match="disabled"):
+        iso.UntrustedActionSession(candidate_code="")
 
 
 def test_trusted_fixture_allowed_without_docker():
@@ -126,3 +137,19 @@ def test_mpe2_not_in_untrusted_image(docker_ok, tmp_path):
     cand.write_text(MUTATE_ENV_ATTEMPT)
     result = evaluate_candidate_file(cand, seeds=[0], max_steps=3)
     assert result["ok"] is True
+
+
+def test_experiment_launchers_are_closed(tmp_path):
+    import subprocess
+
+    for name in ("phase1a_vertical_slice.sh", "phase0_1_run_integration.sh"):
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / name)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        assert result.returncode == 78
+        assert "HOLD" in result.stderr
+        assert list(tmp_path.iterdir()) == []

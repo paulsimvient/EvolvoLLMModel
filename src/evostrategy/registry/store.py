@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
+import os
+import tempfile
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -21,6 +22,7 @@ class StrategyRecord:
     created_at: float
     metrics: dict[str, Any]
     notes: str = ""
+    trusted_fixture: bool = False
 
 
 class StrategyRegistry:
@@ -36,7 +38,17 @@ class StrategyRegistry:
         return json.loads(self.index_path.read_text())
 
     def _write(self, data: dict[str, Any]) -> None:
-        self.index_path.write_text(json.dumps(data, indent=2, sort_keys=True))
+        # Single-writer registry: atomically replace the index.
+        fd, name = tempfile.mkstemp(prefix=".index-", dir=self.root)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(data, stream, indent=2, sort_keys=True, allow_nan=False)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(name, self.index_path)
+        finally:
+            if os.path.exists(name):
+                os.unlink(name)
 
     def register_candidate(
         self,
@@ -45,22 +57,35 @@ class StrategyRegistry:
         parent_id: str | None = None,
         metrics: dict[str, Any] | None = None,
         notes: str = "",
+        trusted_fixture: bool = False,
     ) -> StrategyRecord:
-        sha = hashlib.sha256(source.encode()).hexdigest()
+        sha = hashlib.sha256(source.encode("utf-8")).hexdigest()
         sid = sha[:16]
+        data = self._read()
+        if parent_id is not None and parent_id not in data["strategies"]:
+            raise ValueError("Unknown parent strategy")
+        if sid in data["strategies"]:
+            prior = StrategyRecord(**data["strategies"][sid])
+            if prior.sha256 != sha or self.get_source(sid) != source:
+                raise ValueError("Stored strategy identity mismatch")
+            return prior
         src_path = self.root / "sources" / f"{sid}.py"
-        src_path.write_text(source)
+        # Exclusive creation also refuses an existing symlink or orphaned payload.
+        with src_path.open("x", encoding="utf-8") as stream:
+            stream.write(source)
+            stream.flush()
+            os.fsync(stream.fileno())
         rec = StrategyRecord(
             strategy_id=sid,
             sha256=sha,
             status="candidate",
-            source_path=str(src_path),
+            source_path=f"sources/{sid}.py",
             parent_id=parent_id,
             created_at=time.time(),
             metrics=dict(metrics or {}),
             notes=notes,
+            trusted_fixture=trusted_fixture,
         )
-        data = self._read()
         data["strategies"][sid] = asdict(rec)
         data["history"].append({"event": "register", "strategy_id": sid, "t": rec.created_at})
         self._write(data)
@@ -70,6 +95,14 @@ class StrategyRegistry:
         data = self._read()
         if strategy_id not in data["strategies"]:
             raise KeyError(strategy_id)
+        rec = data["strategies"][strategy_id]
+        # Until independent authorization is implemented, prohibit automatic
+        # promotion of generated candidates. This is not an evidence gate.
+        if not rec.get("trusted_fixture", False):
+            raise PermissionError("Activation of untrusted strategies is blocked")
+        if rec["status"] not in {"candidate", "accepted"}:
+            raise ValueError("Invalid acceptance transition")
+        self.get_source(strategy_id)
         prev = data.get("active_id")
         data["strategies"][strategy_id]["status"] = "accepted"
         if notes:
@@ -90,6 +123,10 @@ class StrategyRegistry:
         data = self._read()
         if strategy_id not in data["strategies"]:
             raise KeyError(strategy_id)
+        if data.get("active_id") == strategy_id:
+            raise ValueError("Cannot reject the active strategy")
+        if data["strategies"][strategy_id]["status"] != "candidate":
+            raise ValueError("Only candidates can be rejected")
         data["strategies"][strategy_id]["status"] = "rejected"
         if notes:
             data["strategies"][strategy_id]["notes"] = notes
@@ -111,7 +148,14 @@ class StrategyRegistry:
             target = accepts[-2]["strategy_id"]
         if target not in data["strategies"]:
             raise KeyError(target)
+        rec = data["strategies"][target]
+        was_accepted = any(h["event"] == "accept" and h["strategy_id"] == target for h in data["history"])
+        if not rec.get("trusted_fixture", False) or not was_accepted or rec["status"] not in {"accepted", "rolled_back"}:
+            raise PermissionError("Rollback target is not a previously accepted trusted fixture")
+        self.get_source(target)
         current = data.get("active_id")
+        if current == target:
+            return StrategyRecord(**rec)
         if current and current in data["strategies"]:
             data["strategies"][current]["status"] = "rolled_back"
         data["strategies"][target]["status"] = "accepted"
@@ -132,9 +176,22 @@ class StrategyRegistry:
         aid = data.get("active_id")
         if not aid:
             return None
-        return StrategyRecord(**data["strategies"][aid])
+        rec = data["strategies"][aid]
+        if rec["status"] != "accepted" or not rec.get("trusted_fixture", False):
+            raise PermissionError("Historical or untrusted active strategy requires independent review")
+        self.get_source(aid)
+        return StrategyRecord(**rec)
 
     def get_source(self, strategy_id: str) -> str:
         data = self._read()
-        path = Path(data["strategies"][strategy_id]["source_path"])
-        return path.read_text()
+        rec = data["strategies"][strategy_id]
+        digest = rec["sha256"]
+        if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest) or strategy_id != digest[:16]:
+            raise ValueError("Invalid strategy identity")
+        path = self.root / "sources" / f"{strategy_id}.py"
+        if path.is_symlink():
+            raise ValueError("Symbolic-link source artifacts are not permitted")
+        source = path.read_text(encoding="utf-8")
+        if hashlib.sha256(source.encode("utf-8")).hexdigest() != digest:
+            raise ValueError("Stored strategy source hash mismatch")
+        return source

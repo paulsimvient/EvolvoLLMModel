@@ -1,0 +1,37 @@
+name: Read-only review checks
+on:
+  push:
+    branches:
+      - review/phase1a-safety-integrity
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  administrative-audit-tests:
+    name: Python ${{ matrix.python }} / ${{ matrix.suite }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.13']
+        suite: [test_review_manifest.py, test_review_registry.py]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run only the selected administrative audit tests
+        env:
+          REVIEW_SUITE: ${{ matrix.suite }}
+        run: |
+          python --version
+          python -m unittest discover -s tests -p "$REVIEW_SUITE" -v
+      - name: Record scope of verification
+        if: always()
+        run: |
+          printf '%s\n' 'Read-only administrative audit tests only. No generated code, Docker evaluation, learning, or deployment was authorized.' >> "$GITHUB_STEP_SUMMARY"
