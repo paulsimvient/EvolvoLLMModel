@@ -1,6 +1,8 @@
-# Security Model — Phase 0
+# Security Model — Phase 0 / 0.1
 
-**Status:** Design requirements + assessed gaps. Isolation not yet implemented or penetration-tested.
+**Status (Phase 0.1):** Fail-closed hardened Docker isolation implemented and exercised on Apple Silicon via **Colima** (supported local container runtime). Residual risk remains; not a claim of unbreakable sandboxing.
+
+**Status (Phase 0 baseline):** Design requirements + assessed gaps. Early Phase 0 could not execute containers (daemon down).
 
 ## Threat model (generated strategies)
 
@@ -37,10 +39,16 @@ Generated programs are **untrusted**. Threats include:
 
 ## Phase 0 unavailable verification
 
-Docker daemon was not running on the assessment host; AlphaEvolve/OpenAlpha container paths were **not** executed. Security tests remain deferred to Phase 1 (`tests/security/`).
+Docker daemon was not running during early Phase 0 assessment; AlphaEvolve/OpenAlpha container paths were **not** executed then.
 
+## Phase 0.1 — supported runtime and fail-closed isolation
 
-## Phase 0.1 correction — fail closed for untrusted code
+**Supported local container runtime (Apple Silicon):** **Colima** (verified 0.10.3) providing the Docker Engine API. Active Docker context: `colima`. See `artifacts/phase0_1/runtime_colima.json` and `docs/phase0_1_closure.md`.
+
+**Distinguish:**
+
+- **Container availability** — `docker info` succeeds (Colima socket up).
+- **Verified execution isolation** — untrusted code runs only via hardened `docker run` with recorded controls and negative tests. Availability alone is **not** isolation.
 
 **Disposition (mandatory):**
 
@@ -50,3 +58,5 @@ Docker daemon was not running on the assessment host; AlphaEvolve/OpenAlpha cont
 - A conventional subprocess is **not** adequate isolation for untrusted generated programs.
 - **Trusted, manually reviewed fixtures** (explicitly labeled `trusted_fixture: true` in experiment metadata) may execute outside the generated-code isolation boundary for connectivity tests only.
 - Do not claim a container or subprocess is “secure” merely because it exists; document actual controls applied and residual risk.
+
+**Phase 0.1 evidence:** `artifacts/phase0_1/negative_security_tests.json`, `fail_closed_demo.json`, `exact_docker_run_command.txt`, `evaluator_image_inspect.json`.

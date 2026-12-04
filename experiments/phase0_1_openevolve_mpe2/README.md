@@ -4,9 +4,11 @@ Bounded feasibility experiment. Not a performance claim.
 
 ## Prerequisites
 
-- Docker daemon running
+- **Colima** (supported local container runtime on Apple Silicon) with Docker context `colima`
 - Ollama with `qwen2.5-coder:7b`
 - Python env with OpenEvolve 0.4.1 (see `vendor_eval/openevolve/.venv`)
+
+Container availability (`docker info`) is not the same as verified execution isolation — see `docs/phase0_1_closure.md`.
 
 ## Commands
 
