@@ -51,3 +51,9 @@ Local verification of the two exact source blobs (Python 3.13.5, isolated tempor
 Run `python scripts/review_registry.py REGISTRY_DIRECTORY`. Exit zero denotes only absence of the implemented consistency findings. Authorization, execution verification and recovery remain false. This is not a full history replay or ancestry-cycle check, crash-recovery implementation, concurrency-safe audit, or authenticated evidence verifier.
 
 Local verification: Python 3.13.5, standard-library unittest, isolated inert temporary records; 11 tests run, 11 passed, 0 failures, 0 errors, 0 skips. Command: `python -m unittest discover -s tests -p test_review_registry.py -v`. Tested source blob: 0d4c33fe34c690d1ac176db45bfb8daaa4c1413d. Test blob: daa5f88c252992c77d4e45acdd8171c747850305. Full checkout, Python 3.12, historical registry audit, and Docker were not tested in this round. Generated-code execution remains on HOLD.
+
+## Portable administrative audit CI
+
+The workflow `.github/workflows/review-audits.yml` runs only the two named standard-library read-only audit test suites on Ubuntu with Python 3.12 and 3.13. It triggers on pushes to the review branch and supports manual dispatch where GitHub permits it. Jobs have read-only repository permissions, no persisted checkout credentials, no package installation, no candidate execution, and no simulation or Docker commands. Action references use major-version tags; interpreter patch versions and hosted runner images are not immutable.
+
+Workflow configuration is not evidence of execution. Actual GitHub job conclusions must be reviewed at the exact commit before claiming CI success. The execution hold, independent acceptance gate, and limitations of the read-only audits remain unchanged.
