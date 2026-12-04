@@ -38,12 +38,13 @@ Record thresholds and configs **before** each acceptance run.
 - Candidate-reported scores ignored
 
 
-## Ablation and distillation protocol (v1.1)
+## Ablation and distillation protocol (corrected)
 
 1. Freeze a candidate learner/strategy version and its training evidence.
 2. Define removable components (modules, flags, update terms) explicitly.
-3. For each ablation, run matched train and sealed-test evaluations.
-4. Record IQM or agreed aggregate of log-improvement vs full candidate (Li et al. style acceptable as a starting metric).
-5. Propose a distilled variant only if sealed-test performance is non-degraded (or improved) under configured thresholds **and** complexity/latency improve or stay acceptable.
-6. Human review required before accepting distilled artifact into the validated registry.
-7. Keep raw and distilled versions; never overwrite evidence.
+3. Guide simplification using **development** and **validation** sets only.
+4. Record IQM or agreed aggregates of log-improvement vs full candidate on those sets (Li et al. style acceptable as a starting metric).
+5. Propose a distilled variant only if validation performance is non-degraded (or improved) under pre-registered thresholds **and** complexity/latency improve or stay acceptable.
+6. **Sealed acceptance cases are reserved for final independent confirmation.** Do not repeatedly inspect sealed outcomes to choose the next ablation or modification.
+7. Human review required before accepting distilled artifact into the validated registry.
+8. Keep raw and distilled versions; never overwrite evidence.

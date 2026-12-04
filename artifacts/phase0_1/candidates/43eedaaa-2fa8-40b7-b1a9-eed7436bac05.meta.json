@@ -1,0 +1,10 @@
+{
+  "id": "43eedaaa-2fa8-40b7-b1a9-eed7436bac05",
+  "parent_id": "56d650dc-2949-436e-a444-04b378b3d093",
+  "syntax_ok": true,
+  "runs_successfully": 1.0,
+  "isolation": "docker",
+  "combined_score": 0.0,
+  "code_sha256": "eb88e7bed7930861376d9e3099ad89052547bf647e40196ce51fd2595fcd5ab9",
+  "code_len": 974
+}

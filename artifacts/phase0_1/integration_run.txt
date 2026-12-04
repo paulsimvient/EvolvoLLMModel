@@ -1,0 +1,127 @@
+==== PHASE0.1 INTEGRATION Fri Dec  4 14:09:25 EST 2026 ====
+BUILT evostrategy-phase01-evaluator:latest
+Id=sha256:35ace12d671b8b20b3231af1f2d56dbbb0dac067c640cf3a59262a12363455e2 Size=125724150
+---- incumbent isolated eval ----
+{
+  "ok": true,
+  "mean_sum_reward": 0.0,
+  "episodes": [
+    {
+      "seed": 0,
+      "steps": 25,
+      "total_reward": {
+        "adversary_0": 0.0,
+        "adversary_1": 0.0,
+        "adversary_2": 0.0,
+        "agent_0": 0.0
+      },
+      "sum_reward": 0.0
+    },
+    {
+      "seed": 1,
+      "steps": 25,
+      "total_reward": {
+        "adversary_0": 0.0,
+        "adversary_1": 0.0,
+        "adversary_2": 0.0,
+        "agent_0": 0.0
+      },
+      "sum_reward": 0.0
+    },
+    {
+      "seed": 2,
+      "steps": 25,
+      "total_reward": {
+        "adversary_0": 0.0,
+        "adversary_1": 0.0,
+        "adversary_2": 0.0,
+        "agent_0": 0.0
+      },
+      "sum_reward": 0.0
+    }
+  ],
+  "metrics": {
+    "combined_score": 0.0,
+    "mean_sum_reward": 0.0,
+    "n_episodes": 3
+  },
+  "isolation": "docker",
+  "docker_returncode": 0,
+  "image": "evostrategy-phase01-evaluator:latest"
+}
+---- openevolve run ----
+2026-12-04 14:09:27,158 - INFO - Logging to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/logs/openevolve_20261204_140927.log
+2026-12-04 14:09:27,191 - INFO - Set random seed to 42 for reproducibility
+2026-12-04 14:09:27,219 - INFO - Initialized OpenAI LLM with model: qwen2.5-coder:7b
+2026-12-04 14:09:27,219 - INFO - Initialized LLM ensemble with models: qwen2.5-coder:7b (weight: 1.00)
+2026-12-04 14:09:27,221 - INFO - Initialized prompt sampler
+2026-12-04 14:09:27,221 - INFO - Set custom templates: system=evaluator_system_message, user=None
+2026-12-04 14:09:27,221 - INFO - Initialized program database with 0 programs
+2026-12-04 14:09:27,223 - INFO - Successfully loaded evaluation function from /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/experiments/phase0_1_openevolve_mpe2/evaluator.py
+2026-12-04 14:09:27,223 - WARNING - Configuration has 'cascade_evaluation: true' but evaluator '/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/experiments/phase0_1_openevolve_mpe2/evaluator.py' does not define 'evaluate_stage1' function. This will fall back to direct evaluation, making the cascade setting useless. Consider setting 'cascade_evaluation: false' or implementing cascade functions.
+2026-12-04 14:09:27,223 - INFO - Initialized evaluator with /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/experiments/phase0_1_openevolve_mpe2/evaluator.py
+2026-12-04 14:09:27,223 - INFO - Initialized OpenEvolve with /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/experiments/phase0_1_openevolve_mpe2/initial_program.py
+2026-12-04 14:09:27,223 - INFO - Adding initial program to database
+2026-12-04 14:09:27,803 - INFO - Evaluated program 56d650dc-2949-436e-a444-04b378b3d093 in 0.58s: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:27,803 - INFO - New MAP-Elites cell occupied in island 0: {'complexity': 5, 'diversity': 0}
+2026-12-04 14:09:27,808 - INFO - Initialized process parallel controller with 1 workers
+2026-12-04 14:09:27,809 - INFO - Set max None tasks per child
+2026-12-04 14:09:27,809 - INFO - Started process pool with 1 processes
+2026-12-04 14:09:27,809 - INFO - Using island-based evolution with 2 islands
+2026-12-04 14:09:27,809 - INFO - Island Status:
+2026-12-04 14:09:27,809 - INFO -  * Island 0: 1 programs, best=0.0000, avg=0.0000, diversity=0.00, gen=0 (best: 56d650dc-2949-436e-a444-04b378b3d093)
+2026-12-04 14:09:27,809 - INFO -    Island 1: 0 programs, best=0.0000, avg=0.0000, diversity=0.00, gen=0
+2026-12-04 14:09:27,809 - INFO - Starting process-based evolution from iteration 1 for 3 iterations (total: 4)
+2026-12-04 14:09:27,812 - INFO - Early stopping disabled
+Configuration has 'cascade_evaluation: true' but evaluator '/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/experiments/phase0_1_openevolve_mpe2/evaluator.py' does not define 'evaluate_stage1' function. This will fall back to direct evaluation, making the cascade setting useless. Consider setting 'cascade_evaluation: false' or implementing cascade functions.
+2026-12-04 14:09:37,547 - INFO - New MAP-Elites cell occupied in island 0: {'complexity': 9, 'diversity': 5}
+2026-12-04 14:09:37,547 - INFO - Iteration 1: Program 43eedaaa-2fa8-40b7-b1a9-eed7436bac05 (parent: 56d650dc-2949-436e-a444-04b378b3d093) completed in 9.39s | tokens: 1262 (prompt: 989, completion: 273)
+2026-12-04 14:09:37,547 - INFO - Metrics: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:37,547 - INFO - Checkpoint interval reached at iteration 1
+2026-12-04 14:09:37,547 - INFO - Island Status:
+2026-12-04 14:09:37,548 - INFO -  * Island 0: 2 programs, best=0.0000, avg=0.0000, diversity=2.50, gen=1 (best: 56d650dc-2949-436e-a444-04b378b3d093)
+2026-12-04 14:09:37,548 - INFO -    Island 1: 0 programs, best=0.0000, avg=0.0000, diversity=0.00, gen=0
+2026-12-04 14:09:37,548 - INFO - Saved database with 2 programs to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_1
+2026-12-04 14:09:37,549 - INFO - Saved best program at checkpoint 1 with metrics: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:37,549 - INFO - Saved checkpoint at iteration 1 to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_1
+2026-12-04 14:09:44,162 - INFO - New MAP-Elites cell occupied in island 1: {'complexity': 9, 'diversity': 9}
+2026-12-04 14:09:44,163 - INFO - Iteration 2: Program 79494a11-93ba-4147-af59-05a42315c921 (parent: 56d650dc-2949-436e-a444-04b378b3d093) completed in 6.62s | tokens: 1258 (prompt: 989, completion: 269)
+2026-12-04 14:09:44,163 - INFO - Metrics: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:44,163 - INFO - Checkpoint interval reached at iteration 2
+2026-12-04 14:09:44,163 - INFO - Island Status:
+2026-12-04 14:09:44,163 - INFO -  * Island 0: 2 programs, best=0.0000, avg=0.0000, diversity=2.50, gen=1 (best: 56d650dc-2949-436e-a444-04b378b3d093)
+2026-12-04 14:09:44,163 - INFO -    Island 1: 1 programs, best=0.0000, avg=0.0000, diversity=0.00, gen=1 (best: 79494a11-93ba-4147-af59-05a42315c921)
+2026-12-04 14:09:44,163 - INFO - Saved database with 3 programs to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_2
+2026-12-04 14:09:44,164 - INFO - Saved best program at checkpoint 2 with metrics: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:44,164 - INFO - Saved checkpoint at iteration 2 to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_2
+2026-12-04 14:09:53,274 - INFO - New MAP-Elites cell occupied in island 0: {'complexity': 9, 'diversity': 3}
+2026-12-04 14:09:53,274 - INFO - Iteration 3: Program b5c1fbf3-94ac-42c9-9546-fd3333762fba (parent: 43eedaaa-2fa8-40b7-b1a9-eed7436bac05) completed in 9.11s | tokens: 1687 (prompt: 1410, completion: 277)
+2026-12-04 14:09:53,274 - INFO - Metrics: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:53,274 - INFO - Checkpoint interval reached at iteration 3
+2026-12-04 14:09:53,274 - INFO - Island Status:
+2026-12-04 14:09:53,274 - INFO -  * Island 0: 3 programs, best=0.0000, avg=0.0000, diversity=3.60, gen=2 (best: 56d650dc-2949-436e-a444-04b378b3d093)
+2026-12-04 14:09:53,275 - INFO -    Island 1: 1 programs, best=0.0000, avg=0.0000, diversity=0.00, gen=1 (best: 79494a11-93ba-4147-af59-05a42315c921)
+2026-12-04 14:09:53,283 - INFO - Saved database with 4 programs to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_3
+2026-12-04 14:09:53,295 - INFO - Saved best program at checkpoint 3 with metrics: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:53,295 - INFO - Saved checkpoint at iteration 3 to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_3
+2026-12-04 14:09:53,296 - INFO - ✅ Evolution completed - Maximum iterations reached
+2026-12-04 14:09:53,296 - INFO - 📊 Total LLM Token Usage (3 calls): total_tokens=4207 (prompt_tokens=3388, completion_tokens=819)
+2026-12-04 14:09:53,296 - INFO - Saved database with 4 programs to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_3
+2026-12-04 14:09:53,296 - INFO - Saved best program at checkpoint 3 with metrics: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:53,296 - INFO - Saved checkpoint at iteration 3 to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_3
+2026-12-04 14:09:53,299 - INFO - Stopped process pool
+2026-12-04 14:09:53,299 - INFO - Using tracked best program: 56d650dc-2949-436e-a444-04b378b3d093
+2026-12-04 14:09:53,299 - INFO - Evolution complete. Best program has metrics: runs_successfully=1.0000, combined_score=0.0000, mean_sum_reward=0.0000, n_episodes=3.0000, isolation=docker
+2026-12-04 14:09:53,300 - INFO - Saved best program to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/best/best_program.py with program info to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/best/best_program_info.json
+
+Evolution complete!
+Best program metrics:
+  runs_successfully: 1.0000
+  combined_score: 0.0000
+  mean_sum_reward: 0.0000
+  n_episodes: 3.0000
+  isolation: docker
+
+Latest checkpoint saved at: /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_3
+To resume, use: --checkpoint /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/phase0_1/openevolve_mpe2_run/checkpoints/checkpoint_3
+DONE integration run

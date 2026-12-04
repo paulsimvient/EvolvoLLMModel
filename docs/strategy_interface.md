@@ -36,7 +36,7 @@ def select_action(observation, memory, available_actions, rng):
 
 ## Baseline strategy
 
-Handcrafted competent heuristic for the MiniGrid collection/navigation task (e.g., hazard avoidance + greedy visible resource / goal seeking). Must not be intentionally weak.
+Handcrafted competent heuristic for the **MPE2 `simple_tag`** abstract pursuit–evasion demonstrator (shared executable policy; per-agent state). Must not be intentionally weak. MiniGrid is not the Phase 1 baseline environment.
 
 ## Amendment v1.1 — Learning-algorithm component interface (L3, offline)
 

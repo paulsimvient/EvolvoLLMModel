@@ -1,0 +1,30 @@
+{
+  "docker_status": {
+    "available": true,
+    "mechanism": "docker",
+    "detail": "docker info ok"
+  },
+  "cases": [
+    {
+      "name": "untrusted_requires_isolation_when_docker_up",
+      "raised": false,
+      "ok": true,
+      "note": "Gate passes only because Docker is available"
+    },
+    {
+      "name": "simulated_unavailable_untrusted",
+      "raised": true,
+      "ok": true,
+      "error": "Refusing to execute untrusted generated Python: hardened container isolation unavailable (simulated unavailable). Ordinary subprocess fallback is forbidden.",
+      "note": "Fail-closed: ordinary subprocess fallback is forbidden"
+    },
+    {
+      "name": "trusted_fixture_allowed",
+      "raised": false,
+      "ok": true,
+      "mechanism": "trusted_fixture",
+      "detail": "explicit trusted fixture; not untrusted code"
+    }
+  ],
+  "pass": true
+}

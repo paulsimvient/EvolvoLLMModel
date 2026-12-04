@@ -1,0 +1,47 @@
+{
+  "ok": true,
+  "mean_sum_reward": 0.0,
+  "episodes": [
+    {
+      "seed": 0,
+      "steps": 25,
+      "total_reward": {
+        "adversary_0": 0.0,
+        "adversary_1": 0.0,
+        "adversary_2": 0.0,
+        "agent_0": 0.0
+      },
+      "sum_reward": 0.0
+    },
+    {
+      "seed": 1,
+      "steps": 25,
+      "total_reward": {
+        "adversary_0": 0.0,
+        "adversary_1": 0.0,
+        "adversary_2": 0.0,
+        "agent_0": 0.0
+      },
+      "sum_reward": 0.0
+    },
+    {
+      "seed": 2,
+      "steps": 25,
+      "total_reward": {
+        "adversary_0": 0.0,
+        "adversary_1": 0.0,
+        "adversary_2": 0.0,
+        "agent_0": 0.0
+      },
+      "sum_reward": 0.0
+    }
+  ],
+  "metrics": {
+    "combined_score": 0.0,
+    "mean_sum_reward": 0.0,
+    "n_episodes": 3
+  },
+  "isolation": "docker",
+  "docker_returncode": 0,
+  "image": "evostrategy-phase01-evaluator:latest"
+}

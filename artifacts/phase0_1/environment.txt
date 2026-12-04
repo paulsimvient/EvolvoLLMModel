@@ -1,0 +1,8 @@
+host_os=Darwin 25.6.0 arm64
+docker_context=colima
+docker_server=29.5.2
+colima=time="2026-12-04T14:10:39-05:00" level=info msg="colima is running using macOS Virtualization.Framework" time="2026-12-04T14:10:39-05:00" level=info msg="arch: aarch64" time="2026-12-04T14:10:39-05:00" level=info msg="runtime: docker" time="2026-12-04T14:10:39-05:00" level=info msg="mountType: virtiofs" time="2026-12-04T14:10:39-05:00" level=info msg="docker socket: unix:///Users/paulcummings/.colima/default/docker.sock" 
+ollama_model=qwen2.5-coder:7b
+python_openevolve=3.12.13 (main, Mar  3 2026, 12:39:30) [Clang 21.0.0 (clang-2100.0.123.102)]
+python_swarm=3.12.13 (main, Mar  3 2026, 12:39:30) [Clang 21.0.0 (clang-2100.0.123.102)]
+evaluator_image=sha256:35ace12d671b8b20b3231af1f2d56dbbb0dac067c640cf3a59262a12363455e2

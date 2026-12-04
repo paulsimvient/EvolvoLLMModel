@@ -1,0 +1,77 @@
+{
+  "outcome_flags": [
+    "process_completed",
+    "candidate_generation_success",
+    "syntax_validation_success",
+    "execution_success",
+    "evaluation_success",
+    "acceptance_reject",
+    "incumbent_retained",
+    "improvement_no",
+    "experiment_pass"
+  ],
+  "experiment_pass": true,
+  "note": "process_completed does not imply experiment_pass",
+  "counts": {
+    "candidates_generated": 3,
+    "candidates_syntax_ok": 3,
+    "candidates_executed_ok": 3,
+    "candidates_evaluated_ok": 3
+  },
+  "best_program_id": "56d650dc-2949-436e-a444-04b378b3d093",
+  "best_program_sha256": "35f06a0177f14f043595415e0275b755e4d07c842ce3ec6594900c04d82108eb",
+  "generated_candidates": [
+    {
+      "id": "b5c1fbf3-94ac-42c9-9546-fd3333762fba",
+      "parent_id": "43eedaaa-2fa8-40b7-b1a9-eed7436bac05",
+      "syntax_ok": true,
+      "runs_successfully": 1.0,
+      "isolation": "docker",
+      "combined_score": 0.0,
+      "code_sha256": "b5c1630baea7b0747275d915bedce326da51eab82c50b06c1b35d15f156ffe03",
+      "code_len": 1003
+    },
+    {
+      "id": "43eedaaa-2fa8-40b7-b1a9-eed7436bac05",
+      "parent_id": "56d650dc-2949-436e-a444-04b378b3d093",
+      "syntax_ok": true,
+      "runs_successfully": 1.0,
+      "isolation": "docker",
+      "combined_score": 0.0,
+      "code_sha256": "eb88e7bed7930861376d9e3099ad89052547bf647e40196ce51fd2595fcd5ab9",
+      "code_len": 974
+    },
+    {
+      "id": "79494a11-93ba-4147-af59-05a42315c921",
+      "parent_id": "56d650dc-2949-436e-a444-04b378b3d093",
+      "syntax_ok": true,
+      "runs_successfully": 1.0,
+      "isolation": "docker",
+      "combined_score": 0.0,
+      "code_sha256": "f04a9a1a2dd785c4ec6e85e112d61f53c804c987395b3b6f8b5427eed0a8687c",
+      "code_len": 989
+    }
+  ],
+  "model": {
+    "primary_model": "qwen2.5-coder:7b",
+    "api_base": "http://localhost:11434/v1",
+    "temperature": 0.7,
+    "max_tokens": 2048,
+    "diff_based_evolution": false,
+    "iterations": 3,
+    "random_seed": 42
+  },
+  "isolation": {
+    "mechanism": "docker",
+    "image": "evostrategy-phase01-evaluator:latest",
+    "hardening": [
+      "--network none",
+      "--read-only",
+      "--cap-drop ALL",
+      "--security-opt no-new-privileges",
+      "memory/cpu/pids limits",
+      "workdir under $HOME/.cache for Colima bind-mount visibility"
+    ],
+    "note": "Container existence alone is not a security claim; this is a hardened baseline for Phase 0.1."
+  }
+}

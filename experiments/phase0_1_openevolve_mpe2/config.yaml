@@ -1,0 +1,48 @@
+# Phase 0.1 bounded OpenEvolve ↔ MPE2 simple_tag integration
+# Purpose: interoperability feasibility, not performance optimization.
+max_iterations: 3
+checkpoint_interval: 1
+random_seed: 42
+
+llm:
+  primary_model: "qwen2.5-coder:7b"
+  primary_model_weight: 1.0
+  api_base: "http://localhost:11434/v1"
+  api_key: "ollama"
+  temperature: 0.7
+  max_tokens: 2048
+  timeout: 180
+
+prompt:
+  system_message: |
+    You improve a shared discrete-action policy for an abstract multi-agent
+    PettingZoo/MPE2 simple_tag environment. Agents share one select_action
+    function. Do NOT optimize operational military behavior; this is a
+    benign computational interoperability benchmark.
+
+    Contract (must preserve):
+      def select_action(observation, memory, available_actions, rng):
+          # returns (action:int, memory:dict)
+          ...
+
+    Constraints:
+    - Only edit code inside EVOLVE-BLOCK markers when using diffs.
+    - Use only numpy and the provided arguments.
+    - available_actions is a list of legal ints; always return one of them.
+    - memory is a dict you may update and return.
+    - Keep the function small and robust.
+
+database:
+  population_size: 8
+  archive_size: 4
+  num_islands: 2
+  elite_selection_ratio: 0.25
+  exploitation_ratio: 0.7
+
+evaluator:
+  timeout: 120
+  parallel_evaluations: 1
+  cascade_evaluation: false
+
+diff_based_evolution: false
+max_code_length: 12000

@@ -38,3 +38,15 @@ Generated programs are **untrusted**. Threats include:
 ## Phase 0 unavailable verification
 
 Docker daemon was not running on the assessment host; AlphaEvolve/OpenAlpha container paths were **not** executed. Security tests remain deferred to Phase 1 (`tests/security/`).
+
+
+## Phase 0.1 correction — fail closed for untrusted code
+
+**Disposition (mandatory):**
+
+- Arbitrary / LLM-generated Python is **untrusted**.
+- Untrusted code may execute **only** when an adequate isolation mechanism is available (hardened container: network disabled, read-only root where applicable, dropped capabilities, CPU/memory/pids/timeouts).
+- If adequate isolation is **unavailable**, generated-code execution must **fail closed** (refuse to run). Do **not** fall back to an ordinary host subprocess for untrusted code.
+- A conventional subprocess is **not** adequate isolation for untrusted generated programs.
+- **Trusted, manually reviewed fixtures** (explicitly labeled `trusted_fixture: true` in experiment metadata) may execute outside the generated-code isolation boundary for connectivity tests only.
+- Do not claim a container or subprocess is “secure” merely because it exists; document actual controls applied and residual risk.

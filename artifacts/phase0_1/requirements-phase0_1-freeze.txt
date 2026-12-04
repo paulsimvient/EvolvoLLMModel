@@ -1,0 +1,7 @@
+# Phase 0.1 key pins (see also full freezes)
+python>=3.12,<3.13
+openevolve==0.4.1
+numpy==2.5.5
+pettingzoo==1.28.0
+mpe2==1.2.0
+gymnasium==1.4.0

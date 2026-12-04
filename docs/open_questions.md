@@ -19,7 +19,7 @@
 | # | Question | Default if unset at Phase 1 start |
 |---|----------|-----------------------------------|
 | 2 | LLM for Phase 1 evolve demos | Local Ollama coder model; document model id in experiment config |
-| 3 | Docker required day one? | Prefer container isolation; allow documented degraded subprocess mode if Docker unavailable (as in Phase 0) |
+| 3 | Docker / isolation required day one? | **Fail closed:** untrusted generated Python requires hardened container isolation. Ordinary subprocess fallback is **forbidden**. Trusted fixtures only may run outside isolation when explicitly labeled. |
 | 5 | Acceptance threshold rule | Retain incumbent unless candidate beats baseline on sealed seeds by configured margin (exact margin set in Phase 1 config before runs) |
 | 6 | Numerical param tuning | Phase 3 |
 | 7 | LEAR license | Reimplement ideas only; do not copy LEAR source |
