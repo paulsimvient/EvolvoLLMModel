@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "record_type": "historical_registry_content_audit",
+  "reviewed_commit": "7bb802f40e4c70fe15ca344557376483b63c4bd0",
+  "registry_index_git_blob": "08c0e20be62d9713483330f02b3b7afa3d99cf08",
+  "archive_sha256": "a863b3180d54ebc1f6de18da4a4912c841ab66dea10e4504df971a66fa764622",
+  "method": [
+    "GitHub read-only blob and index retrieval",
+    "Python hashlib and zipfile",
+    "Native git hash-object on archival bytes"
+  ],
+  "records": [
+    {
+      "id": "35f06a0177f14f04",
+      "sha256": "35f06a0177f14f043595415e0275b755e4d07c842ce3ec6594900c04d82108eb",
+      "git_blob": "dd811bc87cd73799ac99ca80f63c1b988db929a4",
+      "source": "Phase 0.1 archive original fixture",
+      "status": "accepted",
+      "content_matches": true
+    },
+    {
+      "id": "945d82fe73bda900",
+      "sha256": "945d82fe73bda9001268ed6a979446e77b6fe61da18ae2ec466f9fc9cb86a22a",
+      "git_blob": "2dca943c098373b147c351575a489ca7a384fd45",
+      "source": "GitHub archival blob",
+      "status": "rolled_back",
+      "content_matches": true
+    },
+    {
+      "id": "eb88e7bed7930861",
+      "sha256": "eb88e7bed7930861376d9e3099ad89052547bf647e40196ce51fd2595fcd5ab9",
+      "git_blob": "36bff7000f9aa9e0e816a74aecfb9468d4d79c73",
+      "source": "Phase 0.1 archive candidate",
+      "status": "rejected",
+      "content_matches": true
+    }
+  ],
+  "findings": {
+    "records": 3,
+    "matching_content": 3,
+    "archive_cross_matches": 2,
+    "nonportable_source_references": 3,
+    "records_missing_explicit_trust_metadata": 3,
+    "records_with_empty_metrics": 3,
+    "history_entries": 7,
+    "history_record_references_valid": true,
+    "parent_references_valid": true
+  },
+  "limitations": [
+    "Content identity is not reviewer authentication, evidence of performance, or permission to execute.",
+    "Historical metadata was inspected without invoking a runtime or the registry mutation APIs.",
+    "History references were checked, not full lifecycle replay or crash recovery.",
+    "No changes to historical artifacts, execution restrictions or acceptance status."
+  ],
+  "disposition": "manual_review_required",
+  "execution_verified": false,
+  "authorization_verified": false,
+  "phase1a_acceptance": "withheld"
+}
