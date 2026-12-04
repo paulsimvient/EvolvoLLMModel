@@ -43,3 +43,11 @@ Specification: [Phase 1A defensive runtime integrity](phase1a_runtime_integrity_
 Input format: JSON object with a full `commit` ID and a nonempty `files` array of objects containing repository-relative `path` and lowercase `sha256`. Run `python scripts/review_manifest.py ROOT MANIFEST.json`. Exit zero only denotes matching declared files, not an experiment PASS.
 
 Local verification of the two exact source blobs (Python 3.13.5, isolated temporary directory, standard-library unittest): 10 tests run, 10 passed, 0 failures, 0 errors, 0 skips. Command: `python -m unittest discover -s tests -p test_review_manifest.py -v`. Source blob: cb0367c7f1193654515c5d03189a91117c8824fe. Test blob: 645bf1cf127f884b2539d5cf29197421b7b1a6b7. Python 3.12, full checkout and Docker verification were not run. No changes to execution hold or learning functionality.
+
+## Read-only registry consistency audit
+
+`scripts/review_registry.py` audits a static registry directory without importing or executing stored source. It reports invalid index structures, duplicate JSON keys, source identity and digest discrepancies, nonportable references, missing or unsafe sources, invalid parent/history references, inconsistent active metadata, unregistered source entries and possible interrupted index writes. It never modifies, deletes, quarantines or promotes records. An orphan or temporary index file indicates a potential interruption, not proof of one.
+
+Run `python scripts/review_registry.py REGISTRY_DIRECTORY`. Exit zero denotes only absence of the implemented consistency findings. Authorization, execution verification and recovery remain false. This is not a full history replay or ancestry-cycle check, crash-recovery implementation, concurrency-safe audit, or authenticated evidence verifier.
+
+Local verification: Python 3.13.5, standard-library unittest, isolated inert temporary records; 11 tests run, 11 passed, 0 failures, 0 errors, 0 skips. Command: `python -m unittest discover -s tests -p test_review_registry.py -v`. Tested source blob: 0d4c33fe34c690d1ac176db45bfb8daaa4c1413d. Test blob: daa5f88c252992c77d4e45acdd8171c747850305. Full checkout, Python 3.12, historical registry audit, and Docker were not tested in this round. Generated-code execution remains on HOLD.
