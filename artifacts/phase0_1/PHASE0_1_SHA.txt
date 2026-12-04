@@ -1,3 +1,2 @@
 content_commit=15f7703d6d4d7b90dddf967caacb2cf4b3b1841e
-bundle_tip_before_bundle_commit=ed6593c2b395c6c9c6ee2906ba2458fbf2d7f7ee
-note=Primary Phase 0.1 corrective content is content_commit; subsequent commits only record SHA/bundle metadata.
+head=f6ae0ccb5f60958c173964f5484c76f16ddc6300
