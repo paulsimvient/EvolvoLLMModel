@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://evostrategy.local/schemas/evaluation_result.schema.json",
+  "title": "EvaluationResult",
+  "type": "object",
+  "required": ["schema_version", "candidate_id", "incumbent_id", "decision", "metrics"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "0.1.0" },
+    "candidate_id": { "type": "string" },
+    "incumbent_id": { "type": "string" },
+    "decision": { "enum": ["accept", "reject", "retain_incumbent", "rollback"] },
+    "metrics": { "type": "object" },
+    "seeds": { "type": "array", "items": { "type": "integer" } },
+    "config_hash": { "type": "string" },
+    "notes": { "type": "string" }
+  }
+}

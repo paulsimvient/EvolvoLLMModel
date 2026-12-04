@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://evostrategy.local/schemas/agent_state.schema.json",
+  "title": "AgentState",
+  "type": "object",
+  "required": ["schema_version", "agent_id", "group_id", "policy", "step"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "0.1.0" },
+    "agent_id": { "type": "string" },
+    "group_id": { "type": "string" },
+    "role": { "type": "string" },
+    "step": { "type": "integer", "minimum": 0 },
+    "position": { "type": "array", "items": { "type": "number" } },
+    "memory_digest": { "type": "string" },
+    "policy": {
+      "type": "object",
+      "required": ["policy_id", "version", "content_hash"],
+      "properties": {
+        "policy_id": { "type": "string" },
+        "version": { "type": "string" },
+        "content_hash": { "type": "string" }
+      }
+    }
+  }
+}

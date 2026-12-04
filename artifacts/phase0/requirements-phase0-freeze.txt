@@ -1,0 +1,8 @@
+gymnasium==1.4.0
+magent2==0.3.5
+mpe2==1.2.0
+numpy==2.5.5
+open-spiel==2.0.2
+openevolve==0.4.1
+pettingzoo==1.28.0
+pygame-ce==2.5.8

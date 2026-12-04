@@ -1,0 +1,84 @@
+{
+  "meta": {
+    "env": "mpe2.simple_tag_v4",
+    "api": "pettingzoo_parallel",
+    "policy_id": "handcrafted_tag_v0",
+    "policy_content_hash": "f157cafe3d42fe07",
+    "llm_used": false,
+    "scope": "abstract_pursuit_evasion_non_operational",
+    "agent_asymmetry": {
+      "note": "adversary_* vs agent_* differ in observation dimensionality; environment-defined asymmetry",
+      "observation_dims": {
+        "adversary_0": 16,
+        "adversary_1": 16,
+        "adversary_2": 16,
+        "agent_0": 14
+      },
+      "action_n": {
+        "adversary_0": 5,
+        "adversary_1": 5,
+        "adversary_2": 5,
+        "agent_0": 5
+      }
+    }
+  },
+  "run_seed_42_a": {
+    "seed": 42,
+    "steps": 25,
+    "wall_s": 0.00455133400100749,
+    "action_traj_fingerprint": "36c718ed6cbb4a755f133a9e",
+    "observation_traj_fingerprint": "46a6e87c4e8f23f5bfb8bbbc",
+    "total_reward_sum": 0.0,
+    "final_mem_steps": {
+      "adversary_0": 25,
+      "adversary_1": 25,
+      "adversary_2": 25,
+      "agent_0": 25
+    },
+    "approx_steps_per_sec": 5492.8950488946675,
+    "n_possible_agents": 4
+  },
+  "run_seed_42_b": {
+    "seed": 42,
+    "steps": 25,
+    "wall_s": 0.004668082998250611,
+    "action_traj_fingerprint": "36c718ed6cbb4a755f133a9e",
+    "observation_traj_fingerprint": "46a6e87c4e8f23f5bfb8bbbc",
+    "total_reward_sum": 0.0,
+    "final_mem_steps": {
+      "adversary_0": 25,
+      "adversary_1": 25,
+      "adversary_2": 25,
+      "agent_0": 25
+    },
+    "approx_steps_per_sec": 5355.517459601486,
+    "n_possible_agents": 4
+  },
+  "run_seed_43": {
+    "seed": 43,
+    "steps": 25,
+    "wall_s": 0.004767791993799619,
+    "action_traj_fingerprint": "36c718ed6cbb4a755f133a9e",
+    "observation_traj_fingerprint": "a7e06f503918f1ec1f105084",
+    "total_reward_sum": 0.0,
+    "final_mem_steps": {
+      "adversary_0": 25,
+      "adversary_1": 25,
+      "adversary_2": 25,
+      "agent_0": 25
+    },
+    "approx_steps_per_sec": 5243.517341467875,
+    "n_possible_agents": 4
+  },
+  "deterministic_replay": {
+    "same_seed_action_traj_match": true,
+    "same_seed_obs_traj_match": true
+  },
+  "seed_sensitivity": {
+    "obs_traj_differs_across_seeds": true,
+    "action_traj_differs_across_seeds": false,
+    "note": "Action trajectories may coincide when observations differ if the heuristic maps distinct states to the same discrete actions."
+  },
+  "pettingzoo_parallel_api_test": "Passed Parallel API test (see api_compliance.log)",
+  "throughput_caveat": "approx_steps_per_sec is host wall-clock for env+policy only; excludes isolation, evidence I/O, and evolution. Arithmetic estimate, not an independent published benchmark."
+}

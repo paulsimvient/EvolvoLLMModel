@@ -1,0 +1,43 @@
+==== OPENEVOLVE BOUNDED RUN START Fri Dec  4 13:35:50 EST 2026 ====
+2026-12-04 13:35:50,952 - INFO - Logging to /tmp/openevolve_fm_demo/logs/openevolve_20261204_133550.log
+2026-12-04 13:35:52,046 - INFO - Set random seed to 42 for reproducibility
+2026-12-04 13:35:52,132 - INFO - Initialized OpenAI LLM with model: qwen2.5-coder:7b
+2026-12-04 13:35:52,132 - INFO - Initialized LLM ensemble with models: qwen2.5-coder:7b (weight: 1.00)
+2026-12-04 13:35:52,133 - INFO - Initialized prompt sampler
+2026-12-04 13:35:52,134 - INFO - Set custom templates: system=evaluator_system_message, user=None
+2026-12-04 13:35:52,134 - INFO - Initialized program database with 0 programs
+2026-12-04 13:35:52,136 - INFO - Successfully loaded evaluation function from examples/function_minimization/evaluator.py
+2026-12-04 13:35:52,136 - INFO - Initialized evaluator with examples/function_minimization/evaluator.py
+2026-12-04 13:35:52,136 - INFO - Initialized OpenEvolve with examples/function_minimization/initial_program.py
+2026-12-04 13:35:52,136 - INFO - Adding initial program to database
+2026-12-04 13:35:52,140 - INFO - Evaluated program 29ce4c65-c8a1-4129-892f-1289d9622d8c in 0.00s: runs_successfully=1.0000, value_score=0.9418, distance_score=0.7566, combined_score=1.2148
+2026-12-04 13:35:52,140 - INFO - New MAP-Elites cell occupied in island 0: {'complexity': 5, 'diversity': 0}
+2026-12-04 13:35:52,140 - INFO - Stored artifacts for initial program
+2026-12-04 13:35:52,150 - INFO - Initialized process parallel controller with 1 workers
+2026-12-04 13:35:52,150 - INFO - Set max None tasks per child
+2026-12-04 13:35:52,150 - INFO - Started process pool with 1 processes
+2026-12-04 13:35:52,150 - INFO - Using island-based evolution with 2 islands
+2026-12-04 13:35:52,150 - INFO - Island Status:
+2026-12-04 13:35:52,150 - INFO -  * Island 0: 1 programs, best=1.2148, avg=1.2148, diversity=0.00, gen=0 (best: 29ce4c65-c8a1-4129-892f-1289d9622d8c)
+2026-12-04 13:35:52,150 - INFO -    Island 1: 0 programs, best=0.0000, avg=0.0000, diversity=0.00, gen=0
+2026-12-04 13:35:52,150 - INFO - Starting process-based evolution from iteration 1 for 3 iterations (total: 4)
+2026-12-04 13:35:52,154 - INFO - Early stopping disabled
+2026-12-04 13:36:16,886 - WARNING - Iteration 1 error [diff]: No valid diffs found in response | tokens: 2096 (prompt: 1314, completion: 782)
+2026-12-04 13:36:35,429 - WARNING - Iteration 2 error [diff]: No valid diffs found in response | tokens: 2145 (prompt: 1314, completion: 831)
+2026-12-04 13:36:56,711 - WARNING - Iteration 3 error [diff]: No valid diffs found in response | tokens: 2170 (prompt: 1314, completion: 856)
+2026-12-04 13:36:56,711 - INFO - ✅ Evolution completed - Maximum iterations reached
+2026-12-04 13:36:56,712 - ERROR - ❌ None of the 3 iterations produced a candidate program. Last error: No valid diffs found in response
+2026-12-04 13:36:56,712 - INFO - 📊 Total LLM Token Usage (3 calls): total_tokens=6411 (prompt_tokens=3942, completion_tokens=2469)
+2026-12-04 13:36:56,714 - INFO - Saved database with 1 programs to /tmp/openevolve_fm_demo/checkpoints/checkpoint_3
+2026-12-04 13:36:56,715 - INFO - Saved best program at checkpoint 3 with metrics: runs_successfully=1.0000, value_score=0.9418, distance_score=0.7566, combined_score=1.2148
+2026-12-04 13:36:56,715 - INFO - Saved checkpoint at iteration 3 to /tmp/openevolve_fm_demo/checkpoints/checkpoint_3
+2026-12-04 13:36:56,717 - INFO - Stopped process pool
+
+Evolution failed: 0/3 iterations produced a candidate program. Last error: No valid diffs found in response
+EXIT:0
+total 0
+drwxr-xr-x@    4 paulcummings  wheel    128 Dec  4 13:36 .
+drwxrwxrwt  1697 root          wheel  54304 Dec  4 13:36 ..
+drwxr-xr-x@    3 paulcummings  wheel     96 Dec  4 13:36 checkpoints
+drwxr-xr-x@    3 paulcummings  wheel     96 Dec  4 13:35 logs
+checkpoint_3

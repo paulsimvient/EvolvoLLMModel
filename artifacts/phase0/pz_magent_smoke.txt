@@ -1,0 +1,17 @@
+platform arm64
+pettingzoo 1.28.0 magent2 0.3.5 mpe2 OK
+MPE2 simple_spread_v4: n=3 wall=0.0059s
+  reset_seed_determinism=True
+MPE2 simple_adversary_v3: n=3 wall=0.0042s
+  reset_seed_determinism=True
+MPE2 simple_tag_v4: n=4 wall=0.0096s
+  reset_seed_determinism=True
+MAgent2 adversarial_pursuit: agents=75 40steps=0.0074s end=0
+MAgent2 battle: agents=162 40steps=0.0156s end=0
+Traceback (most recent call last):
+  File "<stdin>", line 29, in <module>
+  File "/private/tmp/swarm_env_eval/lib/python3.12/site-packages/pettingzoo/utils/deprecated_module.py", line 42, in env
+    raise DeprecatedEnv(
+pettingzoo.utils.deprecated_module.DeprecatedEnv: gather_v4 is now deprecated, use gather_v5 instead
+MAgent2 gather_v5: agents=495 40steps=0.0412s end=0
+SMOKE_COMPLETE

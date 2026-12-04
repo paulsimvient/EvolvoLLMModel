@@ -1,0 +1,12 @@
+kuhn_poker           iters= 200 expl=0.00029496 wall_s=0.074
+kuhn_poker           iters= 200 expl=0.000909198 wall_s=0.083
+leduc_poker          iters= 200 expl=0.00496313 wall_s=12.947
+leduc_poker          iters= 200 expl=0.00176076 wall_s=13.064
+games~kuhn: ['kuhn_poker', 'python_kuhn_poker'] count=2
+games~leduc: ['leduc_poker', 'repeated_leduc_poker'] count=2
+games~goofspiel: ['goofspiel'] count=1
+games~liar: ['liars_dice', 'liars_dice_ir', 'python_liars_poker'] count=3
+games~blotto: ['blotto'] count=1
+games~battleship: ['battleship'] count=1
+total_registered_games 137
+determinism_match True 0.0011944041011116846 0.0011944041011116846

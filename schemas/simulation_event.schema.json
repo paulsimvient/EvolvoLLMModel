@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://evostrategy.local/schemas/simulation_event.schema.json",
+  "title": "SimulationEvent",
+  "type": "object",
+  "required": ["schema_version", "event_type", "sim_time", "episode_id"],
+  "properties": {
+    "schema_version": { "type": "string", "const": "0.1.0" },
+    "event_type": { "type": "string" },
+    "sim_time": { "type": "integer", "minimum": 0 },
+    "episode_id": { "type": "string" },
+    "agent_id": { "type": "string" },
+    "payload": { "type": "object" }
+  }
+}

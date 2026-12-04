@@ -1,0 +1,4 @@
+game kuhn_poker()
+CFR+ exploitability after 50 iters: 0.0027972506046415047
+DCFR exploitability after 50 iters: 0.0031980042290017385
+OK Apple Silicon OpenSpiel smoke

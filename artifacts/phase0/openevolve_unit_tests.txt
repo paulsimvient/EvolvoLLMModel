@@ -1,0 +1,135 @@
+test_add_and_get (tests.test_database.TestProgramDatabase.test_add_and_get)
+Test adding and retrieving a program ... ok
+test_archive_operations (tests.test_database.TestProgramDatabase.test_archive_operations)
+Test archive functionality ... ok
+test_best_program_tracking (tests.test_database.TestProgramDatabase.test_best_program_tracking)
+Test absolute best program tracking ... ok
+test_calculate_complexity_bin_adaptive (tests.test_database.TestProgramDatabase.test_calculate_complexity_bin_adaptive)
+Test adaptive complexity binning with multiple programs ... ok
+test_calculate_complexity_bin_cold_start (tests.test_database.TestProgramDatabase.test_calculate_complexity_bin_cold_start)
+Test complexity binning during cold start (< 2 programs) ... ok
+test_calculate_diversity_bin_adaptive (tests.test_database.TestProgramDatabase.test_calculate_diversity_bin_adaptive)
+Test adaptive diversity binning with multiple programs ... ok
+test_calculate_diversity_bin_cold_start (tests.test_database.TestProgramDatabase.test_calculate_diversity_bin_cold_start)
+Test diversity binning during cold start (< 2 programs) ... ok
+test_calculate_diversity_bin_identical_programs (tests.test_database.TestProgramDatabase.test_calculate_diversity_bin_identical_programs)
+Test diversity binning when all programs have identical diversity ... ok
+test_diversity_feature_integration (tests.test_database.TestProgramDatabase.test_diversity_feature_integration)
+Test diversity feature calculation in feature coordinates ... ok
+test_empty_island_initialization_creates_copies (tests.test_database.TestProgramDatabase.test_empty_island_initialization_creates_copies)
+Test that empty islands are initialized with copies, not shared references ... ok
+test_fast_code_diversity_function (tests.test_database.TestProgramDatabase.test_fast_code_diversity_function)
+Test the _fast_code_diversity function ... ok
+test_feature_coordinates_calculation (tests.test_database.TestProgramDatabase.test_feature_coordinates_calculation)
+Test MAP-Elites feature coordinate calculation ... ok
+test_feature_map_operations (tests.test_database.TestProgramDatabase.test_feature_map_operations)
+Test per-island feature map operations for MAP-Elites ... ok
+test_get_best_program (tests.test_database.TestProgramDatabase.test_get_best_program)
+Test getting the best program ... ok
+test_get_top_programs_with_metrics (tests.test_database.TestProgramDatabase.test_get_top_programs_with_metrics)
+Test get_top_programs with specific metrics ... ok
+test_island_operations_basic (tests.test_database.TestProgramDatabase.test_island_operations_basic)
+Test basic island operations ... ok
+test_migration_prevents_re_migration (tests.test_database.TestProgramDatabase.test_migration_prevents_re_migration)
+Test that programs marked as migrants don't migrate again ... ok
+test_migration_validation_passes (tests.test_database.TestProgramDatabase.test_migration_validation_passes)
+Test that migration validation passes after our fixes ... ok
+test_multi_island_setup (tests.test_database.TestProgramDatabase.test_multi_island_setup)
+Test database with multiple islands ... ok
+test_no_program_assigned_to_multiple_islands (tests.test_database.TestProgramDatabase.test_no_program_assigned_to_multiple_islands)
+Test that programs are never assigned to multiple islands ... ok
+test_population_limit_enforcement (tests.test_database.TestProgramDatabase.test_population_limit_enforcement)
+Test population size limit enforcement ... ok
+test_sample (tests.test_database.TestProgramDatabase.test_sample)
+Test sampling from the database ... ok
+test_apply_diff (tests.test_code_utils.TestCodeUtils.test_apply_diff)
+Test applying diffs to code ... ok
+test_extract_code_language_java (tests.test_code_utils.TestCodeUtils.test_extract_code_language_java) ... ok
+test_extract_code_language_other_signatures (tests.test_code_utils.TestCodeUtils.test_extract_code_language_other_signatures) ... ok
+test_extract_code_language_python (tests.test_code_utils.TestCodeUtils.test_extract_code_language_python) ... ok
+test_extract_diffs (tests.test_code_utils.TestCodeUtils.test_extract_diffs)
+Test extracting diffs from a response ... ok
+test_parse_full_rewrite_fallbacks (tests.test_code_utils.TestCodeUtils.test_parse_full_rewrite_fallbacks) ... ok
+test_parse_full_rewrite_horizontal_whitespace_after_language (tests.test_code_utils.TestCodeUtils.test_parse_full_rewrite_horizontal_whitespace_after_language) ... ok
+test_parse_full_rewrite_line_endings (tests.test_code_utils.TestCodeUtils.test_parse_full_rewrite_line_endings) ... ok
+test_parse_full_rewrite_literal_language (tests.test_code_utils.TestCodeUtils.test_parse_full_rewrite_literal_language) ... ok
+test_parse_full_rewrite_other_language_tag (tests.test_code_utils.TestCodeUtils.test_parse_full_rewrite_other_language_tag) ... ok
+test_apply_diff_leaves_no_partial_changes (tests.test_code_utils.TestDiffDelimiterValidation.test_apply_diff_leaves_no_partial_changes) ... ok
+test_blocks_inside_code_fences_are_valid (tests.test_code_utils.TestDiffDelimiterValidation.test_blocks_inside_code_fences_are_valid) ... ok
+test_code_line_ending_in_marker_text_is_not_a_marker (tests.test_code_utils.TestDiffDelimiterValidation.test_code_line_ending_in_marker_text_is_not_a_marker) ... ok
+test_code_line_ending_in_separator_does_not_split_search (tests.test_code_utils.TestDiffDelimiterValidation.test_code_line_ending_in_separator_does_not_split_search) ... ok
+test_config_default_pattern_is_validated (tests.test_code_utils.TestDiffDelimiterValidation.test_config_default_pattern_is_validated) ... ok
+test_config_default_uses_standard_pattern (tests.test_code_utils.TestDiffDelimiterValidation.test_config_default_uses_standard_pattern) ... ok
+test_crlf_response_is_parsed (tests.test_code_utils.TestDiffDelimiterValidation.test_crlf_response_is_parsed) ... ok
+test_custom_pattern_keeps_its_own_grammar (tests.test_code_utils.TestDiffDelimiterValidation.test_custom_pattern_keeps_its_own_grammar) ... ok
+test_empty_replace_is_valid (tests.test_code_utils.TestDiffDelimiterValidation.test_empty_replace_is_valid) ... ok
+test_empty_search_is_valid (tests.test_code_utils.TestDiffDelimiterValidation.test_empty_search_is_valid) ... ok
+test_extra_separator_does_not_reach_code (tests.test_code_utils.TestDiffDelimiterValidation.test_extra_separator_does_not_reach_code) ... ok
+test_extra_separator_in_replace_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_extra_separator_in_replace_raises) ... ok
+test_extra_separator_in_search_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_extra_separator_in_search_raises) ... ok
+test_extra_separator_in_second_block_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_extra_separator_in_second_block_raises) ... ok
+test_indented_extra_separator_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_indented_extra_separator_raises) ... ok
+test_longer_equals_run_is_not_a_marker (tests.test_code_utils.TestDiffDelimiterValidation.test_longer_equals_run_is_not_a_marker) ... ok
+test_malformed_block_error_message (tests.test_code_utils.TestDiffDelimiterValidation.test_malformed_block_error_message) ... ok
+test_marker_lines_with_trailing_whitespace_are_parsed (tests.test_code_utils.TestDiffDelimiterValidation.test_marker_lines_with_trailing_whitespace_are_parsed) ... ok
+test_marker_prefix_with_extra_text_is_not_a_marker (tests.test_code_utils.TestDiffDelimiterValidation.test_marker_prefix_with_extra_text_is_not_a_marker) ... ok
+test_marker_words_in_prose_are_allowed (tests.test_code_utils.TestDiffDelimiterValidation.test_marker_words_in_prose_are_allowed) ... ok
+test_missing_replace_marker_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_missing_replace_marker_raises) ... ok
+test_missing_search_marker_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_missing_search_marker_raises) ... ok
+test_missing_separator_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_missing_separator_raises) ... ok
+test_multiline_response_uses_logical_lines (tests.test_code_utils.TestDiffDelimiterValidation.test_multiline_response_uses_logical_lines) ... ok
+test_nested_search_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_nested_search_raises) ... ok
+test_no_blocks_returns_empty (tests.test_code_utils.TestDiffDelimiterValidation.test_no_blocks_returns_empty) ... ok
+test_response_ending_without_newline_is_valid (tests.test_code_utils.TestDiffDelimiterValidation.test_response_ending_without_newline_is_valid) ... ok
+test_separator_inside_code_line_is_allowed (tests.test_code_utils.TestDiffDelimiterValidation.test_separator_inside_code_line_is_allowed) ... ok
+test_separator_with_trailing_whitespace_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_separator_with_trailing_whitespace_raises) ... ok
+test_shorter_equals_run_is_not_a_marker (tests.test_code_utils.TestDiffDelimiterValidation.test_shorter_equals_run_is_not_a_marker) ... ok
+test_stray_marker_outside_block_raises (tests.test_code_utils.TestDiffDelimiterValidation.test_stray_marker_outside_block_raises) ... ok
+test_valid_blocks_with_prose (tests.test_code_utils.TestDiffDelimiterValidation.test_valid_blocks_with_prose) ... ok
+test_valid_multi_block_apply (tests.test_code_utils.TestDiffDelimiterValidation.test_valid_multi_block_apply) ... ok
+test_all_markers_removed_raise (tests.test_code_utils.TestEnforceEvolveBlocks.test_all_markers_removed_raise) ... ok
+test_block_can_grow_and_shrink (tests.test_code_utils.TestEnforceEvolveBlocks.test_block_can_grow_and_shrink) ... ok
+test_extra_block_raises (tests.test_code_utils.TestEnforceEvolveBlocks.test_extra_block_raises) ... ok
+test_idempotent (tests.test_code_utils.TestEnforceEvolveBlocks.test_idempotent) ... ok
+test_inside_edits_are_kept (tests.test_code_utils.TestEnforceEvolveBlocks.test_inside_edits_are_kept) ... ok
+test_marker_style_changes_keep_parent_markers (tests.test_code_utils.TestEnforceEvolveBlocks.test_marker_style_changes_keep_parent_markers) ... ok
+test_multiple_blocks_are_mapped_in_order (tests.test_code_utils.TestEnforceEvolveBlocks.test_multiple_blocks_are_mapped_in_order) ... ok
+test_nested_markers_raise (tests.test_code_utils.TestEnforceEvolveBlocks.test_nested_markers_raise) ... ok
+test_new_code_outside_blocks_is_dropped (tests.test_code_utils.TestEnforceEvolveBlocks.test_new_code_outside_blocks_is_dropped) ... ok
+test_outside_edits_are_reverted (tests.test_code_utils.TestEnforceEvolveBlocks.test_outside_edits_are_reverted) ... ok
+test_parent_with_malformed_blocks_is_not_enforced (tests.test_code_utils.TestEnforceEvolveBlocks.test_parent_with_malformed_blocks_is_not_enforced) ... ok
+test_parent_without_blocks_is_not_enforced (tests.test_code_utils.TestEnforceEvolveBlocks.test_parent_without_blocks_is_not_enforced) ... ok
+test_removed_markers_raise (tests.test_code_utils.TestEnforceEvolveBlocks.test_removed_markers_raise) ... ok
+test_marker_word_inside_code_is_not_a_marker (tests.test_code_utils.TestEvolveBlockParsing.test_marker_word_inside_code_is_not_a_marker) ... ok
+test_multiple_blocks (tests.test_code_utils.TestEvolveBlockParsing.test_multiple_blocks) ... ok
+test_other_comment_syntaxes (tests.test_code_utils.TestEvolveBlockParsing.test_other_comment_syntaxes) ... ok
+test_python_markers (tests.test_code_utils.TestEvolveBlockParsing.test_python_markers) ... ok
+test_trailing_python_marker_still_supported (tests.test_code_utils.TestEvolveBlockParsing.test_trailing_python_marker_still_supported) ... ok
+test_block_lines_basic_formatting (tests.test_code_utils.TestFormatDiffSummary.test_block_lines_basic_formatting)
+Lines should be indented with 2 spaces ... ok
+test_block_lines_empty_input (tests.test_code_utils.TestFormatDiffSummary.test_block_lines_empty_input)
+Empty input should return '(empty)' ... ok
+test_block_lines_long_line_truncation (tests.test_code_utils.TestFormatDiffSummary.test_block_lines_long_line_truncation)
+Lines over 100 chars should be truncated by default ... ok
+test_block_lines_many_lines_truncation (tests.test_code_utils.TestFormatDiffSummary.test_block_lines_many_lines_truncation)
+More than 30 lines should show truncation message by default ... ok
+test_configurable_max_line_len (tests.test_code_utils.TestFormatDiffSummary.test_configurable_max_line_len)
+max_line_len parameter should control line truncation ... ok
+test_configurable_max_lines (tests.test_code_utils.TestFormatDiffSummary.test_configurable_max_lines)
+max_lines parameter should control block truncation ... ok
+test_multi_line_changes_show_actual_content (tests.test_code_utils.TestFormatDiffSummary.test_multi_line_changes_show_actual_content)
+Multi-line changes should show actual SEARCH/REPLACE content ... ok
+test_multiple_diff_blocks (tests.test_code_utils.TestFormatDiffSummary.test_multiple_diff_blocks)
+Multiple diff blocks should be numbered ... ok
+test_single_line_changes (tests.test_code_utils.TestFormatDiffSummary.test_single_line_changes)
+Single-line changes should show inline format ... ok
+test_exact_match_is_preferred (tests.test_code_utils.TestSearchWhitespaceTolerance.test_exact_match_is_preferred) ... ok
+test_leading_whitespace_is_not_ignored (tests.test_code_utils.TestSearchWhitespaceTolerance.test_leading_whitespace_is_not_ignored) ... ok
+test_search_with_extra_trailing_spaces_matches (tests.test_code_utils.TestSearchWhitespaceTolerance.test_search_with_extra_trailing_spaces_matches) ... ok
+test_search_without_trailing_spaces_matches (tests.test_code_utils.TestSearchWhitespaceTolerance.test_search_without_trailing_spaces_matches) ... ok
+test_unmatched_block_counts_zero (tests.test_code_utils.TestSearchWhitespaceTolerance.test_unmatched_block_counts_zero) ... ok
+
+----------------------------------------------------------------------
+Ran 97 tests in 0.005s
+
+OK

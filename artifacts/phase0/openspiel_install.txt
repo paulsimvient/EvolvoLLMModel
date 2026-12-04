@@ -1,0 +1,13 @@
+Using Python 3.12.13 environment at: /private/tmp/openspiel_venv
+Resolved 7 packages in 196ms
+Downloading open-spiel (12.3MiB)
+ Downloaded open-spiel
+Prepared 3 packages in 575ms
+Installed 7 packages in 95ms
+ + absl-py==2.5.1
+ + attrs==26.1.0
+ + ml-collections==1.1.0
+ + numpy==2.5.5
+ + open-spiel==2.0.2
+ + pyyaml==6.0.4
+ + scipy==1.18.1
