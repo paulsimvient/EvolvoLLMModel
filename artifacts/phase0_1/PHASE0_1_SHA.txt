@@ -1,5 +1,2 @@
 content_commit=15f7703d6d4d7b90dddf967caacb2cf4b3b1841e
-head=240c9d03e5256a53e209a0413c44ee648a7215da
-phase0_1_closure_docs=docs/phase0_1_closure.md
-design_intent_gated=docs/design_intent_phase1.md
-note=Phase 1 implementation remains blocked until independent acceptance of this archive.
+head=4b293117c6beb3fa2a9159a6400fbd6f8c3fa93c
