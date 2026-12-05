@@ -1,6 +1,7 @@
 import { useWorkbench } from "../store/workbenchStore";
 
 const PARTICLE_TABS = ["State", "Characteristics", "History", "Evaluation", "Provenance"] as const;
+const COMP_TABS = ["State", "Competition", "Provenance"] as const;
 const MATH_TABS = [
   "State",
   "Characteristics",
@@ -17,13 +18,19 @@ export function Inspector() {
   const setTab = useWorkbench((s) => s.setInspectorTab);
   const mathJob = useWorkbench((s) => s.mathJob);
   const geo = useWorkbench((s) => s.geo);
+  const competition = useWorkbench((s) => s.competition);
+  const sessionId = useWorkbench((s) => s.sessionId);
 
   const tabs =
     selection.kind === "math_program"
       ? MATH_TABS
       : selection.kind === "particle"
         ? PARTICLE_TABS
-        : (["State", "Provenance"] as const);
+        : selection.kind === "measurement" || selection.kind === "prediction"
+          ? COMP_TABS
+          : competition
+            ? (["State", "Competition", "Provenance"] as const)
+            : (["State", "Provenance"] as const);
 
   let body: unknown = { message: "Select a particle on the map, or inspect a math archive." };
   if (selection.kind === "particle") {
@@ -63,6 +70,7 @@ export function Inspector() {
       };
     } else if (tab === "Provenance") {
       body = {
+        session_id: sessionId,
         experiment_id: geo?.experiment_id,
         environment_name: geo?.environment_name,
         model_id: d.model_id,
@@ -72,10 +80,50 @@ export function Inspector() {
         environmental_data: geo?.environmental_data,
       };
     }
+  } else if (selection.kind === "measurement" || selection.kind === "prediction") {
+    if (tab === "Competition") {
+      body = {
+        selection: selection.kind,
+        feature: selection.detail,
+        team_scores: competition?.teams ?? null,
+        note: competition
+          ? undefined
+          : "No competition result available — values not invented.",
+      };
+    } else if (tab === "Provenance") {
+      body = {
+        session_id: sessionId,
+        competition: competition?.competition ?? null,
+        models: competition?.models ?? null,
+        environmental_data: competition?.environmental_data ?? null,
+        coupled_to_entity_control: competition?.coupled_to_entity_control ?? null,
+      };
+    } else {
+      body = {
+        kind: selection.kind,
+        observed_or_predicted: selection.detail,
+        units: "m/s",
+        t_obs_s: competition?.t_obs_s ?? null,
+        t_forecast_s: competition?.t_forecast_s ?? null,
+      };
+    }
+  } else if (tab === "Competition") {
+    body = competition
+      ? {
+          ranking: competition.ranking,
+          teams: competition.teams,
+          models: competition.models,
+          t_obs_s: competition.t_obs_s,
+          t_forecast_s: competition.t_forecast_s,
+          units: "m/s",
+        }
+      : { status: "unavailable — run Blue / Red comparison first" };
   } else if (selection.kind === "none" && tab === "Provenance") {
     body = {
+      session_id: sessionId,
       tracks: {
-        geographic: "synthetic estuary tracers",
+        geographic: "synthetic Kuroshima Channel tracers",
+        competition: "Blue/Red scientific prediction (independent of entity control)",
         mathematical: "OpenEvolve / SciPy / OpenSpiel (independent)",
       },
       note: "No evolved program is assigned to geographic particles.",
@@ -104,7 +152,11 @@ export function Inspector() {
           ? `particle · ${selection.id}`
           : selection.kind === "math_program"
             ? `program · ${selection.id}`
-            : "nothing selected"}
+            : selection.kind === "measurement"
+              ? "measurement location"
+              : selection.kind === "prediction"
+                ? `prediction · ${String(selection.detail?.team ?? "")}`
+                : "nothing selected"}
       </div>
       <pre className="inspector-body">{JSON.stringify(body, null, 2)}</pre>
       {selection.kind === "particle" && (

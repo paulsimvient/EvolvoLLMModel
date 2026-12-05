@@ -1,22 +1,41 @@
 import { useWorkbench } from "../store/workbenchStore";
 
+const LAYER_LABELS: Record<string, string> = {
+  particles: "particles",
+  trails: "tracer trajectories",
+  field: "authoritative field",
+  boundary: "boundary",
+  landmask: "landmask",
+  observations: "measurement locations",
+  predictionsBlue: "Blue predictions",
+  predictionsRed: "Red predictions",
+  residuals: "prediction residuals",
+};
+
 export function LeftConfig() {
   const seed = useWorkbench((s) => s.seed);
   const population = useWorkbench((s) => s.population);
   const maxSteps = useWorkbench((s) => s.maxSteps);
   const layers = useWorkbench((s) => s.layers);
   const geo = useWorkbench((s) => s.geo);
+  const sessionId = useWorkbench((s) => s.sessionId);
+  const competition = useWorkbench((s) => s.competition);
   const mathHistory = useWorkbench((s) => s.mathHistory);
   const mathJob = useWorkbench((s) => s.mathJob);
+  const evolutionInventory = useWorkbench((s) => s.evolutionInventory);
+  const lineageInventory = useWorkbench((s) => s.lineageInventory);
   const setSeed = useWorkbench((s) => s.setSeed);
   const setPopulation = useWorkbench((s) => s.setPopulation);
   const setMaxSteps = useWorkbench((s) => s.setMaxSteps);
   const setLayer = useWorkbench((s) => s.setLayer);
   const resetGeo = useWorkbench((s) => s.resetGeo);
+  const runCompetition = useWorkbench((s) => s.runCompetition);
   const loadMathHistory = useWorkbench((s) => s.loadMathHistory);
   const startMath = useWorkbench((s) => s.startMath);
   const runScipy = useWorkbench((s) => s.runScipy);
   const runOpenSpiel = useWorkbench((s) => s.runOpenSpiel);
+  const loadEvolutionInventory = useWorkbench((s) => s.loadEvolutionInventory);
+  const loadLineageInventory = useWorkbench((s) => s.loadLineageInventory);
 
   return (
     <aside className="panel left">
@@ -73,14 +92,48 @@ export function LeftConfig() {
             checked={layers[k]}
             onChange={(e) => setLayer(k, e.target.checked)}
           />
-          {k}
+          {LAYER_LABELS[k] ?? k}
         </label>
       ))}
+
+      <h3>Scientific competition</h3>
+      <p className="hint">
+        Blue persistence vs Red harmonic — scored by MAE / RMSE / bias / time against synthetic
+        reference. Not combat.
+      </p>
+      <button type="button" onClick={() => void runCompetition()}>
+        Run Blue / Red comparison
+      </button>
+      <pre className="mini">
+        {JSON.stringify(
+          competition
+            ? {
+                ranking: competition.ranking,
+                teams: competition.teams.map((t) => ({
+                  team: t.team,
+                  model_id: t.model_id,
+                  mae: t.mae,
+                  rmse: t.rmse,
+                  bias_u: t.bias_u,
+                  bias_v: t.bias_v,
+                  wall_time_s: t.wall_time_s,
+                  complete: t.complete,
+                })),
+                t_obs_s: competition.t_obs_s,
+                t_forecast_s: competition.t_forecast_s,
+                units: "m/s",
+              }
+            : { status: "no competition run yet — values not invented" },
+          null,
+          2,
+        )}
+      </pre>
 
       <h3>Geographic status</h3>
       <pre className="mini">
         {JSON.stringify(
           {
+            session_id: sessionId,
             model: geo?.model_id,
             mode: geo?.mode,
             playing: geo?.playing,
@@ -109,11 +162,21 @@ export function LeftConfig() {
           OpenSpiel
         </button>
       </div>
+      <div className="btn-row">
+        <button type="button" className="secondary" onClick={() => void loadEvolutionInventory()}>
+          Inc3 evolution inventory
+        </button>
+        <button type="button" className="secondary" onClick={() => void loadLineageInventory()}>
+          Inc4 lineage inventory
+        </button>
+      </div>
       <pre className="mini">
         {JSON.stringify(
           {
             archives: mathHistory.map((m) => ({ id: m.id, metrics: m.metrics })),
             job: mathJob,
+            evolution_inventory: evolutionInventory,
+            lineage_inventory: lineageInventory,
           },
           null,
           2,

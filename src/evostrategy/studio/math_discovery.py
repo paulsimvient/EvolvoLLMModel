@@ -237,7 +237,11 @@ def _oe_env() -> dict[str, str]:
 
 
 def scipy_numpy_baseline() -> dict[str, Any]:
-    """Independent SciPy reference on the same objective (not OpenEvolve)."""
+    """Independent SciPy reference on the same objective (not OpenEvolve).
+
+    Captures actual generation callback history and final population energies
+    when SciPy exposes them. Numerical solver population ≠ OpenEvolve lineage.
+    """
     import numpy as np
     from scipy.optimize import differential_evolution
 
@@ -245,17 +249,73 @@ def scipy_numpy_baseline() -> dict[str, Any]:
         x, y = float(xy[0]), float(xy[1])
         return float(np.sin(x) * np.cos(y) + np.sin(x * y) + (x**2 + y**2) / 20)
 
+    generation_history: list[dict[str, Any]] = []
+
+    def _callback(xk: np.ndarray, convergence: float) -> bool:
+        fun = float(objective(xk))
+        generation_history.append(
+            {
+                "generation": len(generation_history),
+                "best_x": float(xk[0]),
+                "best_y": float(xk[1]),
+                "best_objective": fun,
+                "convergence": float(convergence),
+            }
+        )
+        return False
+
     t0 = time.perf_counter()
-    result = differential_evolution(objective, bounds=[(-5, 5), (-5, 5)], seed=42)
+    result = differential_evolution(
+        objective,
+        bounds=[(-5, 5), (-5, 5)],
+        seed=42,
+        callback=_callback,
+        polish=False,
+    )
     elapsed = time.perf_counter() - t0
+
+    pop = getattr(result, "population", None)
+    energies = getattr(result, "population_energies", None)
+    population_snapshot = None
+    diversity = None
+    median_objective = None
+    if pop is not None and energies is not None:
+        energies_f = [float(e) for e in energies]
+        population_snapshot = [
+            {
+                "x": float(row[0]),
+                "y": float(row[1]),
+                "objective": float(e),
+            }
+            for row, e in zip(pop, energies, strict=False)
+        ]
+        median_objective = float(np.median(energies_f))
+        # Mean pairwise Euclidean distance in parameter space.
+        coords = np.asarray(pop, dtype=float)
+        if len(coords) >= 2:
+            diffs = coords[:, None, :] - coords[None, :, :]
+            dists = np.sqrt(np.sum(diffs**2, axis=-1))
+            iu = np.triu_indices(len(coords), k=1)
+            diversity = float(np.mean(dists[iu])) if iu[0].size else None
+
     return {
         "engine": "scipy.optimize.differential_evolution",
+        "objective": "sin(x)*cos(y)+sin(x*y)+(x^2+y^2)/20",
         "x": float(result.x[0]),
         "y": float(result.x[1]),
         "value": float(result.fun),
         "success": bool(result.success),
         "nfev": int(result.nfev),
+        "nit": int(getattr(result, "nit", len(generation_history))),
         "wall_time_s": round(elapsed, 4),
+        "generation_history": generation_history,
+        "best_objective": float(result.fun),
+        "median_objective": median_objective,
+        "population_diversity": diversity,
+        "candidate_population": population_snapshot,
+        "evaluation_count": int(result.nfev),
         "track": "mathematical_reference",
+        "kind": "numerical_solver_population",
         "coupled_to_simulation": False,
+        "coupled_to_maritime": False,
     }

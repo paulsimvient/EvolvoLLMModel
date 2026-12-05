@@ -9,6 +9,7 @@ import { useWorkbench } from "./store/workbenchStore";
 export default function App() {
   const refreshHealth = useWorkbench((s) => s.refreshHealth);
   const refreshGeo = useWorkbench((s) => s.refreshGeo);
+  const ensureSession = useWorkbench((s) => s.ensureSession);
   const loadMathHistory = useWorkbench((s) => s.loadMathHistory);
   const pollMs = useWorkbench((s) => s.pollMs);
   const error = useWorkbench((s) => s.error);
@@ -16,9 +17,11 @@ export default function App() {
 
   useEffect(() => {
     void refreshHealth();
-    void refreshGeo().then(() => play());
+    void ensureSession()
+      .then(() => refreshGeo())
+      .then(() => play());
     void loadMathHistory();
-  }, [refreshHealth, refreshGeo, loadMathHistory, play]);
+  }, [refreshHealth, ensureSession, refreshGeo, loadMathHistory, play]);
 
   useEffect(() => {
     const id = window.setInterval(() => {

@@ -246,6 +246,8 @@ class MaritimeLab:
         return float(math.hypot(x2 - x, y2 - y))
 
     def _advance_unlocked(self) -> None:
+        # Drop divergent future frames if resuming after seek/playback.
+        self.frames = self.frames[: self.step_index + 1]
         rng = np.random.default_rng(self.seed + self.step_index + 17)
         dt = DT_SECONDS
         sigma = math.sqrt(2.0 * DIFFUSIVITY_M2_S * dt)

@@ -9,7 +9,7 @@ import {
   type MapMouseEvent,
 } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { GeoState } from "../api/client";
+import type { CompetitionResult, GeoState } from "../api/client";
 import { useWorkbench } from "../store/workbenchStore";
 import { CanvasFallback } from "./CanvasFallback";
 import {
@@ -26,6 +26,7 @@ function applyFrame(
   map: MapLibreMap,
   geo: GeoState,
   selectionId: string | null,
+  competition: CompetitionResult | null,
   sig: globalThis.Map<string, string>,
 ) {
   if (!map.isStyleLoaded()) return;
@@ -45,6 +46,38 @@ function applyFrame(
     "particles",
     geo.particles as FeatureCollection,
     `particles-${step}`,
+    sig,
+  );
+
+  const stamp = competition
+    ? `c-${competition.t_forecast_s}-${competition.n_obs}`
+    : "c-none";
+  upsertGeoJsonSource(
+    map,
+    "observations",
+    (competition?.observations || EMPTY) as FeatureCollection,
+    stamp,
+    sig,
+  );
+  upsertGeoJsonSource(
+    map,
+    "pred-blue",
+    (competition?.predictions_blue || EMPTY) as FeatureCollection,
+    stamp,
+    sig,
+  );
+  upsertGeoJsonSource(
+    map,
+    "pred-red",
+    (competition?.predictions_red || EMPTY) as FeatureCollection,
+    stamp,
+    sig,
+  );
+  upsertGeoJsonSource(
+    map,
+    "residuals",
+    (competition?.residuals || EMPTY) as FeatureCollection,
+    stamp,
     sig,
   );
 
@@ -68,6 +101,10 @@ function addSimLayers(map: MapLibreMap, sig: globalThis.Map<string, string>) {
   upsertGeoJsonSource(map, "boundary", EMPTY, "init", sig);
   upsertGeoJsonSource(map, "trails", EMPTY, "init", sig);
   upsertGeoJsonSource(map, "particles", EMPTY, "init", sig);
+  upsertGeoJsonSource(map, "observations", EMPTY, "init", sig);
+  upsertGeoJsonSource(map, "pred-blue", EMPTY, "init", sig);
+  upsertGeoJsonSource(map, "pred-red", EMPTY, "init", sig);
+  upsertGeoJsonSource(map, "residuals", EMPTY, "init", sig);
   upsertGeoJsonSource(map, "selected", EMPTY, "init", sig);
 
   if (!map.getLayer("field-fill")) {
@@ -153,6 +190,79 @@ function addSimLayers(map: MapLibreMap, sig: globalThis.Map<string, string>) {
       },
     });
   }
+  if (!map.getLayer("obs-circle")) {
+    map.addLayer({
+      id: "obs-circle",
+      type: "circle",
+      source: "observations",
+      paint: {
+        "circle-radius": 5,
+        "circle-color": MARITIME.envObs,
+        "circle-stroke-width": 1,
+        "circle-stroke-color": MARITIME.deepOcean,
+      },
+    });
+  }
+  if (!map.getLayer("pred-blue-circle")) {
+    map.addLayer({
+      id: "pred-blue-circle",
+      type: "circle",
+      source: "pred-blue",
+      paint: {
+        "circle-radius": 4,
+        "circle-color": MARITIME.blueTeam,
+        "circle-opacity": 0.85,
+        "circle-stroke-width": 1,
+        "circle-stroke-color": MARITIME.deepOcean,
+      },
+    });
+  }
+  if (!map.getLayer("pred-red-circle")) {
+    map.addLayer({
+      id: "pred-red-circle",
+      type: "circle",
+      source: "pred-red",
+      paint: {
+        "circle-radius": 4,
+        "circle-color": MARITIME.redTeam,
+        "circle-opacity": 0.85,
+        "circle-stroke-width": 1,
+        "circle-stroke-color": MARITIME.deepOcean,
+      },
+    });
+  }
+  if (!map.getLayer("residual-circle")) {
+    map.addLayer({
+      id: "residual-circle",
+      type: "circle",
+      source: "residuals",
+      paint: {
+        "circle-radius": [
+          "interpolate",
+          ["linear"],
+          ["get", "residual_m_s"],
+          0,
+          3,
+          0.5,
+          8,
+          1.2,
+          14,
+        ],
+        "circle-color": [
+          "match",
+          ["get", "team"],
+          "blue",
+          MARITIME.blueTeam,
+          "red",
+          MARITIME.redTeam,
+          MARITIME.labels,
+        ],
+        "circle-opacity": 0.35,
+        "circle-stroke-width": 1,
+        "circle-stroke-color": MARITIME.labels,
+      },
+    });
+  }
   if (!map.getLayer("selected-circle")) {
     map.addLayer({
       id: "selected-circle",
@@ -175,15 +285,19 @@ export function MapWorkbench() {
   const sigRef = useRef(new globalThis.Map<string, string>());
   const layersReady = useRef(false);
   const geoRef = useRef<GeoState | null>(null);
+  const competitionRef = useRef<CompetitionResult | null>(null);
   const selectionRef = useRef<string | null>(null);
 
   const geo = useWorkbench((s) => s.geo);
+  const competition = useWorkbench((s) => s.competition);
   const layers = useWorkbench((s) => s.layers);
   const selection = useWorkbench((s) => s.selection);
   const selectParticle = useWorkbench((s) => s.selectParticle);
+  const selectCompetitionFeature = useWorkbench((s) => s.selectCompetitionFeature);
   const [useCanvas, setUseCanvas] = useState(false);
 
   geoRef.current = geo;
+  competitionRef.current = competition;
   selectionRef.current = selection.kind === "particle" ? selection.id : null;
 
   useEffect(() => {
@@ -221,7 +335,7 @@ export function MapWorkbench() {
         setUseCanvas(false);
         const frame = geoRef.current;
         if (frame) {
-          applyFrame(map, frame, selectionRef.current, sigRef.current);
+          applyFrame(map, frame, selectionRef.current, competitionRef.current, sigRef.current);
           if (frame.study_center) {
             map.jumpTo({
               center: [frame.study_center.lon, frame.study_center.lat],
@@ -235,7 +349,7 @@ export function MapWorkbench() {
             .then((body: GeoState) => {
               if (cancelled) return;
               geoRef.current = body;
-              applyFrame(map, body, selectionRef.current, sigRef.current);
+              applyFrame(map, body, selectionRef.current, competitionRef.current, sigRef.current);
             })
             .catch(() => undefined);
         }
@@ -260,9 +374,31 @@ export function MapWorkbench() {
       const id = (f?.properties?.particle_id as string) || null;
       void selectParticle(id);
     });
+    map.on("click", "obs-circle", (e: MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (f?.properties) {
+        selectCompetitionFeature("measurement", f.properties as Record<string, unknown>);
+      }
+    });
+    const onPredClick = (e: MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (f?.properties) {
+        selectCompetitionFeature("prediction", f.properties as Record<string, unknown>);
+      }
+    };
+    map.on("click", "pred-blue-circle", onPredClick);
+    map.on("click", "pred-red-circle", onPredClick);
+    map.on("click", "residual-circle", onPredClick);
     map.on("click", (e: MapMouseEvent) => {
       if (!map.getLayer("particles-circle")) return;
-      const feats = map.queryRenderedFeatures(e.point, { layers: ["particles-circle"] });
+      const layersHit = [
+        "particles-circle",
+        "obs-circle",
+        "pred-blue-circle",
+        "pred-red-circle",
+        "residual-circle",
+      ].filter((id) => map.getLayer(id));
+      const feats = map.queryRenderedFeatures(e.point, { layers: layersHit });
       if (!feats.length) void selectParticle(null);
     });
 
@@ -298,13 +434,19 @@ export function MapWorkbench() {
       layersReady.current = false;
       delete (window as unknown as { __evoMap?: MapLibreMap }).__evoMap;
     };
-  }, [selectParticle]);
+  }, [selectParticle, selectCompetitionFeature]);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !geo || !layersReady.current) return;
-    applyFrame(map, geo, selection.kind === "particle" ? selection.id : null, sigRef.current);
-  }, [geo, selection]);
+    applyFrame(
+      map,
+      geo,
+      selection.kind === "particle" ? selection.id : null,
+      competition,
+      sigRef.current,
+    );
+  }, [geo, selection, competition]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -315,6 +457,10 @@ export function MapWorkbench() {
     setLayerVisible(map, "boundary-line", layers.boundary);
     setLayerVisible(map, "trails-line", layers.trails);
     setLayerVisible(map, "particles-circle", layers.particles);
+    setLayerVisible(map, "obs-circle", layers.observations);
+    setLayerVisible(map, "pred-blue-circle", layers.predictionsBlue);
+    setLayerVisible(map, "pred-red-circle", layers.predictionsRed);
+    setLayerVisible(map, "residual-circle", layers.residuals);
   }, [layers]);
 
   return (

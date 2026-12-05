@@ -15,6 +15,8 @@ from evostrategy.studio import STUDIO_VERSION
 from evostrategy.studio.env_status import collect_status
 from evostrategy.studio.geo.maritime_lab import start_geo_runner, stop_geo_runner
 from evostrategy.studio.geo.routes import router as geo_router
+from evostrategy.studio.evolution_inventory import inventory as evolution_inventory
+from evostrategy.studio.lineage_inventory import inventory as lineage_inventory
 from evostrategy.studio.math_discovery import (
     get_job,
     list_historical,
@@ -169,6 +171,18 @@ def math_discover(body: MathStartRequest) -> dict[str, Any]:
 @app.post("/api/math/scipy-baseline")
 def math_scipy() -> dict[str, Any]:
     return scipy_numpy_baseline()
+
+
+@app.get("/api/math/evolution-inventory")
+def math_evolution_inventory() -> dict[str, Any]:
+    """Increment 3 prep: SciPy numerical evolution inventory (not maritime)."""
+    return evolution_inventory()
+
+
+@app.get("/api/math/lineage-inventory")
+def math_lineage_inventory() -> dict[str, Any]:
+    """Increment 4 prep: read-only OpenEvolve lineage (source not executed)."""
+    return lineage_inventory()
 
 
 @app.post("/api/sim/run")

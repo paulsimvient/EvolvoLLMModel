@@ -56,6 +56,45 @@ export type GeoState = {
   landmask?: GeoJSONFC;
   environment_name?: string;
   clock: string;
+  session_id?: string;
+};
+
+export type CompetitionResult = {
+  competition: string;
+  coupled_to_entity_control: boolean;
+  t_obs_s: number;
+  t_forecast_s: number;
+  forecast_horizon_s: number;
+  n_obs: number;
+  environmental_data: string;
+  teams: Array<{
+    team: string;
+    model_id: string;
+    complete: boolean;
+    n: number;
+    mae: number | null;
+    rmse: number | null;
+    bias_u: number | null;
+    bias_v: number | null;
+    wall_time_s: number;
+    units?: { error: string; time: string };
+    note?: string;
+  }>;
+  ranking: Array<{ team: string; rmse: number | null; mae: number | null }>;
+  error_timeline: Array<{
+    t_forecast_s: number;
+    lead_s: number;
+    blue_rmse: number | null;
+    red_rmse: number | null;
+    blue_mae: number | null;
+    red_mae: number | null;
+  }>;
+  observations: GeoJSONFC;
+  predictions_blue: GeoJSONFC;
+  predictions_red: GeoJSONFC;
+  residuals: GeoJSONFC;
+  models?: Record<string, { model_id: string; description: string }>;
+  session_id?: string;
 };
 
 export type Health = {
@@ -87,6 +126,57 @@ export const api = {
       body: JSON.stringify({ frame_index }),
     }),
   geoParticle: (id: string) => req<Record<string, unknown>>(`/api/geo/particle/${id}`),
+  geoCompetition: (body?: {
+    n_obs?: number;
+    forecast_horizon_s?: number;
+    obs_seed?: number;
+  }) =>
+    req<CompetitionResult>("/api/geo/competition", {
+      method: "POST",
+      body: JSON.stringify(body ?? { n_obs: 24, forecast_horizon_s: 1800, obs_seed: 0 }),
+    }),
+  createSession: (body: { seed: number; population: number; max_steps: number }) =>
+    req<{ session_id: string; state: GeoState }>("/api/geo/sessions", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  sessionState: (id: string) =>
+    req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/state`),
+  sessionReset: (id: string, body: { seed: number; population: number; max_steps: number }) =>
+    req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/reset`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  sessionPlay: (id: string) =>
+    req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/play`, {
+      method: "POST",
+      body: "{}",
+    }),
+  sessionPause: (id: string) =>
+    req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/pause`, {
+      method: "POST",
+      body: "{}",
+    }),
+  sessionStep: (id: string, n = 1) =>
+    req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/step?n=${n}`, {
+      method: "POST",
+      body: "{}",
+    }),
+  sessionSeek: (id: string, frame_index: number) =>
+    req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/seek`, {
+      method: "POST",
+      body: JSON.stringify({ frame_index }),
+    }),
+  sessionParticle: (sid: string, pid: string) =>
+    req<Record<string, unknown>>(`/api/geo/sessions/${sid}/particle/${pid}`),
+  sessionCompetition: (
+    id: string,
+    body?: { n_obs?: number; forecast_horizon_s?: number; obs_seed?: number },
+  ) =>
+    req<CompetitionResult>(`/api/geo/sessions/${id}/competition`, {
+      method: "POST",
+      body: JSON.stringify(body ?? { n_obs: 24, forecast_horizon_s: 1800, obs_seed: 0 }),
+    }),
   mathHistorical: () => req<{ items: MathHistItem[] }>("/api/math/historical"),
   mathDiscover: (iterations: number, model: string) =>
     req<{ job_id: string; status: string }>("/api/math/discover", {
@@ -94,10 +184,13 @@ export const api = {
       body: JSON.stringify({ iterations, model }),
     }),
   mathJob: (id: string) => req<Record<string, unknown>>(`/api/math/jobs/${id}`),
-  scipyBaseline: () => req<Record<string, unknown>>("/api/math/scipy-baseline", { method: "POST", body: "{}" }),
+  scipyBaseline: () =>
+    req<Record<string, unknown>>("/api/math/scipy-baseline", { method: "POST", body: "{}" }),
   openspiel: (iterations = 50) =>
     req<Record<string, unknown>>("/api/verify/openspiel", {
       method: "POST",
       body: JSON.stringify({ iterations }),
     }),
+  evolutionInventory: () => req<Record<string, unknown>>("/api/math/evolution-inventory"),
+  lineageInventory: () => req<Record<string, unknown>>("/api/math/lineage-inventory"),
 };

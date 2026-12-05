@@ -1,4 +1,8 @@
 import { test, expect } from "@playwright/test";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 test("studio workbench loads map shell", async ({ page }) => {
   const errors: string[] = [];
@@ -18,4 +22,19 @@ test("studio workbench loads map shell", async ({ page }) => {
   expect(body.coupled_to_openevolve).toBe(false);
   expect(String(body.environmental_data)).toContain("SYNTHETIC");
   expect(errors).toEqual([]);
+});
+
+test("blue red competition and session layers", async ({ page }) => {
+  await page.goto("http://127.0.0.1:8765/");
+  await expect(page.getByRole("button", { name: /Run Blue \/ Red comparison/i })).toBeVisible();
+  await page.getByRole("button", { name: /Run Blue \/ Red comparison/i }).click();
+  await page.waitForTimeout(1500);
+  await expect(page.getByText(/blue_persistence_v1|red_harmonic_residual_v1|ranking/i).first()).toBeVisible({
+    timeout: 15000,
+  });
+  const shot = path.resolve(
+    __dirname,
+    "../../artifacts/studio/increment_2_screenshot.png",
+  );
+  await page.screenshot({ path: shot, fullPage: true });
 });
