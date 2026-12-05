@@ -6,6 +6,8 @@
 | Phase 1 design intent | Frozen |
 | Phase 1A connectivity prototype | Delivered historically; generated eval on **HOLD** |
 | Defensive administrative review | In progress on `review/phase1a-safety-integrity` |
+| EvoStrategy Studio 0.4 | Superseded by 0.6 (FastAPI + real OpenEvolve/Ollama/MPE2/OpenSpiel) |
+| EvoStrategy Studio 0.6 | Delivered — MapLibre/React geospatial workbench + independent math track (`docs/studio.md`) |
 | Full Phase 1A acceptance | **Withheld** |
 | CoAgentics | Unchanged |
 

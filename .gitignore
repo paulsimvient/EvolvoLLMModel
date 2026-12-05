@@ -7,4 +7,13 @@ venv/
 *.egg-info/
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 vendor_eval/
+frontend/node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+*.zip
+artifacts/sim_runs/
+artifacts/studio/math_discovery/
+artifacts/studio/openspiel/

@@ -1,7 +1,7 @@
 [project]
 name = "evostrategy"
-version = "0.0.0"
-description = "Adaptive executable agent intelligence for abstract multi-agent swarm simulation (Phase 0)."
+version = "0.6.0"
+description = "Adaptive executable agent intelligence; EvoStrategy Studio 0.6 geospatial evolution research workbench."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 license = { text = "Proprietary — internal development" }
@@ -10,6 +10,7 @@ dependencies = [
   "mpe2==1.2.0",
   "numpy>=2.0,<3",
   "gymnasium>=1.0",
+  "pyproj>=3.6",
 ]
 
 [project.optional-dependencies]
@@ -21,6 +22,16 @@ scale = [
 ]
 evolve = [
   "openevolve==0.4.1",
+]
+studio = [
+  "openevolve==0.4.1",
+  "open-spiel==2.0.2",
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "scipy>=1.11",
+  "httpx>=0.27",
+  "pyyaml>=6.0",
+  "pyproj>=3.6",
 ]
 dev = [
   "pytest>=8.0",

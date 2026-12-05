@@ -1,0 +1,252 @@
+"""FastAPI application for EvoStrategy Studio v0.6."""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, AsyncIterator
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from evostrategy.studio import STUDIO_VERSION
+from evostrategy.studio.env_status import collect_status
+from evostrategy.studio.geo.maritime_lab import start_geo_runner, stop_geo_runner
+from evostrategy.studio.geo.routes import router as geo_router
+from evostrategy.studio.math_discovery import (
+    get_job,
+    list_historical,
+    list_jobs,
+    scipy_numpy_baseline,
+    start_job,
+)
+from evostrategy.studio.openspiel_ref import kuhn_cfr_plus
+from evostrategy.studio.paths import ROOT, SIM_ARTIFACTS, STATIC_DIR
+from evostrategy.studio.sim_control import (
+    continuous_loop_status,
+    latest_status,
+    run_trusted_batch,
+    start_continuous_loop,
+    stop_continuous_loop,
+)
+
+FRONTEND_DIST = ROOT / "frontend" / "dist"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Geographic lab runner (authoritative particle dynamics).
+    start_geo_runner(interval_s=0.25)
+    # Legacy MPE2 trusted loop remains available but is not the primary surface.
+    start_continuous_loop(interval_seconds=2.0, max_steps=25, retain_frames=5000)
+    try:
+        yield
+    finally:
+        stop_geo_runner()
+        stop_continuous_loop()
+
+
+app = FastAPI(
+    title="EvoStrategy Studio",
+    version=STUDIO_VERSION,
+    lifespan=lifespan,
+    description=(
+        "Map-centered computational research workbench. "
+        "Geographic estuary dispersion and OpenEvolve math discovery are independent tracks."
+    ),
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:8765",
+        "http://localhost:8765",
+    ],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(geo_router)
+
+if STATIC_DIR.is_dir():
+    app.mount("/legacy-static", StaticFiles(directory=str(STATIC_DIR)), name="legacy-static")
+
+
+class MathStartRequest(BaseModel):
+    iterations: int = Field(default=2, ge=1, le=20)
+    model: str = Field(default="qwen2.5-coder:7b")
+
+
+class SimRunRequest(BaseModel):
+    episodes: int = Field(default=3, ge=1, le=20)
+    max_steps: int = Field(default=25, ge=1, le=200)
+    seed: int = Field(default=42)
+
+
+class OpenSpielRequest(BaseModel):
+    iterations: int = Field(default=50, ge=1, le=500)
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    status = collect_status()
+    status["studio_version"] = STUDIO_VERSION
+    try:
+        import pyproj
+
+        status["packages"]["pyproj"] = {"ok": True, "version": pyproj.__version__}
+    except Exception as e:  # noqa: BLE001
+        status["packages"]["pyproj"] = {"ok": False, "error": str(e)}
+    status["tracks"] = {
+        "geographic_estuary": "independent",
+        "mathematical_openevolve": "independent",
+        "mpe2_trusted": "legacy_available",
+        "coupled": False,
+    }
+    return status
+
+
+@app.get("/api/math/historical")
+def math_historical() -> dict[str, Any]:
+    return {"items": list_historical(), "preserved": True, "clock": "openevolve_generations"}
+
+
+@app.get("/api/math/jobs")
+def math_jobs() -> dict[str, Any]:
+    return {"jobs": list_jobs(), "clock": "openevolve_generations"}
+
+
+@app.get("/api/math/jobs/{job_id}")
+def math_job(job_id: str) -> dict[str, Any]:
+    job = get_job(job_id)
+    if job is None:
+        from evostrategy.studio.paths import MATH_ARTIFACTS
+        import json
+
+        summary = MATH_ARTIFACTS / job_id / "studio_summary.json"
+        if summary.is_file():
+            return json.loads(summary.read_text(encoding="utf-8"))
+        raise HTTPException(status_code=404, detail="job not found")
+    return {
+        "job_id": job.job_id,
+        "status": job.status,
+        "started_at": job.started_at,
+        "finished_at": job.finished_at,
+        "output_dir": job.output_dir,
+        "iterations": job.iterations,
+        "model": job.model,
+        "error": job.error,
+        "metrics": job.metrics,
+        "log_tail": job.log_tail[-4000:],
+        "track": "mathematical_program_discovery",
+        "coupled_to_simulation": False,
+        "coupled_to_geographic": False,
+        "clock": "openevolve_generations",
+    }
+
+
+@app.post("/api/math/discover")
+def math_discover(body: MathStartRequest) -> dict[str, Any]:
+    try:
+        job = start_job(iterations=body.iterations, model=body.model)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=500, detail=str(e)) from e
+    return {
+        "job_id": job.job_id,
+        "status": job.status,
+        "output_dir": job.output_dir,
+        "track": "mathematical_program_discovery",
+        "coupled_to_simulation": False,
+        "coupled_to_geographic": False,
+        "engine": "openevolve",
+    }
+
+
+@app.post("/api/math/scipy-baseline")
+def math_scipy() -> dict[str, Any]:
+    return scipy_numpy_baseline()
+
+
+@app.post("/api/sim/run")
+def sim_run(body: SimRunRequest) -> dict[str, Any]:
+    try:
+        return run_trusted_batch(
+            episodes=body.episodes,
+            max_steps=body.max_steps,
+            seed=body.seed,
+        )
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@app.get("/api/sim/status")
+def sim_status() -> dict[str, Any]:
+    return latest_status()
+
+
+@app.get("/api/sim/loop")
+def sim_loop() -> dict[str, Any]:
+    return continuous_loop_status()
+
+
+@app.post("/api/sim/loop/start")
+def sim_loop_start() -> dict[str, Any]:
+    return start_continuous_loop(interval_seconds=2.0, max_steps=25, retain_frames=5000)
+
+
+@app.post("/api/sim/loop/stop")
+def sim_loop_stop() -> dict[str, Any]:
+    return stop_continuous_loop()
+
+
+@app.get("/api/sim/trajectory")
+def sim_trajectory() -> FileResponse:
+    path = SIM_ARTIFACTS / "trajectory.html"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="no trajectory yet")
+    return FileResponse(path, media_type="text/html")
+
+
+@app.post("/api/verify/openspiel")
+def verify_openspiel(body: OpenSpielRequest) -> dict[str, Any]:
+    try:
+        return kuhn_cfr_plus(iterations=body.iterations)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@app.get("/")
+def index() -> Any:
+    dist_index = FRONTEND_DIST / "index.html"
+    if dist_index.is_file():
+        return FileResponse(dist_index)
+    # Dev fallback: legacy static shell points operators to Vite.
+    legacy = STATIC_DIR / "index.html"
+    if legacy.is_file():
+        return HTMLResponse(
+            "<!doctype html><meta charset=utf-8>"
+            "<title>EvoStrategy Studio 0.6</title>"
+            "<body style='font-family:system-ui;background:#0f1419;color:#e7eef6;padding:2rem'>"
+            "<h1>EvoStrategy Studio 0.6</h1>"
+            "<p>Frontend dist not built. Run <code>cd frontend && npm run build</code> "
+            "or start Vite: <code>npm run dev</code> → "
+            "<a href='http://127.0.0.1:5173' style='color:#3d9cf0'>http://127.0.0.1:5173</a></p>"
+            "<p>API health: <a href='/api/health' style='color:#3d9cf0'>/api/health</a></p>"
+            "<p>Legacy UI: <a href='/legacy-static/index.html' style='color:#3d9cf0'>/legacy-static/</a></p>"
+            "</body>"
+        )
+    raise HTTPException(status_code=404, detail="Studio UI missing")
+
+
+if FRONTEND_DIST.is_dir():
+    assets = FRONTEND_DIST / "assets"
+    if assets.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets)), name="frontend-assets")
+
+
+def create_app() -> FastAPI:
+    return app

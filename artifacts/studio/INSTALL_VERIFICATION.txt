@@ -1,0 +1,28 @@
+EvoStrategy Studio — Apple Silicon / OpenEvolve install verification
+Date: 2026-12-05
+
+Host: arm64 (Apple Silicon), macOS 26.6.2
+Python: 3.12.13 via project .venv (uv venv --python 3.12)
+System python3: 3.14.3 (not used for Studio; repo requires >=3.12,<3.13)
+
+PyPI install result:
+  openevolve==0.4.1  OK on arm64
+  open-spiel==2.0.2  OK (126 registered games)
+  pettingzoo==1.28.0 + mpe2==1.2.0  OK
+  numpy / scipy / fastapi / uvicorn  OK
+
+Conclusion: ChatGPT environment failure to retrieve OpenEvolve from PyPI
+does NOT establish Apple Silicon incompatibility. Local install succeeds.
+
+Existing vendor install also present:
+  vendor_eval/openevolve/.venv (editable openevolve 0.4.1, Python 3.12.13)
+
+Live Studio checks (http://127.0.0.1:8765):
+  SciPy differential_evolution value ≈ -1.5187 (success)
+  OpenSpiel Kuhn CFR+ exploitability 0.0027972506046415047 (50 iters)
+  Trusted MPE2 sim frames produced; generated_execution=false
+  OpenEvolve math job 20261205T144446Z-bcc9c3a6 completed with
+    value_score≈0.9997 distance_score≈0.9995 combined_score≈1.4996
+
+Execution policy unchanged: generated MPE2 eval remains HOLD.
+Math discovery track is independent of simulation control.

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EvoStrategy Studio 0.4</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a222c;
+      --ink: #e7eef6;
+      --muted: #8b9aab;
+      --accent: #3d9cf0;
+      --ok: #3ecf8e;
+      --warn: #e6b84d;
+      --bad: #e35d6a;
+      --line: #2a3542;
+      --mono: "IBM Plex Mono", "SF Mono", ui-monospace, monospace;
+      --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #1b2a3d 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #18241f 0%, transparent 50%),
+        var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+    }
+    header {
+      padding: 1.25rem 1.5rem 0.75rem;
+      border-bottom: 1px solid var(--line);
+    }
+    header h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: 0.02em;
+      font-weight: 650;
+    }
+    header p {
+      margin: 0.35rem 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+      max-width: 52rem;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      padding: 1rem 1.5rem 2rem;
+    }
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    section {
+      background: color-mix(in srgb, var(--panel) 92%, black);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 1rem 1.1rem 1.15rem;
+    }
+    section h2 {
+      margin: 0 0 0.35rem;
+      font-size: 1.05rem;
+    }
+    section .meta {
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-bottom: 0.85rem;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+    button, .linkish {
+      background: var(--accent);
+      color: #041018;
+      border: 0;
+      border-radius: 6px;
+      padding: 0.45rem 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+    button.secondary { background: #314255; color: var(--ink); }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    input, select {
+      background: #0d1218;
+      border: 1px solid var(--line);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 0.4rem 0.55rem;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+    pre {
+      background: #0b1015;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0.75rem;
+      overflow: auto;
+      max-height: 280px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+    .pill {
+      display: inline-block;
+      border-radius: 999px;
+      padding: 0.15rem 0.55rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .pill.ok { background: color-mix(in srgb, var(--ok) 25%, transparent); color: var(--ok); }
+    .pill.hold { background: color-mix(in srgb, var(--warn) 25%, transparent); color: var(--warn); }
+    .pill.sep { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+    iframe {
+      width: 100%;
+      height: 360px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #000;
+    }
+    .full { grid-column: 1 / -1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>EvoStrategy Studio <span style="opacity:.7;font-weight:500">0.4</span></h1>
+    <p>
+      Real computational tracks only: OpenEvolve + Ollama for independent math discovery,
+      PettingZoo/MPE2 for trusted simulation control, OpenSpiel for reference analysis.
+      Tracks stay separate. Generated MPE2 evaluation remains on HOLD.
+    </p>
+  </header>
+
+  <div class="layout">
+    <section class="full">
+      <h2>Environment</h2>
+      <div class="meta">
+        <span class="pill sep">math ≠ sim</span>
+        <span class="pill hold" id="holdPill">HOLD generated MPE2</span>
+        <span class="pill ok" id="healthPill">probing…</span>
+      </div>
+      <div class="row">
+        <button type="button" class="secondary" id="btnHealth">Refresh health</button>
+      </div>
+      <pre id="healthOut">…</pre>
+    </section>
+
+    <section>
+      <h2>Math discovery (OpenEvolve)</h2>
+      <div class="meta">Independent function-minimization experiment via OpenEvolve 0.4.1 + local Ollama. Not wired into simulation.</div>
+      <div class="row">
+        <label>iters <input id="mathIters" type="number" min="1" max="20" value="2" style="width:4rem" /></label>
+        <label>model
+          <select id="mathModel">
+            <option>qwen2.5-coder:7b</option>
+            <option>qwen2.5-coder:1.5b</option>
+            <option>llama3.2:3b</option>
+            <option>qwen2.5:3b</option>
+          </select>
+        </label>
+        <button type="button" id="btnMath">Run OpenEvolve</button>
+        <button type="button" class="secondary" id="btnScipy">SciPy baseline</button>
+        <button type="button" class="secondary" id="btnHist">Historical artifacts</button>
+      </div>
+      <pre id="mathOut">Ready.</pre>
+    </section>
+
+    <section>
+      <h2>OpenSpiel reference</h2>
+      <div class="meta">Verification-only Kuhn poker CFR+ exploitability (mathematical reference, not sim control).</div>
+      <div class="row">
+        <label>iters <input id="spielIters" type="number" min="1" max="500" value="50" style="width:4rem" /></label>
+        <button type="button" id="btnSpiel">Run CFR+</button>
+      </div>
+      <pre id="spielOut">Ready.</pre>
+    </section>
+
+    <section class="full">
+      <h2>Simulation control (PettingZoo / MPE2)</h2>
+      <div class="meta">
+        Continuous trusted sim starts with Studio and keeps running.
+        Does not consume OpenEvolve math candidates. Does not lift HOLD.
+        <span class="pill ok" id="loopPill">loop…</span>
+      </div>
+      <div class="row">
+        <label>episodes <input id="simEps" type="number" min="1" max="20" value="3" style="width:4rem" /></label>
+        <label>steps <input id="simSteps" type="number" min="1" max="200" value="25" style="width:4rem" /></label>
+        <button type="button" id="btnSim">Run one-shot batch</button>
+        <button type="button" class="secondary" id="btnSimStatus">Status</button>
+        <a class="linkish" href="/api/sim/trajectory" target="_blank" rel="noopener">Open trajectory</a>
+      </div>
+      <pre id="simOut">Continuous loop active while Studio is up.</pre>
+      <iframe id="simFrame" title="trajectory" src="/api/sim/trajectory"></iframe>
+    </section>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const show = (id, data) => { $(id).textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2); };
+
+    async function api(path, opts) {
+      const r = await fetch(path, {
+        headers: { "Content-Type": "application/json", ...(opts && opts.headers) },
+        ...opts,
+      });
+      const text = await r.text();
+      let body;
+      try { body = JSON.parse(text); } catch { body = { raw: text }; }
+      if (!r.ok) throw Object.assign(new Error(body.detail || r.statusText), { body, status: r.status });
+      return body;
+    }
+
+    async function refreshHealth() {
+      const h = await api("/api/health");
+      show("healthOut", h);
+      const oe = h.packages && h.packages.openevolve && h.packages.openevolve.ok;
+      const ol = h.ollama && h.ollama.ok;
+      $("healthPill").textContent = oe && ol ? "OpenEvolve + Ollama ready" : "check packages / ollama";
+      $("healthPill").className = "pill " + (oe && ol ? "ok" : "hold");
+    }
+
+    let pollTimer = null;
+    async function pollMath(jobId) {
+      const j = await api(`/api/math/jobs/${jobId}`);
+      show("mathOut", j);
+      if (j.status === "running" || j.status === "queued") {
+        pollTimer = setTimeout(() => pollMath(jobId), 2500);
+      }
+    }
+
+    $("btnHealth").onclick = () => refreshHealth().catch((e) => show("healthOut", String(e)));
+    $("btnMath").onclick = async () => {
+      $("btnMath").disabled = true;
+      try {
+        if (pollTimer) clearTimeout(pollTimer);
+        const body = {
+          iterations: Number($("mathIters").value),
+          model: $("mathModel").value,
+        };
+        const started = await api("/api/math/discover", { method: "POST", body: JSON.stringify(body) });
+        show("mathOut", started);
+        await pollMath(started.job_id);
+      } catch (e) {
+        show("mathOut", e.body || String(e));
+      } finally {
+        $("btnMath").disabled = false;
+      }
+    };
+    $("btnScipy").onclick = async () => {
+      try { show("mathOut", await api("/api/math/scipy-baseline", { method: "POST", body: "{}" })); }
+      catch (e) { show("mathOut", e.body || String(e)); }
+    };
+    $("btnHist").onclick = async () => {
+      try { show("mathOut", await api("/api/math/historical")); }
+      catch (e) { show("mathOut", e.body || String(e)); }
+    };
+    $("btnSpiel").onclick = async () => {
+      $("btnSpiel").disabled = true;
+      try {
+        show("spielOut", await api("/api/verify/openspiel", {
+          method: "POST",
+          body: JSON.stringify({ iterations: Number($("spielIters").value) }),
+        }));
+      } catch (e) { show("spielOut", e.body || String(e)); }
+      finally { $("btnSpiel").disabled = false; }
+    };
+    $("btnSim").onclick = async () => {
+      $("btnSim").disabled = true;
+      try {
+        const body = {
+          episodes: Number($("simEps").value),
+          max_steps: Number($("simSteps").value),
+        };
+        const res = await api("/api/sim/run", { method: "POST", body: JSON.stringify(body) });
+        show("simOut", res);
+        $("simFrame").src = "/api/sim/trajectory?t=" + Date.now();
+      } catch (e) { show("simOut", e.body || String(e)); }
+      finally { $("btnSim").disabled = false; }
+    };
+    $("btnSimStatus").onclick = async () => {
+      try {
+        const s = await api("/api/sim/status");
+        show("simOut", s);
+        if (s.visualization_exists) $("simFrame").src = "/api/sim/trajectory?t=" + Date.now();
+      } catch (e) { show("simOut", e.body || String(e)); }
+    };
+
+    async function refreshLoop() {
+      try {
+        const s = await api("/api/sim/status");
+        const loop = s.continuous_loop || {};
+        $("loopPill").textContent = loop.running
+          ? `live batch ${loop.batch_id} · ${loop.cumulative_steps || s.frame_count || 0} frames`
+          : "loop stopped";
+        $("loopPill").className = "pill " + (loop.running ? "ok" : "hold");
+        if (s.visualization_exists || s.available) {
+          $("simFrame").src = "/api/sim/trajectory?t=" + Date.now();
+          show("simOut", {
+            continuous: true,
+            batch_id: loop.batch_id,
+            frames: loop.cumulative_steps || s.frame_count,
+            generated_execution: false,
+          });
+        }
+      } catch (_) { /* keep polling */ }
+    }
+
+    refreshHealth();
+    refreshLoop();
+    setInterval(refreshLoop, 3000);
+  </script>
+</body>
+</html>

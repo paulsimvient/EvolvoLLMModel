@@ -28,6 +28,23 @@ Intelligence is a persistent, inspectable computational artifact (executable str
 
 Abstract, non-operational simulations only. No real-world targeting, weapons, operational planning, or autonomous engagement capabilities.
 
+## EvoStrategy Studio 0.6
+
+Map-centered high-fidelity research workbench (`docs/studio.md`):
+
+- Fictional Kuroshima Channel maritime lab (MapLibre + pyproj) — independent track
+- OpenEvolve / Ollama mathematical discovery — independent track
+- OpenSpiel / SciPy reference analysis
+- Generated-code MPE2 evaluation remains on **HOLD**
+
+**Supported startup:**
+
+```bash
+./scripts/start.sh    # → http://127.0.0.1:8765/
+```
+
+Increments 0–1 delivery: `docs/increment_0_1_delivery.md`.
+
 ## Docs
 
-Start at `docs/phase0_1_closure.md` (current review gate), then `docs/design_intent_phase1.md`.
+Start at `docs/phase0_1_closure.md` (current review gate), then `docs/design_intent_phase1.md`, then `docs/studio.md`.

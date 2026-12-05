@@ -1,0 +1,39 @@
+# EvoStrategy Studio — independent mathematical program-discovery
+# OpenEvolve function minimization via local Ollama.
+# Not coupled to MPE2 simulation control.
+max_iterations: 2
+checkpoint_interval: 1
+random_seed: 42
+
+llm:
+  primary_model: "qwen2.5-coder:7b"
+  primary_model_weight: 1.0
+  api_base: "http://127.0.0.1:11434/v1"
+  api_key: "ollama"
+  temperature: 0.7
+  max_tokens: 2048
+  timeout: 180
+
+prompt:
+  system_message: |
+    You are an expert programmer specializing in optimization algorithms.
+    Improve a function minimization algorithm to find the global minimum of
+    f(x, y) = sin(x) * cos(y) + sin(x*y) + (x^2 + y^2)/20.
+    Only edit code inside EVOLVE-BLOCK markers. Use numpy/scipy patterns that
+    are valid for the installed scientific stack.
+
+database:
+  population_size: 8
+  archive_size: 4
+  num_islands: 2
+  elite_selection_ratio: 0.25
+  exploitation_ratio: 0.7
+
+evaluator:
+  timeout: 60
+  parallel_evaluations: 1
+  cascade_evaluation: false
+
+# Full rewrite is more reliable with local Ollama coder models than SEARCH/REPLACE diffs.
+diff_based_evolution: false
+max_code_length: 12000
