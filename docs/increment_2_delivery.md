@@ -3,7 +3,7 @@
 **Branch:** `feature/studio-v06-geospatial`  
 **Base Increments 0–1 commit:** `ac1af56`  
 **Parent review tip:** `f8c43f8`  
-**Increment 2 commit SHA:** *(filled after push)*
+**Increment 2 commit SHA:** `db7fb54455d89128dd52ae544608670ebe14eee1`
 
 ## Scope delivered
 
