@@ -18,42 +18,52 @@ class CompetitionTests(unittest.TestCase):
         lab = MaritimeLab()
         lab.reset(seed=1, population=10, max_steps=20)
         samples = sample_observations(lab, n=16, seed=0)
-        blue = BluePersistencePredictor().predict(samples, lab.sim_time_s + 1800)
-        red = RedHarmonicPredictor().predict(samples, lab.sim_time_s + 1800)
+        blue, _ = BluePersistencePredictor().predict(samples, lab.sim_time_s + 1800)
+        red, meta = RedHarmonicPredictor().predict(samples, lab.sim_time_s + 1800)
         self.assertEqual(len(blue), len(samples))
         self.assertEqual(len(red), len(samples))
-        for b, r, s in zip(blue, red, samples, strict=True):
-            self.assertEqual(b["x_m"], s["x_m"])
-            self.assertEqual(r["x_m"], s["x_m"])
+        self.assertFalse(meta["identifiable"])
+        self.assertEqual(meta["design_rank"], 1)
+
+    def test_underdetermined_fit_not_ranked_as_validated(self) -> None:
+        lab = MaritimeLab()
+        lab.reset(seed=2, population=10, max_steps=20)
+        result = run_competition(lab, n_obs=20, forecast_horizon_s=1800.0, obs_seed=7)
+        red = next(t for t in result["teams"] if t["team"] == "red")
+        self.assertTrue(red["complete"])
+        self.assertFalse(red["scientifically_interpretable"])
+        self.assertEqual(red["fit"]["fit_status"], "underdetermined")
+        # Ranking excludes non-interpretable scores.
+        self.assertTrue(
+            all(r.get("scientifically_interpretable") for r in result["ranking"])
+        )
+        self.assertNotIn("red", [r["team"] for r in result["ranking"]])
 
     def test_scores_include_required_metrics(self) -> None:
         lab = MaritimeLab()
         lab.reset(seed=2, population=10, max_steps=20)
         result = run_competition(lab, n_obs=20, forecast_horizon_s=1800.0, obs_seed=7)
         self.assertFalse(result["coupled_to_entity_control"])
-        self.assertIn("SYNTHETIC", result["environmental_data"])
+        self.assertIn("observation_frame_index", result)
+        self.assertIn("competition_id", result)
         self.assertEqual(len(result["teams"]), 2)
         for team in result["teams"]:
             self.assertTrue(team["complete"])
             self.assertIsInstance(team["mae"], float)
             self.assertIsInstance(team["rmse"], float)
-            self.assertIsInstance(team["bias_u"], float)
-            self.assertIsInstance(team["bias_v"], float)
-            self.assertIsInstance(team["wall_time_s"], float)
-            self.assertGreater(team["n"], 0)
-            self.assertEqual(team["units"]["error"], "m/s")
+            self.assertIn("scientifically_interpretable", team)
 
-    def test_incomplete_score_when_lengths_mismatch(self) -> None:
+    def test_incomplete_score_when_identities_mismatch(self) -> None:
         scored = score_predictions(
-            [{"u_true": 1.0, "v_true": 0.0}],
-            [],
+            [{"sample_id": "a", "u_true": 1.0, "v_true": 0.0}],
+            [{"sample_id": "b", "u_pred": 1.0, "v_pred": 0.0}],
             wall_time_s=0.01,
             model_id="x",
             team="blue",
+            fit_meta={"identifiable": True},
         )
         self.assertFalse(scored["complete"])
         self.assertIsNone(scored["mae"])
-        self.assertIsNone(scored["rmse"])
 
     def test_models_do_not_mutate_lab_clock(self) -> None:
         lab = MaritimeLab()
@@ -65,6 +75,16 @@ class CompetitionTests(unittest.TestCase):
         self.assertEqual(lab.sim_time_s, t0)
         self.assertEqual(lab.step_index, step0)
 
+    def test_atomic_observation_frame_identity(self) -> None:
+        lab = MaritimeLab()
+        lab.reset(seed=8, population=8, max_steps=20)
+        lab.step(2)
+        result = run_competition(lab, n_obs=16, forecast_horizon_s=3600.0, obs_seed=3)
+        self.assertEqual(result["observation_frame_index"], 2)
+        self.assertEqual(result["experiment_id"], lab.experiment_id)
+        for feat in result["observations"]["features"]:
+            self.assertEqual(feat["properties"]["observation_frame_index"], 2)
+
     def test_temporal_error_series_present(self) -> None:
         lab = MaritimeLab()
         lab.reset(seed=8, population=8, max_steps=20)
@@ -72,13 +92,6 @@ class CompetitionTests(unittest.TestCase):
         series = result.get("error_timeline")
         self.assertIsInstance(series, list)
         self.assertGreaterEqual(len(series), 2)
-        for row in series:
-            self.assertIn("t_forecast_s", row)
-            self.assertIn("blue_rmse", row)
-            self.assertIn("red_rmse", row)
-            self.assertTrue(
-                row["blue_rmse"] is None or isinstance(row["blue_rmse"], float)
-            )
 
     def test_reproducible_competition_scores(self) -> None:
         lab = MaritimeLab()

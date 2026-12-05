@@ -40,6 +40,7 @@ def _session_or_404(session_id: str):
 
 @router.get("/state")
 def geo_state() -> dict[str, Any]:
+    """Read-only. Does not advance the simulation clock."""
     start_geo_runner()
     return get_lab().state()
 
@@ -68,6 +69,14 @@ def geo_pause() -> dict[str, Any]:
 @router.post("/step")
 def geo_step(n: int = 1) -> dict[str, Any]:
     return get_lab().step(n=max(1, min(n, 50)))
+
+
+@router.post("/tick")
+def geo_tick() -> dict[str, Any]:
+    """Advance one step if playing; otherwise return current state unchanged."""
+    lab = get_lab()
+    lab.tick_if_playing()
+    return lab.state()
 
 
 @router.post("/seek")
@@ -99,6 +108,7 @@ def geo_model() -> dict[str, Any]:
             "crs_compute",
             "study_center",
             "coupled_to_openevolve",
+            "experiment_id",
         )
         if k in meta
     }
@@ -127,13 +137,20 @@ def create_session(body: GeoConfig) -> dict[str, Any]:
 
 @router.get("/sessions")
 def list_sessions() -> dict[str, Any]:
-    return {"session_ids": session_store().list_ids()}
+    return {"session_ids": session_store().list_ids(), **session_store().stats()}
 
 
 @router.get("/sessions/{session_id}/state")
 def session_state(session_id: str) -> dict[str, Any]:
+    """Read-only presentation. Does not advance the session clock."""
     rec = _session_or_404(session_id)
-    # Polling drives independent session clocks (no shared runner).
+    return {"session_id": session_id, **rec.lab.state()}
+
+
+@router.post("/sessions/{session_id}/tick")
+def session_tick(session_id: str) -> dict[str, Any]:
+    """Advance one step if the session is playing."""
+    rec = _session_or_404(session_id)
     rec.lab.tick_if_playing()
     return {"session_id": session_id, **rec.lab.state()}
 
@@ -172,7 +189,6 @@ def session_step(session_id: str, n: int = 1) -> dict[str, Any]:
 @router.post("/sessions/{session_id}/seek")
 def session_seek(session_id: str, body: SeekRequest) -> dict[str, Any]:
     rec = _session_or_404(session_id)
-    # Seek returns a playback view; recorded frames remain intact on the lab.
     frame = rec.lab.seek_frame(body.frame_index)
     return {"session_id": session_id, **frame}
 

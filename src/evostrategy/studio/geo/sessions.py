@@ -1,7 +1,9 @@
 """Bounded independent maritime simulation sessions.
 
-Each session owns configuration, RNG schedule (via MaritimeLab), clock, frames,
-and competition measurements. Sessions do not share mutable lab state.
+Each session owns configuration, RNG schedule (via MaritimeLab), clock, immutable
+observations, and competition measurements. Sessions do not share mutable lab state.
+
+GET state is read-only. Advancement requires play/step/tick endpoints.
 """
 from __future__ import annotations
 
@@ -15,6 +17,8 @@ from evostrategy.studio.geo.maritime_lab import MaritimeLab
 
 MAX_SESSIONS = 32
 MAX_IDLE_S = 3600.0
+# Soft memory budget across all session observation payloads (structural estimate).
+MAX_TOTAL_OBS_BYTES = 256 * 1024 * 1024
 
 
 @dataclass
@@ -27,10 +31,15 @@ class SessionRecord:
 
 
 class SessionStore:
-    def __init__(self, max_sessions: int = MAX_SESSIONS) -> None:
+    def __init__(
+        self,
+        max_sessions: int = MAX_SESSIONS,
+        max_total_obs_bytes: int = MAX_TOTAL_OBS_BYTES,
+    ) -> None:
         self._lock = threading.Lock()
         self._sessions: dict[str, SessionRecord] = {}
         self.max_sessions = max_sessions
+        self.max_total_obs_bytes = max_total_obs_bytes
 
     def create(
         self,
@@ -41,8 +50,10 @@ class SessionStore:
     ) -> SessionRecord:
         with self._lock:
             self._evict_unlocked()
-            if len(self._sessions) >= self.max_sessions:
-                # Drop oldest
+            while len(self._sessions) >= self.max_sessions:
+                oldest = min(self._sessions.values(), key=lambda s: s.last_access)
+                del self._sessions[oldest.session_id]
+            while self._total_obs_bytes_unlocked() > self.max_total_obs_bytes and self._sessions:
                 oldest = min(self._sessions.values(), key=lambda s: s.last_access)
                 del self._sessions[oldest.session_id]
             sid = uuid.uuid4().hex[:12]
@@ -67,6 +78,24 @@ class SessionStore:
     def delete(self, session_id: str) -> None:
         with self._lock:
             self._sessions.pop(session_id, None)
+
+    def stats(self) -> dict[str, Any]:
+        with self._lock:
+            self._evict_unlocked()
+            return {
+                "session_count": len(self._sessions),
+                "max_sessions": self.max_sessions,
+                "max_idle_s": MAX_IDLE_S,
+                "approx_total_observation_bytes": self._total_obs_bytes_unlocked(),
+                "max_total_obs_bytes": self.max_total_obs_bytes,
+                "eviction": "idle_on_access_and_create; oldest_when_over_budget",
+            }
+
+    def _total_obs_bytes_unlocked(self) -> int:
+        total = 0
+        for rec in self._sessions.values():
+            total += int(rec.lab.memory_stats()["approx_observation_payload_bytes"])
+        return total
 
     def _evict_unlocked(self) -> None:
         now = time.time()

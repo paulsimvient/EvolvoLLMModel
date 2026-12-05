@@ -106,10 +106,30 @@ def _job_public(j: MathJob) -> dict[str, Any]:
     }
 
 
+MATH_EXECUTION_HOLD = (
+    "HOLD: unreviewed OpenEvolve mathematical execution entry point is disabled. "
+    "Read-only archive inspection remains available via /api/math/historical and "
+    "/api/math/lineage-inventory. Generated-code execution remains closed."
+)
+
+
+class MathExecutionHoldError(RuntimeError):
+    """Raised when an unreviewed OpenEvolve launch is attempted."""
+
+
 def start_job(
     iterations: int = 2,
     model: str = "qwen2.5-coder:7b",
 ) -> MathJob:
+    """Disabled pending independent review of execution restrictions (R15)."""
+    raise MathExecutionHoldError(MATH_EXECUTION_HOLD)
+
+
+def _start_job_unreviewed(
+    iterations: int = 2,
+    model: str = "qwen2.5-coder:7b",
+) -> MathJob:
+    """Internal retained implementation — not exposed by Studio API."""
     if not MATH_EXAMPLE.is_dir():
         raise FileNotFoundError(f"OpenEvolve example missing: {MATH_EXAMPLE}")
     if not MATH_CONFIG.is_file():

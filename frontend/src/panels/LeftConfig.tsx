@@ -109,6 +109,9 @@ export function LeftConfig() {
           competition
             ? {
                 ranking: competition.ranking,
+                competition_id: competition.competition_id,
+                observation_frame_index: competition.observation_frame_index,
+                ranking_note: competition.ranking_note,
                 teams: competition.teams.map((t) => ({
                   team: t.team,
                   model_id: t.model_id,
@@ -118,6 +121,8 @@ export function LeftConfig() {
                   bias_v: t.bias_v,
                   wall_time_s: t.wall_time_s,
                   complete: t.complete,
+                  scientifically_interpretable: t.scientifically_interpretable,
+                  fit: t.fit,
                 })),
                 t_obs_s: competition.t_obs_s,
                 t_forecast_s: competition.t_forecast_s,

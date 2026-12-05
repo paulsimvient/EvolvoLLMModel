@@ -54,3 +54,17 @@ class ExecutionHoldTests(unittest.TestCase):
         self.assertGreaterEqual(gate_at, 0)
         self.assertGreaterEqual(episode_at, 0)
         self.assertLess(gate_at, episode_at)
+
+    def test_studio_math_discover_entry_denied(self):
+        """R15: unreviewed OpenEvolve Studio launch remains denied."""
+        sys.path.insert(0, str(ROOT / "src"))
+        from evostrategy.studio.math_discovery import (
+            MATH_EXECUTION_HOLD,
+            MathExecutionHoldError,
+            start_job,
+        )
+
+        with self.assertRaises(MathExecutionHoldError) as ctx:
+            start_job(iterations=1, model="denied")
+        self.assertIn("HOLD", str(ctx.exception))
+        self.assertIn("HOLD", MATH_EXECUTION_HOLD)

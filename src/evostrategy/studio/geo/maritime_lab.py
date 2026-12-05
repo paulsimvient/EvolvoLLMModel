@@ -7,6 +7,11 @@ are SYNTHETIC and are not measured real-world observations.
 SI units internally. Geographic render CRS: EPSG:4326.
 Compute CRS: EPSG:32653 (UTM 53N) with a local origin at the study center.
 
+Canonical scientific evidence is stored as immutable per-step particle
+observations. Presentation GeoJSON (including trajectories) is reconstructed
+from those observations. Playback selects a historical view without mutating
+the authoritative live simulation.
+
 Not combat/mission simulation. Particles are not vehicles and are not
 controlled by evolved programs.
 """
@@ -14,14 +19,13 @@ from __future__ import annotations
 
 import math
 import threading
-from dataclasses import dataclass, field
+import uuid
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 from pyproj import Transformer
 
-# Fictional channel — cartographic context near the Seto Inland Sea region.
-# Environmental dynamics below are synthetic laboratory conditions only.
 STUDY_CENTER_LON = 133.20
 STUDY_CENTER_LAT = 34.40
 STUDY_HALF_WIDTH_M = 10_000.0
@@ -32,17 +36,42 @@ MODEL_ID = "synthetic_kuroshima_channel_tracer_v1"
 MODEL_ASSUMPTIONS = (
     "2D depth-averaged passive advection–diffusion; constant eddy diffusivity; "
     "synthetic tidal constituent + along-channel residual current; "
-    "no wind, stratification, or bathymetric steering."
+    "no wind, stratification, or bathymetric steering; "
+    "schematic landmask is presentation-only and does not affect the numerical domain."
 )
 DT_SECONDS = 30.0
-HISTORY_MAX = 240
+TRAIL_DISPLAY_MAX = 240
 # Horizontal eddy diffusivity (m^2/s) — documented laboratory parameter.
 DIFFUSIVITY_M2_S = 12.0
-# Tidal amplitude (m/s) and period (s) — M2-like synthetic constituent.
 TIDAL_AMP_M_S = 0.42
 TIDAL_PERIOD_S = 12.42 * 3600.0
-# Along-channel residual (m/s).
 RESIDUAL_M_S = 0.18
+# Bound recorded observation steps retained per experiment (canonical store).
+MAX_RECORDED_STEPS = 1200
+
+
+@dataclass(frozen=True)
+class ParticleObservation:
+    """Immutable canonical observation for one particle at one simulation step."""
+
+    particle_id: str
+    step_index: int
+    sim_time_s: float
+    x_m: float
+    y_m: float
+    lon: float
+    lat: float
+    age_s: float
+    # Drift velocity used in the Euler–Maruyama step that produced this state
+    # (evaluated at the previous position/time). None for the initial release.
+    u_integration_m_s: float | None
+    v_integration_m_s: float | None
+    # Field evaluated at the recorded position and time (X_k, t_k).
+    u_observed_m_s: float
+    v_observed_m_s: float
+    # Modeled homogeneous-diffusion scales (not trajectory-estimated uncertainty).
+    diffusion_scale_1d_m: float
+    diffusion_scale_2d_rms_m: float
 
 
 @dataclass
@@ -52,11 +81,10 @@ class Particle:
     x_m: float
     y_m: float
     age_s: float = 0.0
-    history_lonlat: list[list[float]] = field(default_factory=list)
-    field_u: float = 0.0
-    field_v: float = 0.0
-    field_speed: float = 0.0
-    position_uncertainty_m: float = 0.0
+    u_observed_m_s: float = 0.0
+    v_observed_m_s: float = 0.0
+    u_integration_m_s: float | None = None
+    v_integration_m_s: float | None = None
 
 
 class MaritimeLab:
@@ -69,15 +97,20 @@ class MaritimeLab:
         self.origin_x, self.origin_y = self._to_proj.transform(
             STUDY_CENTER_LON, STUDY_CENTER_LAT
         )
+        self.experiment_id = ""
         self.seed = 42
         self.population = 80
         self.max_steps = 600
+        self.diffusivity_m2_s = DIFFUSIVITY_M2_S
         self.step_index = 0
         self.sim_time_s = 0.0
         self.playing = False
-        self.playback_mode = False
+        self.view_index: int | None = None  # historical presentation cursor
         self.particles: list[Particle] = []
-        self.frames: list[dict[str, Any]] = []
+        # Canonical immutable evidence: observations[k] = tuple of ParticleObservation
+        self.observations: list[tuple[ParticleObservation, ...]] = []
+        self._static_boundary: dict[str, Any] | None = None
+        self._static_landmask: list[dict[str, Any]] | None = None
         self.reset(seed=42, population=80, max_steps=600)
 
     def reset(
@@ -86,150 +119,193 @@ class MaritimeLab:
         seed: int = 42,
         population: int = 80,
         max_steps: int = 600,
+        diffusivity_m2_s: float | None = None,
     ) -> dict[str, Any]:
         with self._lock:
-            self.seed = int(seed)
-            self.population = int(max(1, min(population, 500)))
-            self.max_steps = int(max(10, min(max_steps, 5000)))
-            self.step_index = 0
-            self.sim_time_s = 0.0
-            self.playing = False
-            self.playback_mode = False
-            self.frames = []
-            rng = np.random.default_rng(self.seed)
-            self.particles = []
-            for i in range(self.population):
-                # Release along the western approach to the fictional channel.
-                x = -0.6 * STUDY_HALF_WIDTH_M + float(rng.normal(0, 350))
-                y = float(rng.normal(0, 700))
-                p = Particle(
-                    particle_id=f"tr-{i:04d}",
-                    entity_category="passive_environmental_tracer",
-                    x_m=x,
-                    y_m=y,
-                    position_uncertainty_m=float(math.sqrt(2.0 * DIFFUSIVITY_M2_S * DT_SECONDS)),
-                )
-                lon, lat = self._xy_to_lonlat(x, y)
-                p.history_lonlat = [[lon, lat]]
-                u, v = self.field_velocity(x, y, self.sim_time_s)
-                p.field_u, p.field_v, p.field_speed = u, v, float(math.hypot(u, v))
-                self.particles.append(p)
-            frame = self._snapshot_unlocked()
-            self.frames.append(frame)
-            return frame
+            return self._reset_unlocked(
+                seed=seed,
+                population=population,
+                max_steps=max_steps,
+                diffusivity_m2_s=diffusivity_m2_s,
+            )
+
+    def _reset_unlocked(
+        self,
+        *,
+        seed: int,
+        population: int,
+        max_steps: int,
+        diffusivity_m2_s: float | None,
+    ) -> dict[str, Any]:
+        self.experiment_id = f"exp-{uuid.uuid4().hex}"
+        self.seed = int(seed)
+        self.population = int(max(1, min(population, 500)))
+        self.max_steps = int(max(10, min(max_steps, 5000)))
+        self.diffusivity_m2_s = (
+            float(DIFFUSIVITY_M2_S) if diffusivity_m2_s is None else float(max(0.0, diffusivity_m2_s))
+        )
+        self.step_index = 0
+        self.sim_time_s = 0.0
+        self.playing = False
+        self.view_index = None
+        self.observations = []
+        self._static_boundary = None
+        self._static_landmask = None
+        rng = np.random.default_rng(self.seed)
+        self.particles = []
+        obs_list: list[ParticleObservation] = []
+        for i in range(self.population):
+            x = -0.6 * STUDY_HALF_WIDTH_M + float(rng.normal(0, 350))
+            y = float(rng.normal(0, 700))
+            u_obs, v_obs = self.field_velocity(x, y, self.sim_time_s)
+            p = Particle(
+                particle_id=f"tr-{i:04d}",
+                entity_category="passive_environmental_tracer",
+                x_m=x,
+                y_m=y,
+                age_s=0.0,
+                u_observed_m_s=u_obs,
+                v_observed_m_s=v_obs,
+                u_integration_m_s=None,
+                v_integration_m_s=None,
+            )
+            self.particles.append(p)
+            obs_list.append(self._make_observation_unlocked(p, u_int=None, v_int=None))
+        self.observations.append(tuple(obs_list))
+        return self._presentation_unlocked(live=True)
 
     def play(self) -> dict[str, Any]:
         with self._lock:
             self.playing = True
-            self.playback_mode = False
-            return self._meta_unlocked()
+            self.view_index = None  # return to live presentation
+            return self._meta_unlocked(live=True)
 
     def pause(self) -> dict[str, Any]:
         with self._lock:
             self.playing = False
-            return self._meta_unlocked()
+            return self._meta_unlocked(live=self.view_index is None)
 
     def step(self, n: int = 1) -> dict[str, Any]:
         with self._lock:
-            self.playback_mode = False
+            self.view_index = None
             for _ in range(max(1, n)):
                 if self.step_index >= self.max_steps:
                     self.playing = False
                     break
                 self._advance_unlocked()
-            return self._snapshot_unlocked()
+            return self._presentation_unlocked(live=True)
 
     def tick_if_playing(self) -> dict[str, Any] | None:
         with self._lock:
-            if not self.playing or self.playback_mode:
+            if not self.playing:
+                return None
+            # Do not advance while a historical view cursor is active.
+            if self.view_index is not None:
                 return None
             if self.step_index >= self.max_steps:
                 self.playing = False
-                return self._snapshot_unlocked()
+                return self._presentation_unlocked(live=True)
             self._advance_unlocked()
-            return self._snapshot_unlocked()
+            return self._presentation_unlocked(live=True)
 
     def seek_frame(self, index: int) -> dict[str, Any]:
+        """Select a read-only historical presentation. Does not mutate live state."""
         with self._lock:
-            if not self.frames:
-                return self._snapshot_unlocked()
-            idx = int(max(0, min(index, len(self.frames) - 1)))
-            self.playback_mode = True
+            if not self.observations:
+                return self._presentation_unlocked(live=True)
+            idx = int(max(0, min(index, len(self.observations) - 1)))
+            self.view_index = idx
             self.playing = False
-            recorded = self.frames[idx]
-            by_id = {
-                f["properties"]["particle_id"]: f for f in recorded["particles"]["features"]
-            }
-            for p in self.particles:
-                feat = by_id.get(p.particle_id)
-                if not feat:
-                    continue
-                coords = feat["geometry"]["coordinates"]
-                props = feat["properties"]
-                p.x_m, p.y_m = self._lonlat_to_xy(float(coords[0]), float(coords[1]))
-                p.age_s = float(props["age_s"])
-                p.field_u = float(props["field_u"])
-                p.field_v = float(props["field_v"])
-                p.field_speed = float(props["field_speed"])
-            self.step_index = int(recorded["step_index"])
-            self.sim_time_s = float(recorded["sim_time_s"])
-            return {
-                **recorded,
-                "mode": "playback",
-                "playing": False,
-                "frame_count": len(self.frames),
-            }
+            return self._presentation_unlocked(live=False)
+
+    def clear_view(self) -> dict[str, Any]:
+        with self._lock:
+            self.view_index = None
+            return self._presentation_unlocked(live=True)
 
     def state(self) -> dict[str, Any]:
+        """Read-only presentation of live or historical view. Never advances the clock."""
         with self._lock:
-            return self._snapshot_unlocked()
+            live = self.view_index is None
+            return self._presentation_unlocked(live=live)
+
+    def observation_at(
+        self, step_index: int, particle_id: str
+    ) -> ParticleObservation | None:
+        with self._lock:
+            if step_index < 0 or step_index >= len(self.observations):
+                return None
+            for obs in self.observations[step_index]:
+                if obs.particle_id == particle_id:
+                    return obs
+            return None
 
     def particle(self, particle_id: str) -> dict[str, Any] | None:
         with self._lock:
-            for p in self.particles:
-                if p.particle_id != particle_id:
-                    continue
-                lon, lat = self._xy_to_lonlat(p.x_m, p.y_m)
-                return {
-                    "kind": "geographic_particle",
-                    "entity_id": p.particle_id,
-                    "entity_category": p.entity_category,
-                    "particle_id": p.particle_id,
-                    "lon": lon,
-                    "lat": lat,
-                    "x_m": p.x_m,
-                    "y_m": p.y_m,
-                    "age_s": p.age_s,
-                    "field_u_m_s": p.field_u,
-                    "field_v_m_s": p.field_v,
-                    "field_speed_m_s": p.field_speed,
-                    "position_uncertainty_m": p.position_uncertainty_m,
-                    "model_id": MODEL_ID,
-                    "model_assumptions": MODEL_ASSUMPTIONS,
-                    "seed": self.seed,
-                    "history_lonlat": p.history_lonlat[-HISTORY_MAX:],
-                    "source_code": None,
-                    "units": {
-                        "position": "EPSG:4326 lon/lat for render; meters in EPSG:32653 locally",
-                        "velocity": "m/s",
-                        "time": "s",
-                        "diffusivity": "m^2/s",
-                    },
-                    "note": (
-                        "Passive environmental tracer. No program ancestry. "
-                        "Not linked to OpenEvolve candidates. "
-                        "Environmental field is SYNTHETIC."
+            step = self.step_index if self.view_index is None else self.view_index
+            obs = None
+            if 0 <= step < len(self.observations):
+                for o in self.observations[step]:
+                    if o.particle_id == particle_id:
+                        obs = o
+                        break
+            if obs is None:
+                return None
+            trail = self._trail_coords_unlocked(particle_id, step)
+            return {
+                "kind": "geographic_particle",
+                "entity_id": obs.particle_id,
+                "entity_category": "passive_environmental_tracer",
+                "particle_id": obs.particle_id,
+                "observation_id": f"{self.experiment_id}:{obs.step_index}:{obs.particle_id}",
+                "experiment_id": self.experiment_id,
+                "step_index": obs.step_index,
+                "sim_time_s": obs.sim_time_s,
+                "lon": obs.lon,
+                "lat": obs.lat,
+                "x_m": obs.x_m,
+                "y_m": obs.y_m,
+                "age_s": obs.age_s,
+                "u_observed_m_s": obs.u_observed_m_s,
+                "v_observed_m_s": obs.v_observed_m_s,
+                "field_u_m_s": obs.u_observed_m_s,
+                "field_v_m_s": obs.v_observed_m_s,
+                "field_speed_m_s": float(math.hypot(obs.u_observed_m_s, obs.v_observed_m_s)),
+                "u_integration_m_s": obs.u_integration_m_s,
+                "v_integration_m_s": obs.v_integration_m_s,
+                "diffusion_scale_1d_m": obs.diffusion_scale_1d_m,
+                "diffusion_scale_2d_rms_m": obs.diffusion_scale_2d_rms_m,
+                "model_id": MODEL_ID,
+                "model_assumptions": MODEL_ASSUMPTIONS,
+                "seed": self.seed,
+                "history_lonlat": trail,
+                "source_code": None,
+                "presentation_mode": "live" if self.view_index is None else "playback",
+                "units": {
+                    "position": "EPSG:4326 lon/lat for render; meters in EPSG:32653 locally",
+                    "velocity": "m/s",
+                    "time": "s",
+                    "diffusivity": "m^2/s",
+                    "diffusion_scale": "m (modeled homogeneous diffusion scale, not estimated uncertainty)",
+                },
+                "temporal_semantics": {
+                    "u_observed_m_s": "field velocity at recorded (x,y,t)",
+                    "u_integration_m_s": (
+                        "drift used in the step that produced this state "
+                        "(field at previous position/time); null at release"
                     ),
-                }
-            return None
+                },
+                "note": (
+                    "Passive environmental tracer. No program ancestry. "
+                    "Not linked to OpenEvolve candidates. "
+                    "Environmental field is SYNTHETIC. "
+                    "diffusion_scale_* are modeled unrestricted-diffusion scales, "
+                    "not trajectory-derived positional uncertainty."
+                ),
+            }
 
-    @staticmethod
-    def field_velocity(x: float, y: float, t: float) -> tuple[float, float]:
-        """Documented synthetic channel velocity field (m/s).
-
-        u(x,y,t) = U_residual * sech^2(y/L) + U_tide * sin(ωt)
-        v(x,y,t) = -0.08 * (x/W) * cos(ωt)   # weak cross-channel exchange
-        """
+    def field_velocity(self, x: float, y: float, t: float) -> tuple[float, float]:
+        """Documented synthetic channel velocity field (m/s)."""
         omega = 2.0 * math.pi / TIDAL_PERIOD_S
         L = 0.45 * STUDY_HALF_HEIGHT_M
         shear = 1.0 / math.cosh(y / L) ** 2
@@ -238,38 +314,108 @@ class MaritimeLab:
         return float(u), float(v)
 
     def project_roundtrip_error_m(self, lon: float, lat: float) -> float:
-        """Meters of closure error for lon/lat → projected → lon/lat."""
         x, y = self._to_proj.transform(lon, lat)
         lon2, lat2 = self._to_lonlat.transform(x, y)
-        # Approximate meters using local projection delta.
         x2, y2 = self._to_proj.transform(lon2, lat2)
         return float(math.hypot(x2 - x, y2 - y))
 
+    def recorded_observation_copy(self, step_index: int) -> tuple[ParticleObservation, ...] | None:
+        """Return the immutable observation tuple (safe to retain externally)."""
+        with self._lock:
+            if step_index < 0 or step_index >= len(self.observations):
+                return None
+            return self.observations[step_index]
+
+    def memory_stats(self) -> dict[str, Any]:
+        with self._lock:
+            n_steps = len(self.observations)
+            n_part = self.population
+            # Each observation is a frozen dataclass (~14 floats/ids).
+            approx_bytes = n_steps * n_part * 14 * 8
+            return {
+                "experiment_id": self.experiment_id,
+                "recorded_steps": n_steps,
+                "population": n_part,
+                "approx_observation_payload_bytes": approx_bytes,
+                "max_recorded_steps": MAX_RECORDED_STEPS,
+                "trail_display_max": TRAIL_DISPLAY_MAX,
+                "note": "Structural estimate of observation numeric payload; not RSS.",
+            }
+
     def _advance_unlocked(self) -> None:
-        # Drop divergent future frames if resuming after seek/playback.
-        self.frames = self.frames[: self.step_index + 1]
         rng = np.random.default_rng(self.seed + self.step_index + 17)
         dt = DT_SECONDS
-        sigma = math.sqrt(2.0 * DIFFUSIVITY_M2_S * dt)
+        kappa = self.diffusivity_m2_s
+        sigma = math.sqrt(2.0 * kappa * dt) if kappa > 0 else 0.0
+        t_n = self.sim_time_s
         for p in self.particles:
-            u, v = self.field_velocity(p.x_m, p.y_m, self.sim_time_s)
-            p.x_m += u * dt + float(rng.normal(0, sigma))
-            p.y_m += v * dt + float(rng.normal(0, sigma))
+            u_int, v_int = self.field_velocity(p.x_m, p.y_m, t_n)
+            p.x_m += u_int * dt + (float(rng.normal(0, sigma)) if sigma > 0 else 0.0)
+            p.y_m += v_int * dt + (float(rng.normal(0, sigma)) if sigma > 0 else 0.0)
+            # Absorbing clip at rectangular study bounds (not specular reflection).
             p.x_m = float(np.clip(p.x_m, -STUDY_HALF_WIDTH_M, STUDY_HALF_WIDTH_M))
             p.y_m = float(np.clip(p.y_m, -STUDY_HALF_HEIGHT_M, STUDY_HALF_HEIGHT_M))
             p.age_s += dt
-            p.field_u, p.field_v = u, v
-            p.field_speed = float(math.hypot(u, v))
-            p.position_uncertainty_m = float(math.sqrt(2.0 * DIFFUSIVITY_M2_S * p.age_s))
-            lon, lat = self._xy_to_lonlat(p.x_m, p.y_m)
-            p.history_lonlat.append([lon, lat])
-            if len(p.history_lonlat) > HISTORY_MAX:
-                p.history_lonlat = p.history_lonlat[-HISTORY_MAX:]
-        self.sim_time_s += dt
+            p.u_integration_m_s = u_int
+            p.v_integration_m_s = v_int
+        self.sim_time_s = t_n + dt
         self.step_index += 1
-        self.frames.append(self._snapshot_unlocked())
-        if len(self.frames) > self.max_steps + 1:
-            self.frames = self.frames[-(self.max_steps + 1) :]
+        for p in self.particles:
+            u_obs, v_obs = self.field_velocity(p.x_m, p.y_m, self.sim_time_s)
+            p.u_observed_m_s = u_obs
+            p.v_observed_m_s = v_obs
+        obs_list = [
+            self._make_observation_unlocked(
+                p, u_int=p.u_integration_m_s, v_int=p.v_integration_m_s
+            )
+            for p in self.particles
+        ]
+        self.observations.append(tuple(obs_list))
+        if len(self.observations) > MAX_RECORDED_STEPS:
+            # Drop oldest while preserving contiguous recent history for the live tip.
+            drop = len(self.observations) - MAX_RECORDED_STEPS
+            self.observations = self.observations[drop:]
+
+    def _make_observation_unlocked(
+        self,
+        p: Particle,
+        *,
+        u_int: float | None,
+        v_int: float | None,
+    ) -> ParticleObservation:
+        lon, lat = self._xy_to_lonlat(p.x_m, p.y_m)
+        age = p.age_s
+        kappa = self.diffusivity_m2_s
+        scale_1d = float(math.sqrt(2.0 * kappa * age)) if age > 0 and kappa > 0 else 0.0
+        scale_2d = float(math.sqrt(4.0 * kappa * age)) if age > 0 and kappa > 0 else 0.0
+        return ParticleObservation(
+            particle_id=p.particle_id,
+            step_index=self.step_index,
+            sim_time_s=self.sim_time_s,
+            x_m=p.x_m,
+            y_m=p.y_m,
+            lon=lon,
+            lat=lat,
+            age_s=age,
+            u_integration_m_s=u_int,
+            v_integration_m_s=v_int,
+            u_observed_m_s=p.u_observed_m_s,
+            v_observed_m_s=p.v_observed_m_s,
+            diffusion_scale_1d_m=scale_1d,
+            diffusion_scale_2d_rms_m=scale_2d,
+        )
+
+    def _trail_coords_unlocked(self, particle_id: str, through_step: int) -> list[list[float]]:
+        coords: list[list[float]] = []
+        start = max(0, through_step - TRAIL_DISPLAY_MAX + 1)
+        for step in range(start, through_step + 1):
+            if step >= len(self.observations):
+                break
+            for o in self.observations[step]:
+                if o.particle_id == particle_id:
+                    coords.append([o.lon, o.lat])
+                    break
+        return coords
 
     def _xy_to_lonlat(self, x: float, y: float) -> tuple[float, float]:
         lon, lat = self._to_lonlat.transform(self.origin_x + x, self.origin_y + y)
@@ -279,31 +425,39 @@ class MaritimeLab:
         X, Y = self._to_proj.transform(lon, lat)
         return float(X - self.origin_x), float(Y - self.origin_y)
 
-    def _meta_unlocked(self) -> dict[str, Any]:
+    def _meta_unlocked(self, *, live: bool) -> dict[str, Any]:
+        view_step = self.step_index if live else int(self.view_index or 0)
+        view_time = self.sim_time_s
+        if not live and self.observations:
+            view_time = self.observations[view_step][0].sim_time_s
         return {
             "workspace": "EvoStrategy Studio",
-            "studio_version": "0.6.0",
-            "experiment_id": f"kuroshima-channel-seed{self.seed}",
+            "studio_version": "0.6.1",
+            "experiment_id": self.experiment_id,
             "environment_name": "Fictional Kuroshima Channel (synthetic)",
             "model_id": MODEL_ID,
             "model_assumptions": MODEL_ASSUMPTIONS,
             "seed": self.seed,
             "population": self.population,
             "max_steps": self.max_steps,
-            "step_index": self.step_index,
-            "sim_time_s": self.sim_time_s,
+            "step_index": view_step,
+            "live_step_index": self.step_index,
+            "sim_time_s": view_time,
+            "live_sim_time_s": self.sim_time_s,
             "playing": self.playing,
-            "mode": "playback" if self.playback_mode else "live",
-            "frame_count": len(self.frames),
+            "mode": "live" if live else "playback",
+            "frame_count": len(self.observations),
+            "view_index": self.view_index,
             "crs_render": CRS_RENDER,
             "crs_compute": f"{CRS_COMPUTE} (local offset from study center)",
             "units": {"velocity": "m/s", "time": "s", "length": "m", "diffusivity": "m^2/s"},
             "parameters": {
                 "dt_seconds": DT_SECONDS,
-                "diffusivity_m2_s": DIFFUSIVITY_M2_S,
+                "diffusivity_m2_s": self.diffusivity_m2_s,
                 "tidal_amp_m_s": TIDAL_AMP_M_S,
                 "tidal_period_s": TIDAL_PERIOD_S,
                 "residual_m_s": RESIDUAL_M_S,
+                "boundary": "absorbing_clip_rectangle",
             },
             "environmental_data": "SYNTHETIC — not measured real-world observations",
             "coupled_to_openevolve": False,
@@ -312,60 +466,90 @@ class MaritimeLab:
             "known_limitations": [
                 "No bathymetry or wind forcing",
                 "Constant eddy diffusivity",
-                "Reflecting rectangular study boundary",
-                "Cartographic basemap is context only",
+                "Absorbing rectangular clip boundary (not specular reflection)",
+                "Schematic landmask is presentation-only",
+                "diffusion_scale_* are modeled scales, not estimated uncertainty",
             ],
         }
 
-    def _snapshot_unlocked(self) -> dict[str, Any]:
+    def _presentation_unlocked(self, *, live: bool) -> dict[str, Any]:
+        if live:
+            step = self.step_index
+            obs_tuple = self.observations[step] if self.observations else ()
+            t_field = self.sim_time_s
+        else:
+            step = int(self.view_index or 0)
+            obs_tuple = self.observations[step] if self.observations else ()
+            t_field = obs_tuple[0].sim_time_s if obs_tuple else 0.0
+
         particle_features = []
         trail_features = []
-        for p in self.particles:
-            lon, lat = self._xy_to_lonlat(p.x_m, p.y_m)
+        for obs in obs_tuple:
             particle_features.append(
                 {
                     "type": "Feature",
-                    "id": p.particle_id,
-                    "geometry": {"type": "Point", "coordinates": [lon, lat]},
+                    "id": obs.particle_id,
+                    "geometry": {"type": "Point", "coordinates": [obs.lon, obs.lat]},
                     "properties": {
-                        "particle_id": p.particle_id,
-                        "entity_category": p.entity_category,
-                        "age_s": p.age_s,
-                        "field_u": p.field_u,
-                        "field_v": p.field_v,
-                        "field_speed": p.field_speed,
-                        "position_uncertainty_m": p.position_uncertainty_m,
+                        "particle_id": obs.particle_id,
+                        "entity_category": "passive_environmental_tracer",
+                        "observation_id": f"{self.experiment_id}:{obs.step_index}:{obs.particle_id}",
+                        "experiment_id": self.experiment_id,
+                        "step_index": obs.step_index,
+                        "sim_time_s": obs.sim_time_s,
+                        "age_s": obs.age_s,
+                        "field_u": obs.u_observed_m_s,
+                        "field_v": obs.v_observed_m_s,
+                        "field_speed": float(
+                            math.hypot(obs.u_observed_m_s, obs.v_observed_m_s)
+                        ),
+                        "u_integration_m_s": obs.u_integration_m_s,
+                        "v_integration_m_s": obs.v_integration_m_s,
+                        "diffusion_scale_1d_m": obs.diffusion_scale_1d_m,
+                        "diffusion_scale_2d_rms_m": obs.diffusion_scale_2d_rms_m,
                         "model_id": MODEL_ID,
                         "seed": self.seed,
                     },
                 }
             )
-            if len(p.history_lonlat) >= 2:
+            trail = self._trail_coords_unlocked(obs.particle_id, step)
+            if len(trail) >= 2:
                 trail_features.append(
                     {
                         "type": "Feature",
-                        "id": f"trail-{p.particle_id}",
-                        "geometry": {
-                            "type": "LineString",
-                            "coordinates": p.history_lonlat,
+                        "id": f"trail-{obs.particle_id}",
+                        "geometry": {"type": "LineString", "coordinates": list(trail)},
+                        "properties": {
+                            "particle_id": obs.particle_id,
+                            "through_step": step,
+                            "experiment_id": self.experiment_id,
                         },
-                        "properties": {"particle_id": p.particle_id},
                     }
                 )
+
+        if self._static_boundary is None:
+            self._static_boundary = self._boundary_feature_unlocked()
+        if self._static_landmask is None:
+            self._static_landmask = self._land_features_unlocked()
+
         return {
-            **self._meta_unlocked(),
+            **self._meta_unlocked(live=live),
             "particles": {"type": "FeatureCollection", "features": particle_features},
             "trails": {"type": "FeatureCollection", "features": trail_features},
-            "field": {"type": "FeatureCollection", "features": self._field_grid_unlocked()},
+            "field": {
+                "type": "FeatureCollection",
+                "features": self._field_grid_unlocked(t_field),
+            },
             "boundary": {
                 "type": "FeatureCollection",
-                "features": [self._boundary_feature_unlocked()],
+                "features": [self._static_boundary],
             },
             "landmask": {
                 "type": "FeatureCollection",
-                "features": self._land_features_unlocked(),
+                "features": self._static_landmask,
             },
             "clock": "geographic_simulation",
+            "evidence": "immutable_particle_observations",
         }
 
     def _boundary_feature_unlocked(self) -> dict[str, Any]:
@@ -383,11 +567,11 @@ class MaritimeLab:
             "properties": {
                 "name": "Synthetic Kuroshima Channel study boundary",
                 "data_class": "synthetic",
+                "boundary_model": "absorbing_clip",
             },
         }
 
     def _land_features_unlocked(self) -> list[dict[str, Any]]:
-        """Schematic fictional islands for dark maritime presentation (not OSM land)."""
         islands = [
             ("kuroshima-north", -2000, 2800, 3500, 1800),
             ("kuroshima-south", 1500, -3200, 4200, 1600),
@@ -408,13 +592,13 @@ class MaritimeLab:
                     "properties": {
                         "name": name,
                         "data_class": "fictional_schematic_land",
-                        "note": "Schematic fictional land for laboratory context",
+                        "note": "Schematic fictional land for laboratory context; not in numerical domain",
                     },
                 }
             )
         return feats
 
-    def _field_grid_unlocked(self) -> list[dict[str, Any]]:
+    def _field_grid_unlocked(self, t: float) -> list[dict[str, Any]]:
         features: list[dict[str, Any]] = []
         nx, ny = 14, 9
         for ix in range(nx):
@@ -424,7 +608,7 @@ class MaritimeLab:
                 x1 = -STUDY_HALF_WIDTH_M + (2 * STUDY_HALF_WIDTH_M) * (ix + 1) / nx
                 y1 = -STUDY_HALF_HEIGHT_M + (2 * STUDY_HALF_HEIGHT_M) * (iy + 1) / ny
                 xc, yc = 0.5 * (x0 + x1), 0.5 * (y0 + y1)
-                u, v = self.field_velocity(xc, yc, self.sim_time_s)
+                u, v = self.field_velocity(xc, yc, t)
                 speed = float(math.hypot(u, v))
                 ring = [
                     list(self._xy_to_lonlat(x0, y0)),
@@ -441,6 +625,7 @@ class MaritimeLab:
                             "speed": speed,
                             "u": u,
                             "v": v,
+                            "t_s": t,
                             "data_class": "synthetic_field",
                             "units": "m/s",
                         },

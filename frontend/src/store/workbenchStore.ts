@@ -44,7 +44,9 @@ type WorkbenchState = {
   lineageInventory: Record<string, unknown> | null;
   bottomHeight: number;
   error: string | null;
+  loading: boolean;
   pollMs: number;
+  _geoEpoch: number;
   setLayer: (k: keyof LayerVisibility, v: boolean) => void;
   setSeed: (n: number) => void;
   setPopulation: (n: number) => void;
@@ -53,7 +55,10 @@ type WorkbenchState = {
   setInspectorTab: (t: string) => void;
   setBottomHeight: (h: number) => void;
   selectParticle: (id: string | null) => Promise<void>;
-  selectCompetitionFeature: (kind: "measurement" | "prediction", detail: Record<string, unknown>) => void;
+  selectCompetitionFeature: (
+    kind: "measurement" | "prediction",
+    detail: Record<string, unknown>,
+  ) => void;
   refreshHealth: () => Promise<void>;
   refreshGeo: () => Promise<void>;
   ensureSession: () => Promise<string>;
@@ -74,6 +79,20 @@ type WorkbenchState = {
 function stripSession(geo: GeoState & { session_id?: string }): GeoState {
   const { session_id: _sid, ...rest } = geo;
   return { ...rest, session_id: geo.session_id };
+}
+
+async function refreshSelectedParticle(get: () => WorkbenchState, set: (p: Partial<WorkbenchState>) => void) {
+  const sel = get().selection;
+  if (sel.kind !== "particle") return;
+  const sid = get().sessionId;
+  try {
+    const detail = sid
+      ? await api.sessionParticle(sid, sel.id)
+      : await api.geoParticle(sel.id);
+    set({ selection: { kind: "particle", id: sel.id, detail } });
+  } catch {
+    // Keep prior detail; surface via next error path if needed.
+  }
 }
 
 export const useWorkbench = create<WorkbenchState>((set, get) => ({
@@ -104,13 +123,16 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   lineageInventory: null,
   bottomHeight: 220,
   error: null,
+  loading: false,
   pollMs: 250,
+  _geoEpoch: 0,
 
   setLayer: (k, v) => set((s) => ({ layers: { ...s.layers, [k]: v } })),
   setSeed: (n) => set({ seed: n }),
   setPopulation: (n) => set({ population: n }),
   setMaxSteps: (n) => set({ maxSteps: n }),
-  setPlaybackSpeed: (n) => set({ playbackSpeed: n, pollMs: Math.max(80, Math.round(250 / n)) }),
+  setPlaybackSpeed: (n) =>
+    set({ playbackSpeed: n, pollMs: Math.max(80, Math.round(250 / n)) }),
   setInspectorTab: (t) => set({ inspectorTab: t }),
   setBottomHeight: (h) => set({ bottomHeight: h }),
 
@@ -129,7 +151,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     try {
       const sid = get().sessionId;
       const detail = sid ? await api.sessionParticle(sid, id) : await api.geoParticle(id);
-      set({ selection: { kind: "particle", id, detail }, inspectorTab: "State" });
+      set({ selection: { kind: "particle", id, detail }, inspectorTab: "State", error: null });
     } catch (e) {
       set({ error: String(e), selection: { kind: "particle", id } });
     }
@@ -155,38 +177,66 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     set({
       sessionId: created.session_id,
       geo: { ...created.state, session_id: created.session_id },
+      _geoEpoch: get()._geoEpoch + 1,
     });
     return created.session_id;
   },
 
   refreshGeo: async () => {
+    const epoch = get()._geoEpoch + 1;
+    set({ _geoEpoch: epoch, loading: true });
     try {
       const sid = get().sessionId;
+      let geo: GeoState;
       if (sid) {
-        const geo = await api.sessionState(sid);
-        set({ geo: stripSession(geo), error: null });
+        // Sync flags with a read-only GET first so a server-side pause cannot be
+        // overridden by a stale client playing=true (R10/R13).
+        geo = stripSession(await api.sessionState(sid));
+        if (geo.playing && geo.mode === "live") {
+          geo = stripSession(await api.sessionTick(sid));
+        }
       } else {
-        const geo = await api.geoState();
-        set({ geo, error: null });
+        geo = await api.geoState();
       }
+      if (get()._geoEpoch !== epoch) return; // stale response
+      set({ geo, error: null, loading: false });
+      await refreshSelectedParticle(get, set);
     } catch (e) {
-      set({ error: String(e) });
+      if (get()._geoEpoch !== epoch) return;
+      set({ error: String(e), loading: false });
     }
   },
 
   resetGeo: async () => {
     const { seed, population, maxSteps, sessionId } = get();
-    if (sessionId) {
-      const geo = await api.sessionReset(sessionId, {
-        seed,
-        population,
-        max_steps: maxSteps,
+    set({ loading: true });
+    try {
+      if (sessionId) {
+        const geo = await api.sessionReset(sessionId, {
+          seed,
+          population,
+          max_steps: maxSteps,
+        });
+        set({
+          geo: stripSession(geo),
+          selection: { kind: "none" },
+          competition: null,
+          loading: false,
+          _geoEpoch: get()._geoEpoch + 1,
+        });
+        return;
+      }
+      const geo = await api.geoReset({ seed, population, max_steps: maxSteps });
+      set({
+        geo,
+        selection: { kind: "none" },
+        competition: null,
+        loading: false,
+        _geoEpoch: get()._geoEpoch + 1,
       });
-      set({ geo: stripSession(geo), selection: { kind: "none" }, competition: null });
-      return;
+    } catch (e) {
+      set({ error: String(e), loading: false });
     }
-    const geo = await api.geoReset({ seed, population, max_steps: maxSteps });
-    set({ geo, selection: { kind: "none" }, competition: null });
   },
 
   play: async () => {
@@ -209,20 +259,36 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
 
   step: async () => {
     const sid = get().sessionId;
-    if (sid) {
-      set({ geo: stripSession(await api.sessionStep(sid, 1)) });
-      return;
+    const epoch = get()._geoEpoch + 1;
+    set({ _geoEpoch: epoch, loading: true });
+    try {
+      const geo = sid
+        ? stripSession(await api.sessionStep(sid, 1))
+        : await api.geoStep(1);
+      if (get()._geoEpoch !== epoch) return;
+      set({ geo, loading: false, error: null });
+      await refreshSelectedParticle(get, set);
+    } catch (e) {
+      if (get()._geoEpoch !== epoch) return;
+      set({ error: String(e), loading: false });
     }
-    set({ geo: await api.geoStep(1) });
   },
 
   seek: async (frame) => {
     const sid = get().sessionId;
-    if (sid) {
-      set({ geo: stripSession(await api.sessionSeek(sid, frame)), selection: get().selection });
-      return;
+    const epoch = get()._geoEpoch + 1;
+    set({ _geoEpoch: epoch });
+    try {
+      const geo = sid
+        ? stripSession(await api.sessionSeek(sid, frame))
+        : await api.geoSeek(frame);
+      if (get()._geoEpoch !== epoch) return;
+      set({ geo, selection: get().selection });
+      await refreshSelectedParticle(get, set);
+    } catch (e) {
+      if (get()._geoEpoch !== epoch) return;
+      set({ error: String(e) });
     }
-    set({ geo: await api.geoSeek(frame), selection: get().selection });
   },
 
   runCompetition: async () => {
@@ -245,16 +311,19 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   },
 
   startMath: async () => {
-    const started = await api.mathDiscover(2, "qwen2.5-coder:7b");
-    set({ mathJob: started });
-    const poll = async () => {
-      const j = await api.mathJob(started.job_id);
-      set({ mathJob: j });
-      if (j.status === "running" || j.status === "queued") {
-        setTimeout(poll, 2500);
-      }
-    };
-    setTimeout(poll, 1500);
+    try {
+      const started = await api.mathDiscover(2, "qwen2.5-coder:7b");
+      set({ mathJob: started, error: null });
+    } catch (e) {
+      set({
+        mathJob: {
+          status: "denied",
+          hold: true,
+          message: String(e),
+        },
+        error: String(e),
+      });
+    }
   },
 
   runScipy: async () => set({ mathJob: await api.scipyBaseline() }),

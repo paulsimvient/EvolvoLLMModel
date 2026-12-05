@@ -36,9 +36,10 @@ with \(U_r=0.18\,\mathrm{m/s}\), \(U_t=0.42\,\mathrm{m/s}\), \(T=12.42\,\mathrm{
 ## Integration method
 
 - Explicit Euler–Maruyama with fixed timestep \(\Delta t = 30\,\mathrm{s}\).
-- Reflecting rectangular study boundary (clip to \([-W,W]\times[-H,H]\)).
+- **Absorbing rectangular clip** at \([-W,W]\times[-H,H]\) (not specular reflection).
 - Stochastic increments: \(\mathcal{N}(0,\sigma^2)\) with \(\sigma=\sqrt{2\kappa\Delta t}\) per component.
 - RNG: `numpy.random.default_rng(seed + step_index + 17)` per step.
+- Recorded evidence: immutable `ParticleObservation` tuples; trails reconstructed for display.
 
 ## Units (SI)
 
@@ -57,7 +58,16 @@ with \(U_r=0.18\,\mathrm{m/s}\), \(U_t=0.42\,\mathrm{m/s}\), \(T=12.42\,\mathrm{
 
 ## Boundary conditions
 
-Hard clip reflection at the rectangular study boundary. No flux conservation is claimed.
+Absorbing clip (`numpy.clip`) at the rectangular study boundary. Overshooting particles are placed on the boundary, not reflected back into the domain. No flux conservation is claimed.
+
+## Diffusion scales (not estimated uncertainty)
+
+| Symbol | Formula | Meaning |
+|--------|---------|---------|
+| 1-D scale | \(\sqrt{2\kappa t}\) | Component std. of unrestricted homogeneous diffusion |
+| 2-D RMS | \(\sqrt{4\kappa t}\) | RMS displacement scale under the same model |
+
+At \(t=\Delta t=30\,\mathrm{s}\), \(\kappa=12\,\mathrm{m}^2/\mathrm{s}\): 1-D ≈ **26.83 m**, 2-D RMS ≈ **37.95 m**. Initial release age is 0 → scales are 0. These are modeled scales, not trajectory-derived positional uncertainty.
 
 ## Known numerical limitations
 
@@ -71,8 +81,8 @@ Hard clip reflection at the rectangular study boundary. No flux conservation is 
 | Test | Tolerance |
 |------|-----------|
 | Projection round-trip | \(< 0.05\,\mathrm{m}\) |
-| Zero-flow stationarity (deterministic, \(\kappa=0\), \(\mathbf{u}=0\)) | max displacement \(< 10^{-12}\,\mathrm{m}\) |
-| Constant-flow analytical displacement | relative error \(< 10^{-12}\) on \(u\Delta t\) |
+| Zero-flow stationarity via **production** `step()` (\(\kappa=0\), \(\mathbf{u}=0\)) | max displacement \(= 0\) |
+| Constant-flow via **production** `step()` | absolute error \(< 10^{-12}\,\mathrm{m}\) |
 | Deterministic reproducibility (same seed) | exact coordinate match |
 | Nonfinite detection | zero NaN/Inf in positions and speeds |
 | Timestep consistency of velocity API | \(u\cdot\Delta t\) identity to \(10^{-12}\) relative |

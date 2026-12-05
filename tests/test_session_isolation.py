@@ -15,18 +15,20 @@ class SessionIsolationTests(unittest.TestCase):
         b = self.store.create(seed=22, population=12, max_steps=40)
         a.lab.step(5)
         step_a = a.lab.step_index
-        frames_a = len(a.lab.frames)
+        n_obs_a = len(a.lab.observations)
+        exp_a = a.lab.experiment_id
         b.lab.reset(seed=99, population=8, max_steps=30)
         self.assertEqual(a.lab.step_index, step_a)
-        self.assertEqual(len(a.lab.frames), frames_a)
+        self.assertEqual(len(a.lab.observations), n_obs_a)
+        self.assertEqual(a.lab.experiment_id, exp_a)
         self.assertEqual(a.lab.seed, 11)
         self.assertEqual(b.lab.seed, 99)
         self.assertEqual(b.lab.step_index, 0)
+        self.assertNotEqual(a.lab.experiment_id, b.lab.experiment_id)
 
     def test_advance_one_session_does_not_affect_another(self) -> None:
         a = self.store.create(seed=7, population=10, max_steps=50)
         b = self.store.create(seed=7, population=10, max_steps=50)
-        # Identical config → identical starting particles
         coords_b0 = [
             f["geometry"]["coordinates"]
             for f in b.lab.state()["particles"]["features"]
@@ -40,7 +42,7 @@ class SessionIsolationTests(unittest.TestCase):
         self.assertEqual(b.lab.step_index, 0)
         self.assertEqual(a.lab.step_index, 8)
 
-    def test_identical_configs_reproduce(self) -> None:
+    def test_identical_configs_reproduce_positions(self) -> None:
         a = self.store.create(seed=42, population=15, max_steps=40)
         b = self.store.create(seed=42, population=15, max_steps=40)
         a.lab.step(6)
@@ -49,48 +51,41 @@ class SessionIsolationTests(unittest.TestCase):
         pb = b.lab.state()["particles"]["features"]
         for fa, fb in zip(pa, pb, strict=True):
             self.assertEqual(fa["geometry"]["coordinates"], fb["geometry"]["coordinates"])
+        self.assertNotEqual(a.lab.experiment_id, b.lab.experiment_id)
 
-    def test_playback_seek_does_not_mutate_recorded_frames(self) -> None:
+    def test_playback_seek_does_not_mutate_recorded_observations(self) -> None:
         rec = self.store.create(seed=3, population=8, max_steps=30)
         rec.lab.step(6)
-        n_frames = len(rec.lab.frames)
-        snap = [
-            f["particles"]["features"][0]["geometry"]["coordinates"]
-            for f in rec.lab.frames
-        ]
+        n_obs = len(rec.lab.observations)
+        snap = rec.lab.recorded_observation_copy(2)
+        assert snap is not None
+        coords = [(o.lon, o.lat) for o in snap]
         restored = rec.lab.seek_frame(2)
         self.assertEqual(restored["mode"], "playback")
-        self.assertEqual(len(rec.lab.frames), n_frames)
-        snap_after = [
-            f["particles"]["features"][0]["geometry"]["coordinates"]
-            for f in rec.lab.frames
-        ]
-        self.assertEqual(snap, snap_after)
-        # Inspector particle coords match sought frame
-        mid = rec.lab.frames[2]
+        self.assertEqual(len(rec.lab.observations), n_obs)
+        after = rec.lab.recorded_observation_copy(2)
+        assert after is not None
+        self.assertEqual([(o.lon, o.lat) for o in after], coords)
         detail = rec.lab.particle("tr-0000")
         assert detail is not None
-        self.assertAlmostEqual(detail["lon"], mid["particles"]["features"][0]["geometry"]["coordinates"][0], places=9)
-        self.assertAlmostEqual(detail["lat"], mid["particles"]["features"][0]["geometry"]["coordinates"][1], places=9)
+        self.assertAlmostEqual(detail["lon"], snap[0].lon, places=12)
+        self.assertAlmostEqual(detail["lat"], snap[0].lat, places=12)
 
-    def test_advance_after_seek_truncates_divergent_future(self) -> None:
+    def test_get_state_is_read_only(self) -> None:
         rec = self.store.create(seed=5, population=6, max_steps=40)
-        rec.lab.step(8)
-        rec.lab.seek_frame(3)
-        self.assertEqual(rec.lab.step_index, 3)
-        rec.lab.step(1)
-        self.assertEqual(rec.lab.step_index, 4)
-        # Frames should be contiguous 0..4 (5 frames)
-        self.assertEqual(len(rec.lab.frames), 5)
-        indices = [f["step_index"] for f in rec.lab.frames]
-        self.assertEqual(indices, [0, 1, 2, 3, 4])
+        rec.lab.play()
+        step0 = rec.lab.step_index
+        # state() must not advance even while playing
+        rec.lab.state()
+        rec.lab.state()
+        self.assertEqual(rec.lab.step_index, step0)
+        rec.lab.tick_if_playing()
+        self.assertEqual(rec.lab.step_index, step0 + 1)
 
     def test_bounded_session_storage(self) -> None:
         store = SessionStore(max_sessions=3)
-        ids = []
         for i in range(5):
-            rec = store.create(seed=i, population=4, max_steps=10)
-            ids.append(rec.session_id)
+            store.create(seed=i, population=4, max_steps=10)
         self.assertLessEqual(len(store.list_ids()), 3)
 
 

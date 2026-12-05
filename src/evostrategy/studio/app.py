@@ -18,6 +18,8 @@ from evostrategy.studio.geo.routes import router as geo_router
 from evostrategy.studio.evolution_inventory import inventory as evolution_inventory
 from evostrategy.studio.lineage_inventory import inventory as lineage_inventory
 from evostrategy.studio.math_discovery import (
+    MATH_EXECUTION_HOLD,
+    MathExecutionHoldError,
     get_job,
     list_historical,
     list_jobs,
@@ -153,19 +155,28 @@ def math_job(job_id: str) -> dict[str, Any]:
 
 @app.post("/api/math/discover")
 def math_discover(body: MathStartRequest) -> dict[str, Any]:
+    """OpenEvolve launch disabled pending independent execution review (R15)."""
     try:
-        job = start_job(iterations=body.iterations, model=body.model)
+        start_job(iterations=body.iterations, model=body.model)
+    except MathExecutionHoldError as e:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "status": "denied",
+                "hold": True,
+                "message": str(e),
+                "policy": MATH_EXECUTION_HOLD,
+                "allowed": [
+                    "GET /api/math/historical",
+                    "GET /api/math/lineage-inventory",
+                    "GET /api/math/evolution-inventory",
+                    "POST /api/math/scipy-baseline",
+                ],
+            },
+        ) from e
     except FileNotFoundError as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
-    return {
-        "job_id": job.job_id,
-        "status": job.status,
-        "output_dir": job.output_dir,
-        "track": "mathematical_program_discovery",
-        "coupled_to_simulation": False,
-        "coupled_to_geographic": False,
-        "engine": "openevolve",
-    }
+    raise HTTPException(status_code=500, detail="unreachable")
 
 
 @app.post("/api/math/scipy-baseline")

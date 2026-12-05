@@ -31,26 +31,40 @@ function applyFrame(
 ) {
   if (!map.isStyleLoaded()) return;
   const step = geo.step_index;
-  upsertGeoJsonSource(map, "field", geo.field as FeatureCollection, `field-${step}`, sig);
+  const exp = geo.experiment_id || "exp";
+  const mode = geo.mode || "live";
+  upsertGeoJsonSource(
+    map,
+    "field",
+    geo.field as FeatureCollection,
+    `field-${exp}-${mode}-${step}`,
+    sig,
+  );
   upsertGeoJsonSource(
     map,
     "landmask",
     (geo.landmask || EMPTY) as FeatureCollection,
-    `land-${step}`,
+    `land-${exp}`,
     sig,
   );
-  upsertGeoJsonSource(map, "boundary", geo.boundary as FeatureCollection, "boundary-0", sig);
-  upsertGeoJsonSource(map, "trails", geo.trails as FeatureCollection, `trails-${step}`, sig);
+  upsertGeoJsonSource(map, "boundary", geo.boundary as FeatureCollection, `boundary-${exp}`, sig);
+  upsertGeoJsonSource(
+    map,
+    "trails",
+    geo.trails as FeatureCollection,
+    `trails-${exp}-${mode}-${step}`,
+    sig,
+  );
   upsertGeoJsonSource(
     map,
     "particles",
     geo.particles as FeatureCollection,
-    `particles-${step}`,
+    `particles-${exp}-${mode}-${step}`,
     sig,
   );
 
   const stamp = competition
-    ? `c-${competition.t_forecast_s}-${competition.n_obs}`
+    ? `c-${competition.competition_id || competition.experiment_id}-${competition.t_forecast_s}-${competition.n_obs}`
     : "c-none";
   upsertGeoJsonSource(
     map,
@@ -89,7 +103,7 @@ function applyFrame(
       type: "FeatureCollection",
       features: feat ? [feat as Feature] : [],
     };
-    upsertGeoJsonSource(map, "selected", fc, `sel-${selectionId}-${step}`, sig);
+    upsertGeoJsonSource(map, "selected", fc, `sel-${exp}-${selectionId}-${step}`, sig);
   } else {
     upsertGeoJsonSource(map, "selected", EMPTY, "sel-none", sig);
   }

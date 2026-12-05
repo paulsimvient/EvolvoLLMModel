@@ -41,6 +41,7 @@ export type GeoState = {
   population: number;
   max_steps: number;
   step_index: number;
+  live_step_index?: number;
   sim_time_s: number;
   playing: boolean;
   mode: "live" | "playback";
@@ -57,6 +58,7 @@ export type GeoState = {
   environment_name?: string;
   clock: string;
   session_id?: string;
+  evidence?: string;
 };
 
 export type CompetitionResult = {
@@ -67,10 +69,15 @@ export type CompetitionResult = {
   forecast_horizon_s: number;
   n_obs: number;
   environmental_data: string;
+  competition_id?: string;
+  experiment_id?: string;
+  observation_frame_index?: number;
+  ranking_note?: string;
   teams: Array<{
     team: string;
     model_id: string;
     complete: boolean;
+    scientifically_interpretable?: boolean;
     n: number;
     mae: number | null;
     rmse: number | null;
@@ -79,8 +86,14 @@ export type CompetitionResult = {
     wall_time_s: number;
     units?: { error: string; time: string };
     note?: string;
+    fit?: Record<string, unknown>;
   }>;
-  ranking: Array<{ team: string; rmse: number | null; mae: number | null }>;
+  ranking: Array<{
+    team: string;
+    rmse: number | null;
+    mae: number | null;
+    scientifically_interpretable?: boolean;
+  }>;
   error_timeline: Array<{
     t_forecast_s: number;
     lead_s: number;
@@ -142,6 +155,11 @@ export const api = {
     }),
   sessionState: (id: string) =>
     req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/state`),
+  sessionTick: (id: string) =>
+    req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/tick`, {
+      method: "POST",
+      body: "{}",
+    }),
   sessionReset: (id: string, body: { seed: number; population: number; max_steps: number }) =>
     req<GeoState & { session_id: string }>(`/api/geo/sessions/${id}/reset`, {
       method: "POST",
@@ -167,6 +185,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ frame_index }),
     }),
+  geoTick: () => req<GeoState>("/api/geo/tick", { method: "POST", body: "{}" }),
   sessionParticle: (sid: string, pid: string) =>
     req<Record<string, unknown>>(`/api/geo/sessions/${sid}/particle/${pid}`),
   sessionCompetition: (
