@@ -3,7 +3,7 @@
 **Reviewed baseline:** `f69e8bb19458789616ded6c39e2287d4441dccb4`  
 **Branch:** `feature/studio-v06-geospatial`  
 **Disposition before this increment:** scientific acceptance withheld  
-**Corrective tip SHA:** *(see git tip after push)*
+**Corrective tip SHA:** `716938ca5e222cf43a52125e17d2d2b9f39f5963`
 
 ## Finding closure matrix (R01–R15)
 
