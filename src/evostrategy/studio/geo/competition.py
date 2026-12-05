@@ -400,10 +400,24 @@ def run_competition(
     any_underdetermined = any(
         not r.get("scientifically_interpretable") for r in team_results if r.get("complete")
     )
+    if len(interpretable) == 0:
+        comparison_status = "incomplete"
+        comparison_note = "No scientifically interpretable predictors; comparison incomplete."
+    elif len(interpretable) == 1:
+        comparison_status = "incomplete"
+        comparison_note = (
+            "Only one scientifically interpretable predictor remains; "
+            "this is an incomplete model comparison, not a validated ranking between teams."
+        )
+    else:
+        comparison_status = "complete"
+        comparison_note = "Multiple scientifically interpretable predictors ranked by RMSE."
 
     return {
         "competition_id": competition_id,
         "competition": "scientific_environmental_prediction",
+        "comparison_status": comparison_status,
+        "comparison_note": comparison_note,
         "coupled_to_entity_control": False,
         "experiment_id": experiment_id,
         "observation_frame_index": observation_frame_index,

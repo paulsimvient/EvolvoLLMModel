@@ -73,6 +73,8 @@ export type CompetitionResult = {
   experiment_id?: string;
   observation_frame_index?: number;
   ranking_note?: string;
+  comparison_status?: "complete" | "incomplete";
+  comparison_note?: string;
   teams: Array<{
     team: string;
     model_id: string;

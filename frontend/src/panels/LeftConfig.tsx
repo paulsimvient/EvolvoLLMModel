@@ -108,6 +108,8 @@ export function LeftConfig() {
         {JSON.stringify(
           competition
             ? {
+                comparison_status: competition.comparison_status,
+                comparison_note: competition.comparison_note,
                 ranking: competition.ranking,
                 competition_id: competition.competition_id,
                 observation_frame_index: competition.observation_frame_index,

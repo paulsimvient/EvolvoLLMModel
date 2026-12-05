@@ -47,6 +47,7 @@ type WorkbenchState = {
   loading: boolean;
   pollMs: number;
   _geoEpoch: number;
+  _selectionEpoch: number;
   setLayer: (k: keyof LayerVisibility, v: boolean) => void;
   setSeed: (n: number) => void;
   setPopulation: (n: number) => void;
@@ -81,15 +82,50 @@ function stripSession(geo: GeoState & { session_id?: string }): GeoState {
   return { ...rest, session_id: geo.session_id };
 }
 
-async function refreshSelectedParticle(get: () => WorkbenchState, set: (p: Partial<WorkbenchState>) => void) {
+async function refreshSelectedParticle(
+  get: () => WorkbenchState,
+  set: (p: Partial<WorkbenchState>) => void,
+) {
   const sel = get().selection;
   if (sel.kind !== "particle") return;
+  const requestEpoch = get()._selectionEpoch;
+  const particleId = sel.id;
+  const experimentId = get().geo?.experiment_id ?? null;
+  const viewStep = get().geo?.step_index ?? null;
+  const viewMode = get().geo?.mode ?? null;
   const sid = get().sessionId;
   try {
     const detail = sid
-      ? await api.sessionParticle(sid, sel.id)
-      : await api.geoParticle(sel.id);
-    set({ selection: { kind: "particle", id: sel.id, detail } });
+      ? await api.sessionParticle(sid, particleId)
+      : await api.geoParticle(particleId);
+    const cur = get().selection;
+    const geo = get().geo;
+    // Drop stale responses: selection, experiment, or request generation changed.
+    if (get()._selectionEpoch !== requestEpoch) return;
+    if (cur.kind !== "particle" || cur.id !== particleId) return;
+    if ((geo?.experiment_id ?? null) !== experimentId) return;
+    // In playback, require the same absolute step; in live, allow newer live tip.
+    if (
+      viewMode === "playback" &&
+      viewStep != null &&
+      geo?.step_index != null &&
+      geo.step_index !== viewStep
+    ) {
+      return;
+    }
+    if (detail && typeof detail === "object") {
+      const d = detail as Record<string, unknown>;
+      if (experimentId && d.experiment_id && d.experiment_id !== experimentId) return;
+      if (
+        viewMode === "playback" &&
+        viewStep != null &&
+        typeof d.step_index === "number" &&
+        d.step_index !== viewStep
+      ) {
+        return;
+      }
+    }
+    set({ selection: { kind: "particle", id: particleId, detail } });
   } catch {
     // Keep prior detail; surface via next error path if needed.
   }
@@ -126,6 +162,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   loading: false,
   pollMs: 250,
   _geoEpoch: 0,
+  _selectionEpoch: 0,
 
   setLayer: (k, v) => set((s) => ({ layers: { ...s.layers, [k]: v } })),
   setSeed: (n) => set({ seed: n }),
@@ -145,15 +182,39 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
 
   selectParticle: async (id) => {
     if (!id) {
-      set({ selection: { kind: "none" }, inspectorTab: "State" });
+      set({
+        selection: { kind: "none" },
+        inspectorTab: "State",
+        _selectionEpoch: get()._selectionEpoch + 1,
+      });
       return;
     }
+    const requestEpoch = get()._selectionEpoch + 1;
+    set({
+      selection: { kind: "particle", id },
+      inspectorTab: "State",
+      _selectionEpoch: requestEpoch,
+    });
     try {
       const sid = get().sessionId;
+      const experimentId = get().geo?.experiment_id ?? null;
+      const viewStep = get().geo?.step_index ?? null;
       const detail = sid ? await api.sessionParticle(sid, id) : await api.geoParticle(id);
-      set({ selection: { kind: "particle", id, detail }, inspectorTab: "State", error: null });
+      if (get()._selectionEpoch !== requestEpoch) return;
+      const cur = get().selection;
+      if (cur.kind !== "particle" || cur.id !== id) return;
+      if ((get().geo?.experiment_id ?? null) !== experimentId) return;
+      if (
+        get().geo?.mode === "playback" &&
+        viewStep != null &&
+        get().geo?.step_index !== viewStep
+      ) {
+        return;
+      }
+      set({ selection: { kind: "particle", id, detail }, error: null });
     } catch (e) {
-      set({ error: String(e), selection: { kind: "particle", id } });
+      if (get()._selectionEpoch !== requestEpoch) return;
+      set({ error: String(e) });
     }
   },
 

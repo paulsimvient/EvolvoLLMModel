@@ -38,6 +38,9 @@ class CompetitionTests(unittest.TestCase):
             all(r.get("scientifically_interpretable") for r in result["ranking"])
         )
         self.assertNotIn("red", [r["team"] for r in result["ranking"]])
+        # Only Blue remains interpretable → incomplete comparison.
+        self.assertEqual(result["comparison_status"], "incomplete")
+        self.assertIn("incomplete", result["comparison_note"].lower())
 
     def test_scores_include_required_metrics(self) -> None:
         lab = MaritimeLab()

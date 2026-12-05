@@ -105,10 +105,14 @@ class MaritimeLab:
         self.step_index = 0
         self.sim_time_s = 0.0
         self.playing = False
-        self.view_index: int | None = None  # historical presentation cursor
+        # Retained-window index for historical presentation (0 .. len(observations)-1).
+        self.view_index: int | None = None
         self.particles: list[Particle] = []
-        # Canonical immutable evidence: observations[k] = tuple of ParticleObservation
+        # Canonical immutable evidence window. observations[k] corresponds to absolute
+        # step retained_first_step + k. Absolute step_index may exceed window length
+        # after retention eviction (max_steps may be 5000; MAX_RECORDED_STEPS is 1200).
         self.observations: list[tuple[ParticleObservation, ...]] = []
+        self.retained_first_step: int = 0
         self._static_boundary: dict[str, Any] | None = None
         self._static_landmask: list[dict[str, Any]] | None = None
         self.reset(seed=42, population=80, max_steps=600)
@@ -149,6 +153,7 @@ class MaritimeLab:
         self.playing = False
         self.view_index = None
         self.observations = []
+        self.retained_first_step = 0
         self._static_boundary = None
         self._static_landmask = None
         rng = np.random.default_rng(self.seed)
@@ -209,11 +214,50 @@ class MaritimeLab:
             return self._presentation_unlocked(live=True)
 
     def seek_frame(self, index: int) -> dict[str, Any]:
-        """Select a read-only historical presentation. Does not mutate live state."""
+        """Select a retained-window frame by list index. Does not mutate live state.
+
+        Does **not** silently substitute another frame when the index is outside
+        the retained window — returns ``observation_unavailable``.
+        """
         with self._lock:
             if not self.observations:
-                return self._presentation_unlocked(live=True)
-            idx = int(max(0, min(index, len(self.observations) - 1)))
+                return {
+                    **self._meta_unlocked(live=True),
+                    "error": "observation_unavailable",
+                    "requested_frame_index": int(index),
+                    "retained_frame_count": 0,
+                }
+            idx = int(index)
+            if idx < 0 or idx >= len(self.observations):
+                return {
+                    **self._meta_unlocked(live=self.view_index is None),
+                    "error": "observation_unavailable",
+                    "requested_frame_index": idx,
+                    "retained_frame_count": len(self.observations),
+                    "retained_first_step": self.retained_first_step,
+                    "retained_last_step": self.retained_first_step + len(self.observations) - 1,
+                }
+            self.view_index = idx
+            self.playing = False
+            return self._presentation_unlocked(live=False)
+
+    def seek_absolute_step(self, absolute_step: int) -> dict[str, Any]:
+        """Select by absolute simulation step_index; unavailable steps are not substituted."""
+        with self._lock:
+            idx = self._list_index_for_step_unlocked(int(absolute_step))
+            if idx is None:
+                return {
+                    **self._meta_unlocked(live=self.view_index is None),
+                    "error": "observation_unavailable",
+                    "requested_step_index": int(absolute_step),
+                    "retained_first_step": self.retained_first_step,
+                    "retained_last_step": (
+                        self.retained_first_step + len(self.observations) - 1
+                        if self.observations
+                        else None
+                    ),
+                    "retained_frame_count": len(self.observations),
+                }
             self.view_index = idx
             self.playing = False
             return self._presentation_unlocked(live=False)
@@ -232,26 +276,37 @@ class MaritimeLab:
     def observation_at(
         self, step_index: int, particle_id: str
     ) -> ParticleObservation | None:
+        """Lookup by absolute simulation step_index (not retained-window list index)."""
         with self._lock:
-            if step_index < 0 or step_index >= len(self.observations):
+            idx = self._list_index_for_step_unlocked(int(step_index))
+            if idx is None:
                 return None
-            for obs in self.observations[step_index]:
+            for obs in self.observations[idx]:
                 if obs.particle_id == particle_id:
                     return obs
             return None
 
     def particle(self, particle_id: str) -> dict[str, Any] | None:
         with self._lock:
-            step = self.step_index if self.view_index is None else self.view_index
+            if self.view_index is None:
+                abs_step = self.step_index
+                list_idx = self._list_index_for_step_unlocked(abs_step)
+            else:
+                list_idx = self.view_index
+                abs_step = (
+                    self.observations[list_idx][0].step_index
+                    if 0 <= list_idx < len(self.observations) and self.observations[list_idx]
+                    else -1
+                )
             obs = None
-            if 0 <= step < len(self.observations):
-                for o in self.observations[step]:
+            if list_idx is not None and 0 <= list_idx < len(self.observations):
+                for o in self.observations[list_idx]:
                     if o.particle_id == particle_id:
                         obs = o
                         break
             if obs is None:
                 return None
-            trail = self._trail_coords_unlocked(particle_id, step)
+            trail = self._trail_coords_unlocked(particle_id, abs_step)
             return {
                 "kind": "geographic_particle",
                 "entity_id": obs.particle_id,
@@ -320,27 +375,44 @@ class MaritimeLab:
         return float(math.hypot(x2 - x, y2 - y))
 
     def recorded_observation_copy(self, step_index: int) -> tuple[ParticleObservation, ...] | None:
-        """Return the immutable observation tuple (safe to retain externally)."""
+        """Return immutable observations for an absolute simulation step_index."""
         with self._lock:
-            if step_index < 0 or step_index >= len(self.observations):
+            idx = self._list_index_for_step_unlocked(int(step_index))
+            if idx is None:
                 return None
-            return self.observations[step_index]
+            return self.observations[idx]
 
     def memory_stats(self) -> dict[str, Any]:
         with self._lock:
             n_steps = len(self.observations)
             n_part = self.population
-            # Each observation is a frozen dataclass (~14 floats/ids).
             approx_bytes = n_steps * n_part * 14 * 8
             return {
                 "experiment_id": self.experiment_id,
                 "recorded_steps": n_steps,
                 "population": n_part,
+                "retained_first_step": self.retained_first_step,
+                "retained_last_step": (
+                    self.retained_first_step + n_steps - 1 if n_steps else None
+                ),
+                "live_step_index": self.step_index,
                 "approx_observation_payload_bytes": approx_bytes,
                 "max_recorded_steps": MAX_RECORDED_STEPS,
                 "trail_display_max": TRAIL_DISPLAY_MAX,
-                "note": "Structural estimate of observation numeric payload; not RSS.",
+                "note": (
+                    "approx_observation_payload_bytes is a structural estimate of "
+                    "canonical observation numerics — not process RSS. See "
+                    "docs/session_memory.md for measured resident memory."
+                ),
             }
+
+    def _list_index_for_step_unlocked(self, absolute_step: int) -> int | None:
+        if not self.observations:
+            return None
+        idx = int(absolute_step) - self.retained_first_step
+        if idx < 0 or idx >= len(self.observations):
+            return None
+        return idx
 
     def _advance_unlocked(self) -> None:
         rng = np.random.default_rng(self.seed + self.step_index + 17)
@@ -372,9 +444,14 @@ class MaritimeLab:
         ]
         self.observations.append(tuple(obs_list))
         if len(self.observations) > MAX_RECORDED_STEPS:
-            # Drop oldest while preserving contiguous recent history for the live tip.
             drop = len(self.observations) - MAX_RECORDED_STEPS
             self.observations = self.observations[drop:]
+            self.retained_first_step += drop
+            if self.view_index is not None:
+                self.view_index -= drop
+                if self.view_index < 0:
+                    # Historical cursor referred to an evicted observation — clear it.
+                    self.view_index = None
 
     def _make_observation_unlocked(
         self,
@@ -405,13 +482,17 @@ class MaritimeLab:
             diffusion_scale_2d_rms_m=scale_2d,
         )
 
-    def _trail_coords_unlocked(self, particle_id: str, through_step: int) -> list[list[float]]:
+    def _trail_coords_unlocked(
+        self, particle_id: str, through_absolute_step: int
+    ) -> list[list[float]]:
+        """Reconstruct trail from retained observations up to an absolute step."""
         coords: list[list[float]] = []
-        start = max(0, through_step - TRAIL_DISPLAY_MAX + 1)
-        for step in range(start, through_step + 1):
-            if step >= len(self.observations):
-                break
-            for o in self.observations[step]:
+        end_idx = self._list_index_for_step_unlocked(through_absolute_step)
+        if end_idx is None:
+            return coords
+        start_idx = max(0, end_idx - TRAIL_DISPLAY_MAX + 1)
+        for idx in range(start_idx, end_idx + 1):
+            for o in self.observations[idx]:
                 if o.particle_id == particle_id:
                     coords.append([o.lon, o.lat])
                     break
@@ -426,13 +507,23 @@ class MaritimeLab:
         return float(X - self.origin_x), float(Y - self.origin_y)
 
     def _meta_unlocked(self, *, live: bool) -> dict[str, Any]:
-        view_step = self.step_index if live else int(self.view_index or 0)
-        view_time = self.sim_time_s
-        if not live and self.observations:
-            view_time = self.observations[view_step][0].sim_time_s
+        if live:
+            abs_step = self.step_index
+            view_time = self.sim_time_s
+        elif self.view_index is not None and 0 <= self.view_index < len(self.observations):
+            abs_step = self.observations[self.view_index][0].step_index
+            view_time = self.observations[self.view_index][0].sim_time_s
+        else:
+            abs_step = self.step_index
+            view_time = self.sim_time_s
+        retained_last = (
+            self.retained_first_step + len(self.observations) - 1
+            if self.observations
+            else None
+        )
         return {
             "workspace": "EvoStrategy Studio",
-            "studio_version": "0.6.1",
+            "studio_version": "0.6.2",
             "experiment_id": self.experiment_id,
             "environment_name": "Fictional Kuroshima Channel (synthetic)",
             "model_id": MODEL_ID,
@@ -440,7 +531,7 @@ class MaritimeLab:
             "seed": self.seed,
             "population": self.population,
             "max_steps": self.max_steps,
-            "step_index": view_step,
+            "step_index": abs_step,
             "live_step_index": self.step_index,
             "sim_time_s": view_time,
             "live_sim_time_s": self.sim_time_s,
@@ -448,6 +539,19 @@ class MaritimeLab:
             "mode": "live" if live else "playback",
             "frame_count": len(self.observations),
             "view_index": self.view_index,
+            "retained_first_step": self.retained_first_step,
+            "retained_last_step": retained_last,
+            "max_recorded_steps": MAX_RECORDED_STEPS,
+            "clock_semantics": {
+                "advancement": "client_paced",
+                "read_only_get": True,
+                "description": (
+                    "GET /state never advances the clock. Advancement requires "
+                    "POST /step, POST /tick (when playing), or the singleton "
+                    "geo runner. Browser polling issues POST /tick while playing; "
+                    "this is not an autonomous server wall-clock."
+                ),
+            },
             "crs_render": CRS_RENDER,
             "crs_compute": f"{CRS_COMPUTE} (local offset from study center)",
             "units": {"velocity": "m/s", "time": "s", "length": "m", "diffusivity": "m^2/s"},
@@ -469,18 +573,28 @@ class MaritimeLab:
                 "Absorbing rectangular clip boundary (not specular reflection)",
                 "Schematic landmask is presentation-only",
                 "diffusion_scale_* are modeled scales, not estimated uncertainty",
+                (
+                    f"Only the most recent {MAX_RECORDED_STEPS} absolute steps are retained; "
+                    "evicted steps are unavailable (seek does not substitute)."
+                ),
             ],
         }
 
     def _presentation_unlocked(self, *, live: bool) -> dict[str, Any]:
         if live:
-            step = self.step_index
-            obs_tuple = self.observations[step] if self.observations else ()
+            list_idx = self._list_index_for_step_unlocked(self.step_index)
+            obs_tuple = self.observations[list_idx] if list_idx is not None else ()
             t_field = self.sim_time_s
+            abs_step = self.step_index
         else:
-            step = int(self.view_index or 0)
-            obs_tuple = self.observations[step] if self.observations else ()
+            list_idx = int(self.view_index or 0)
+            obs_tuple = (
+                self.observations[list_idx]
+                if 0 <= list_idx < len(self.observations)
+                else ()
+            )
             t_field = obs_tuple[0].sim_time_s if obs_tuple else 0.0
+            abs_step = obs_tuple[0].step_index if obs_tuple else self.step_index
 
         particle_features = []
         trail_features = []
@@ -512,7 +626,7 @@ class MaritimeLab:
                     },
                 }
             )
-            trail = self._trail_coords_unlocked(obs.particle_id, step)
+            trail = self._trail_coords_unlocked(obs.particle_id, abs_step)
             if len(trail) >= 2:
                 trail_features.append(
                     {
@@ -521,7 +635,7 @@ class MaritimeLab:
                         "geometry": {"type": "LineString", "coordinates": list(trail)},
                         "properties": {
                             "particle_id": obs.particle_id,
-                            "through_step": step,
+                            "through_step": abs_step,
                             "experiment_id": self.experiment_id,
                         },
                     }

@@ -96,7 +96,7 @@ test("session step pause reset and competition", async ({ page }) => {
 
   const shot = path.resolve(
     __dirname,
-    "../../artifacts/studio/increment_2a_screenshot.png",
+    "../../artifacts/studio/increment_2b_screenshot.png",
   );
   await page.screenshot({ path: shot, fullPage: true });
 });

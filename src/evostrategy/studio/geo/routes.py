@@ -81,7 +81,10 @@ def geo_tick() -> dict[str, Any]:
 
 @router.post("/seek")
 def geo_seek(body: SeekRequest) -> dict[str, Any]:
-    return get_lab().seek_frame(body.frame_index)
+    result = get_lab().seek_frame(body.frame_index)
+    if result.get("error") == "observation_unavailable":
+        raise HTTPException(status_code=404, detail=result)
+    return result
 
 
 @router.get("/particle/{particle_id}")
@@ -190,6 +193,8 @@ def session_step(session_id: str, n: int = 1) -> dict[str, Any]:
 def session_seek(session_id: str, body: SeekRequest) -> dict[str, Any]:
     rec = _session_or_404(session_id)
     frame = rec.lab.seek_frame(body.frame_index)
+    if frame.get("error") == "observation_unavailable":
+        raise HTTPException(status_code=404, detail=frame)
     return {"session_id": session_id, **frame}
 
 

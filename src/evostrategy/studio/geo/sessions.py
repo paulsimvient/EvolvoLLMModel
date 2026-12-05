@@ -53,9 +53,7 @@ class SessionStore:
             while len(self._sessions) >= self.max_sessions:
                 oldest = min(self._sessions.values(), key=lambda s: s.last_access)
                 del self._sessions[oldest.session_id]
-            while self._total_obs_bytes_unlocked() > self.max_total_obs_bytes and self._sessions:
-                oldest = min(self._sessions.values(), key=lambda s: s.last_access)
-                del self._sessions[oldest.session_id]
+            self._enforce_budget_unlocked()
             sid = uuid.uuid4().hex[:12]
             lab = MaritimeLab()
             lab.reset(seed=seed, population=population, max_steps=max_steps)
@@ -65,6 +63,8 @@ class SessionStore:
 
     def get(self, session_id: str) -> SessionRecord:
         with self._lock:
+            self._evict_unlocked()
+            self._enforce_budget_unlocked(protect=session_id)
             rec = self._sessions.get(session_id)
             if rec is None:
                 raise KeyError(session_id)
@@ -73,6 +73,7 @@ class SessionStore:
 
     def list_ids(self) -> list[str]:
         with self._lock:
+            self._evict_unlocked()
             return list(self._sessions.keys())
 
     def delete(self, session_id: str) -> None:
@@ -88,8 +89,26 @@ class SessionStore:
                 "max_idle_s": MAX_IDLE_S,
                 "approx_total_observation_bytes": self._total_obs_bytes_unlocked(),
                 "max_total_obs_bytes": self.max_total_obs_bytes,
-                "eviction": "idle_on_access_and_create; oldest_when_over_budget",
+                "eviction": (
+                    "Idle sessions (>max_idle_s) are removed on create/get/list. "
+                    "When structural observation payload exceeds max_total_obs_bytes, "
+                    "oldest sessions by last_access are removed (including during "
+                    "growth via get after step/tick). Per-lab retention still caps "
+                    f"canonical steps at maritime MAX_RECORDED_STEPS. "
+                    "Budget is structural observation payload, not measured RSS — "
+                    "see docs/session_memory.md."
+                ),
             }
+
+    def _enforce_budget_unlocked(self, *, protect: str | None = None) -> None:
+        while self._total_obs_bytes_unlocked() > self.max_total_obs_bytes and self._sessions:
+            candidates = [
+                s for s in self._sessions.values() if s.session_id != protect
+            ]
+            if not candidates:
+                break
+            oldest = min(candidates, key=lambda s: s.last_access)
+            del self._sessions[oldest.session_id]
 
     def _total_obs_bytes_unlocked(self) -> int:
         total = 0
