@@ -2,7 +2,7 @@
 
 **Baseline tip:** `b477fb0d90ce037f518498ae108c3b3020d88058`  
 **Branch:** `feature/studio-v06-geospatial`  
-**Commit SHA:** *(filled after push)*
+**Commit SHA:** 9a9053fe698f86bf2851da38dbc76fe38d258cfb
 
 ## Scope (narrow)
 
