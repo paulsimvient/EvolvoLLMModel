@@ -514,3 +514,41 @@ test("structural IDE navigates real source differences and restores focus layout
  await page.getByLabel("Find program",{exact:true}).clear();
  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14d_code_inspection_screenshot.png"),fullPage:true});
 });
+
+
+test("robot laboratory projects 3D geometry and replays snapshot-bound historical records",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("http://127.0.0.1:8765/");
+ await expect(page.getByTestId("robot-lab")).toBeVisible();
+ await expect(page.getByTestId("robot-history-record")).toHaveCount(4);
+ await expect(page.getByTestId("robot-readout")).toContainText("failed");
+ const polygon=page.getByTestId("robot-mesh").locator("polygon").first();
+ const before=await polygon.getAttribute("points");
+ expect(await page.getByTestId("robot-mesh").locator("polygon").count()).toBeGreaterThan(100);
+ await page.getByLabel("Camera orbit",{exact:true}).fill("35");
+ await expect.poll(()=>polygon.getAttribute("points")).not.toBe(before);
+ await page.getByRole("button",{name:"Reset camera",exact:true}).click();
+ await expect.poll(()=>polygon.getAttribute("points")).toBe(before);
+ await page.getByTestId("robot-history-record").filter({hasText:"88387854"}).click();
+ await expect(page.getByTestId("robot-readout")).toContainText("successful");
+ await expect(page.getByTestId("robot-readout")).toContainText("consistent_with_reported_rounding");
+ await expect(page.getByText("Marker: independently checked rounded historical point.",{exact:false})).toBeVisible();
+ await expect(page.getByTestId("lineage-inspector")).toContainText("88387854");
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/robot_lab_baseline_screenshot.png"),fullPage:false});
+ await page.getByRole("button",{name:"Next recorded program",exact:true}).click();
+ await expect(page.getByTestId("robot-readout")).toContainText("failed");
+ await expect(page.getByTestId("robot-readout")).toContainText("No successful score");
+ await expect(page.getByTestId("structural-performance")).toContainText("not_comparable");
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/robot_lab_failed_record_screenshot.png"),fullPage:false});
+ await page.getByRole("button",{name:"Inspect program ↓",exact:true}).click();
+ await expect(page.getByTestId("structural-comparison")).toBeVisible();
+ await page.setViewportSize({width:600,height:850});
+ await expect(page.getByTestId("robot-scene")).toBeVisible();
+ await expect(page.getByTestId("lineage-inspector")).toBeVisible();
+ await page.getByRole("button",{name:"Collapse lab",exact:true}).click();
+ await expect(page.getByTestId("robot-scene")).toHaveCount(0);
+ await page.getByRole("button",{name:"Show 3D lab",exact:true}).click();
+ await expect(page.getByTestId("robot-scene")).toBeVisible();
+ const hold=await page.request.post("http://127.0.0.1:8765/api/math/discover",{data:{iterations:1}});
+ expect(hold.status()).toBe(403);
+});

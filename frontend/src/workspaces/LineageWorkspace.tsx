@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ExperimentNarrative, SciRow, SciSection } from "../components/SciSection";
 import { HistoricalAttempts } from "./HistoricalAttempts";
+import { RobotLaboratory } from "./RobotLaboratory";
 
 type Program = {
   program_id:string;run:string;parent_id?:string|null;iteration_found?:number;generation?:number;
@@ -124,6 +125,7 @@ export function LineageWorkspace(){
  const [explorerQuery,setExplorerQuery]=useState("");
  const listRequest=useRef<AbortController|null>(null),detailRequest=useRef<AbortController|null>(null);
  const activeSnapshot=useRef<Inventory|null>(null);
+ const inspectionRef=useRef<HTMLDivElement|null>(null);
  async function loadProgram(p:Program, snapshot=activeSnapshot.current){
    if(!snapshot||!snapshot.programs.some(q=>key(q)===key(p))){setError("Program outside current snapshot; refresh or change filters.");return;}
    detailRequest.current?.abort();const c=new AbortController();detailRequest.current=c;
@@ -148,7 +150,8 @@ export function LineageWorkspace(){
  const visiblePrograms=programs.filter(p=>!explorerTerm||[p.program_id,p.run,runName(p.run),p.evaluation_status||"",String(p.iteration_found??"")].some(v=>v.toLowerCase().includes(explorerTerm)));
  return <div className="workspace-stack structural-ide" data-testid="structural-ide">
   <div className="ide-intro"><div><h1>Structural learning laboratory</h1><p>Observe how computational programs change. Recorded evaluation is not proof of learning.</p></div><span className="chip warn">READ ONLY · HOLD</span><details><summary>Research scope</summary><ExperimentNarrative question="What recorded structural and evaluation changes occurred across historical executable program artifacts?" computing="Static inspection only; no archived code execution." observe="Native ancestry, source differences, and recorded evidence." supports="Historical observations within each benchmark." unknown="Independent evaluation validity and successful structural learning."/></details></div>
-  <div className={"lineage-workspace ide-grid"+(focus?" ide-focus":"")} style={{"--ide-left":left+"px","--ide-right":right+"px"} as CSSProperties}>
+  {!focus&&<RobotLaboratory programs={programs} selected={selected} loading={loading||detailLoading} snapshotId={meta?.snapshot_id} onSelect={p=>void loadProgram(p)} onInspect={()=>{setView("source");inspectionRef.current?.scrollIntoView({block:"start"});}}/>}
+  <div ref={inspectionRef} className={"lineage-workspace ide-grid"+(focus?" ide-focus":"")} style={{"--ide-left":left+"px","--ide-right":right+"px"} as CSSProperties}>
    <Ancestry programs={programs} graph={graph} selected={selected} onSelect={p=>void loadProgram(p)}/>
    <aside className="panel left ide-explorer">
     <h2>Program lineage</h2><p className="hint">Archived source is never executed.</p>
