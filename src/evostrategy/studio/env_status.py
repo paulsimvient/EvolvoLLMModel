@@ -87,6 +87,7 @@ def collect_status() -> dict[str, Any]:
             "generated_mpe2_eval": "HOLD",
             "math_discovery_openevolve": "HOLD",
             "scalar_expression_openevolve": "allowed_bounded",
+            "sorting_network_openevolve": "allowed_bounded",
             "trusted_fixture_sim": "allowed",
             "openspiel_reference": "verification_only",
         },

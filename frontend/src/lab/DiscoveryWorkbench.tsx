@@ -1,0 +1,236 @@
+import {useEffect,useState} from "react";
+import type {PerspectiveId} from "./types";
+
+type Benchmark = "sorting" | "scalar";
+type Metrics = Record<string,number>;
+type Observation = {input:number[];expected:number[];output:number[];held_out?:boolean};
+type Candidate = {
+  candidate_id:string;native_id?:string;attempt?:number;parent_id?:string|null;
+  parent_unavailable?:boolean;source:string;source_sha256:string;metrics:Metrics;
+  iteration?:number|null;generation?:number|null;error?:string|null;checkpoints?:string[];
+  matching_native_ids?:string[];inspection_error?:string;
+  inspection?:{metrics:Metrics;observations:Observation[];comparators?:number[][];validation?:Record<string,number|boolean>};
+};
+type RunSummary = {run_id:string;status:string;benchmark_id:Benchmark;model?:string|null;iterations?:number|null;error?:string|null};
+type Run = RunSummary & {discovery_error?:string;discovery?:{
+  candidates:Candidate[];attempts:Candidate[];best_candidate_id:string|null;
+  warnings:string[];evaluator_matches_manifest:boolean;validation_available:boolean;
+  attempt_ledger_present:boolean;lineage_coverage:string;manifest?:Record<string,unknown>|null;
+}};
+const endpoint="/api/representation/openevolve";
+const isActive=(s:string)=>s==="running"||s==="queued";
+const fmt=(n:number|boolean|undefined)=>typeof n==="number"?Number(n.toPrecision(5)).toString():typeof n==="boolean"?String(n):"—";
+const label=(c:Candidate)=>c.native_id?c.native_id.slice(0,12):"Attempt "+c.attempt;
+
+async function read<T>(url:string,signal?:AbortSignal):Promise<T>{
+  const response=await fetch(url,{signal});
+  if(!response.ok)throw Error("Request failed: "+response.status);
+  return await response.json() as T;
+}
+
+function MetricTable({metrics}:{metrics:Record<string,number|boolean>}){
+  return <dl className="unified-readout">{Object.entries(metrics).map(([key,value])=>
+    <div className="observation-field" key={key}><dt>{key.replaceAll("_"," ")}</dt><dd>{fmt(value)}</dd></div>)}</dl>;
+}
+
+function Network({candidate,observation}:{candidate:Candidate;observation:Observation|undefined}){
+  const pairs=candidate.inspection?.comparators;
+  if(!pairs)return null;
+  const width=Math.max(500,100+pairs.length*23);
+  const y=(i:number)=>24+i*30;
+  return <div style={{overflowX:"auto"}} data-testid="discovery-network">
+    <svg viewBox={"0 0 "+width+" 270"} width={width} height={270} role="img" aria-label="Selected candidate comparator network">
+      {Array.from({length:8},(_,i)=><g key={i}><line x1="40" y1={y(i)} x2={width-40} y2={y(i)} stroke="currentColor" opacity=".4"/>
+        <text x="8" y={y(i)+4} fontSize="12" fill="currentColor">{observation?.input[i]??i}</text>
+        <text x={width-30} y={y(i)+4} fontSize="12" fill="currentColor">{observation?.output[i]??"—"}</text></g>)}
+      {pairs.map(([a,b],i)=><g key={i} stroke="#52bfa7" fill="#52bfa7">
+        <line x1={50+i*23} x2={50+i*23} y1={y(a)} y2={y(b)} strokeWidth="2"/>
+        <circle cx={50+i*23} cy={y(a)} r="4"/><circle cx={50+i*23} cy={y(b)} r="4"/>
+      </g>)}
+    </svg>
+    <p className="hint">{pairs.length} recorded comparator operations, left to right. Inputs and outputs belong to the selected case.</p>
+  </div>;
+}
+
+function History({records,selected,onSelect,ledger}:{records:Candidate[];selected:string;onSelect:(id:string)=>void;ledger:boolean}){
+  const ordered=ledger?records:records.filter(c=>typeof c.iteration==="number").sort((a,b)=>(a.iteration??0)-(b.iteration??0));
+  const scored=ordered.filter(c=>typeof c.metrics.combined_score==="number");
+  const xval=(c:Candidate)=>ledger?c.attempt??0:c.iteration??0;
+  const minX=Math.min(0,...scored.map(xval)),maxX=Math.max(1,...scored.map(xval));
+  const maxY=Math.max(1,...scored.map(c=>c.metrics.combined_score));
+  const x=(c:Candidate)=>36+((xval(c)-minX)/Math.max(1,maxX-minX))*570;
+  const y=(c:Candidate)=>125-c.metrics.combined_score/maxY*105;
+  return <section className="validation-card" data-testid="discovery-history">
+    <h3>Evolution history</h3>
+    <p className="hint">{ledger?"Recorded evaluator invocations, including failures.":"Native checkpoint iterations only; omitted attempts are unknown."} Select a record to inspect its computation.</p>
+    {scored.length>0?<svg viewBox="0 0 640 155" width="100%" role="img" aria-label="Recorded candidate fitness">
+      <path d="M36 16 V125 H615" fill="none" stroke="currentColor" opacity=".45"/>
+      <text x="4" y="22" fill="currentColor" fontSize="10">{fmt(maxY)}</text>
+      <text x="10" y="128" fill="currentColor" fontSize="10">0</text>
+      <text x="320" y="149" textAnchor="middle" fill="currentColor" fontSize="11">{ledger?"Evaluator attempt":"Native iteration"}</text>
+      {scored.map(c=><circle key={c.candidate_id} cx={x(c)} cy={y(c)} r={selected===c.candidate_id?6:3.5}
+        fill={selected===c.candidate_id?"#e6bd65":"#52bfa7"}><title>{label(c)} · {fmt(c.metrics.combined_score)}</title></circle>)}
+    </svg>:<p>No recorded fitness points.</p>}
+    <div style={{maxHeight:180,overflow:"auto"}}>{ordered.map(c=><button key={c.candidate_id} type="button"
+      className="secondary" aria-pressed={selected===c.candidate_id} onClick={()=>onSelect(c.candidate_id)}>
+      {label(c)} · {fmt(c.metrics.combined_score)}{c.error?" · rejected":""}
+    </button>)}</div>
+  </section>;
+}
+
+export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
+  const [benchmark,setBenchmark]=useState<Benchmark>("sorting");
+  const [runs,setRuns]=useState<RunSummary[]>([]);
+  const [runId,setRunId]=useState("");
+  const [run,setRun]=useState<Run|null>(null);
+  const [candidateId,setCandidateId]=useState("");
+  const [sample,setSample]=useState(0);
+  const [iterations,setIterations]=useState(20);
+  const [model,setModel]=useState("qwen2.5-coder:7b");
+  const [starting,setStarting]=useState(false);
+  const [cli,setCli]=useState<boolean|null>(null);
+  const [refresh,setRefresh]=useState(0);
+  const [error,setError]=useState("");
+  const maxIterations=benchmark==="sorting"?40:10;
+
+  useEffect(()=>{
+    const controller=new AbortController();
+    void read<{items:RunSummary[];cli_available:boolean}>(endpoint+"/runs?benchmark="+benchmark,controller.signal)
+      .then(body=>{
+        if(controller.signal.aborted)return;
+        setRuns(body.items);setCli(body.cli_available);
+        setRunId(previous=>previous||body.items[0]?.run_id||"");
+      }).catch(e=>{if(!controller.signal.aborted)setError(String(e))});
+    return ()=>controller.abort();
+  },[benchmark,refresh]);
+
+  useEffect(()=>{
+    if(!runId)return;
+    const controller=new AbortController();
+    let timer:number|undefined;
+    async function poll(){
+      try{
+        const data=await read<Run>(endpoint+"/runs/"+encodeURIComponent(runId),controller.signal);
+        if(controller.signal.aborted)return;
+        if(data.run_id!==runId||data.benchmark_id!==benchmark)throw Error("Run identity mismatch");
+        setRun(data);setError("");
+        setRuns(previous=>[data,...previous.filter(r=>r.run_id!==data.run_id)]);
+        if(isActive(data.status))timer=window.setTimeout(()=>void poll(),1500);
+      }catch(e){if(!controller.signal.aborted){setError(String(e));timer=window.setTimeout(()=>void poll(),3000)}}
+    }
+    void poll();
+    return ()=>{controller.abort();if(timer!==undefined)window.clearTimeout(timer)};
+  },[runId,benchmark,refresh]);
+
+  function chooseRun(id:string){
+    setRun(null);setRunId(id);setCandidateId("");setSample(0);setError("");
+  }
+  function chooseBenchmark(b:Benchmark){
+    chooseRun("");setRuns([]);setCli(null);setBenchmark(b);setIterations(b==="sorting"?20:5);
+  }
+  function chooseCandidate(id:string){setCandidateId(id);setSample(0)}
+
+  async function start(){
+    setStarting(true);setError("");
+    try{
+      const response=await fetch(endpoint+"/run",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({benchmark,iterations,model})});
+      if(!response.ok)throw Error("Launch failed: "+response.status+" "+await response.text());
+      const data=await response.json() as Run;
+      if(data.benchmark_id!==benchmark||!data.run_id)throw Error("Launch identity mismatch");
+      chooseRun(data.run_id);
+      setRuns(previous=>[data,...previous.filter(r=>r.run_id!==data.run_id)]);
+      setRun(data);
+    }catch(e){setError(String(e))}
+    finally{setStarting(false)}
+  }
+
+  const active=run?.run_id===runId&&run.benchmark_id===benchmark?run:null;
+  const detail=active?.discovery;
+  const native=detail?.candidates??[],attempts=detail?.attempts??[];
+  const all=[...native,...attempts];
+  const candidate=all.find(c=>c.candidate_id===candidateId)??all.find(c=>c.candidate_id===detail?.best_candidate_id)??native[0]??attempts[0];
+  const parent=native.find(c=>c.native_id===candidate?.parent_id);
+  const observations=candidate?.inspection?.observations??[];
+  const observation=observations[sample];
+  const busy=starting||runs.some(r=>isActive(r.status));
+  const selected=candidate?.candidate_id??"";
+  return <section className="unified-experiment" data-testid="discovery-workbench">
+    <header className="unified-experiment-bar">
+      <div><small>EVOSTRATEGY / NATIVE PROGRAM EVOLUTION</small>
+        <h2>{benchmark==="sorting"?"Discover a compact sorting algorithm":"Scalar expression positive control"}</h2>
+        <span className="mono" data-testid="discovery-run-id">{active?.run_id||runId||"No recorded run selected"}</span></div>
+      <div className="lab-controls">
+        <label>Research problem <select data-testid="discovery-benchmark" value={benchmark} disabled={starting}
+          onChange={e=>chooseBenchmark(e.target.value as Benchmark)}>
+          <option value="sorting">Eight-wire sorting network</option><option value="scalar">Scalar expression (control)</option>
+        </select></label>
+        <label>Ollama model <input value={model} disabled={busy} onChange={e=>setModel(e.target.value)}/></label>
+        <label>Iterations <input type="number" min={1} max={maxIterations} step={1} value={iterations} disabled={busy}
+          onChange={e=>setIterations(Math.max(1,Math.min(maxIterations,Math.trunc(Number(e.target.value)||1))))}/></label>
+        <button type="button" data-testid="discovery-start" disabled={busy||cli!==true||!model.trim()} onClick={()=>void start()}>
+          {starting?"Launching…":"Run OpenEvolve"}
+        </button>
+        <button type="button" className="secondary" data-testid="discovery-refresh" onClick={()=>setRefresh(n=>n+1)}>Refresh archive</button>
+        <label>Run <select data-testid="discovery-run-select" value={runId} onChange={e=>chooseRun(e.target.value)} disabled={starting}>
+          <option value="">Select recorded run</option>{runs.map(r=><option key={r.run_id} value={r.run_id}>{r.run_id} · {r.status}</option>)}
+        </select></label>
+      </div>
+    </header>
+    <p className="hint">{benchmark==="sorting"?"Evolve comparator order and topology; correctness precedes comparator count. 128 training cases, followed by 128 held-out binary cases and exhaustive zero-one verification.":"Evolve the arithmetic expression. This is an integration control, not algorithmic general intelligence."}
+      {" "}Candidate Python is never executed. General discovery and generated-policy execution remain HOLD.</p>
+    {cli===false&&<p role="status">Native OpenEvolve is not available in the server environment.</p>}
+    {error&&<p role="alert" className="error-banner">{error}</p>}
+    {active&&<p className="mono" data-testid="discovery-status">{active.status} · {active.model??"model unrecorded"} · {active.iterations??"budget unrecorded"} iterations {active.error??""}</p>}
+    {active?.discovery_error&&<p role="alert">{active.discovery_error}</p>}
+    <div className="unified-experiment-grid">
+      <section className="lab-world" data-testid="discovery-world">
+        <h3>Candidate computation</h3>
+        {candidate?<><p className="mono" data-testid="discovery-candidate-id">{candidate.candidate_id}</p>
+          {observations.length>0?<><label>Observation <select data-testid="discovery-observation" value={sample} onChange={e=>setSample(Number(e.target.value))}>
+            {observations.map((o,i)=><option key={i} value={i}>{o.held_out?"Post-run review":"Training"} {i+1} · [{o.input.join(", ")}]</option>)}</select></label>
+            {observation&&<dl className="unified-readout" data-testid="discovery-observation-readout">
+              <div className="observation-field"><dt>Input</dt><dd>{observation.input.join(", ")}</dd></div>
+              <div className="observation-field"><dt>Reference output</dt><dd>{observation.expected.join(", ")}</dd></div>
+              <div className="observation-field"><dt>Candidate output</dt><dd>{observation.output.join(", ")}</dd></div>
+            </dl>}
+            <Network candidate={candidate} observation={observation}/>
+            <p className="hint">Recomputed by the trusted benchmark evaluator matching the run manifest.</p></>:<p className="hint">No verified computation replay for this record. {candidate.inspection_error??candidate.error??""}</p>}
+          <History records={attempts.length?attempts:native} selected={selected} onSelect={chooseCandidate} ledger={attempts.length>0}/>
+        </>:<p>No candidate evidence yet. Launch a native run or select a recorded experiment.</p>}
+      </section>
+      <aside className="unified-context-inspector" data-testid="discovery-inspector">
+        <h3>{perspective==="world"?"Representation inspector":perspective==="engineering"?"Computational engineering":"Experimental evidence"}</h3>
+        {candidate&&<><label>Candidate <select data-testid="discovery-candidate" value={selected} onChange={e=>chooseCandidate(e.target.value)}>
+          <optgroup label="Native programs">{native.map(c=><option key={c.candidate_id} value={c.candidate_id}>{label(c)}{c.candidate_id===detail?.best_candidate_id?" · recorded best":""}</option>)}</optgroup>
+          <optgroup label="Evaluator invocations">{attempts.map(c=><option key={c.candidate_id} value={c.candidate_id}>{label(c)} · {fmt(c.metrics.combined_score)}{c.error?" · rejected":""}</option>)}</optgroup>
+        </select></label>
+        <h4>Recorded fitness</h4><MetricTable metrics={candidate.metrics}/>
+        {candidate.error&&<p role="status">{candidate.error}</p>}
+        <h4>Source</h4><pre className="mono" data-testid="discovery-source" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{candidate.source||"Source unavailable"}</pre>
+        {perspective==="engineering"&&<section className="validation-card" data-testid="discovery-lineage">
+          <h4>Recorded program ancestry</h4>
+          <p>Native ID: {candidate.native_id??"Not assigned to this evaluator invocation"}</p>
+          <p>Parent: {candidate.parent_id??"Not recorded"} {candidate.parent_unavailable?"(source unavailable)":""}</p>
+          {parent&&<><button type="button" className="secondary" onClick={()=>chooseCandidate(parent.candidate_id)}>Inspect parent</button><h4>Parent source (comparison)</h4><pre className="mono" style={{whiteSpace:"pre-wrap"}}>{parent.source}</pre></>}
+          {candidate.matching_native_ids&&<p>Exact source matches: {candidate.matching_native_ids.join(", ")||"None recorded"}. Matching bytes do not prove ancestry.</p>}
+          <p className="hint">{detail?.lineage_coverage}</p>
+        </section>}
+        {perspective==="evidence"&&<section className="validation-card" data-testid="discovery-validation">
+          <h4>Post-run validation</h4>
+          {candidate.inspection?.validation?<MetricTable metrics={candidate.inspection.validation}/>:<p>Unavailable until a completed, evaluator-matched run.</p>}
+          <h4>Recorded source identity</h4><p className="mono" style={{overflowWrap:"anywhere"}}>{candidate.source_sha256}</p>
+          <p>Evaluator matches manifest: {String(detail?.evaluator_matches_manifest??false)}</p>
+          {candidate.inspection&&<><h4>Recomputed training metrics</h4><MetricTable metrics={candidate.inspection.metrics}/></>}
+          <p className="hint">Held-out checks do not participate in fitness. The replay uses the trusted evaluator; it is not an independent implementation or empirical validation.</p>
+        </section>}
+        </>}
+        {detail&&<details><summary>Evidence coverage and run provenance</summary>
+          <p>{native.length} native programs · {attempts.length} evaluator invocations. Native archive coverage may be incomplete.</p>
+          {detail.warnings.map((w,i)=><p key={i} className="hint">{w}</p>)}
+          <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(detail.manifest,null,2)}</pre>
+        </details>}
+      </aside>
+    </div>
+  </section>;
+}

@@ -18,5 +18,5 @@ export function IntegratedSurface({children,anchor}:{children:ReactNode;anchor?:
 }
 export function WorkbenchContext({location}:{location:WorkbenchLocation}){
  const p=definition(location.protocol);
- return <footer className="workbench-context" data-testid="workbench-context"><span><strong>{location.archive?"Evidence archive":p.label}</strong></span><span>{location.archive?"Independent record selection":p.history}</span><span data-testid="context-capability">{location.archive?"Archive view":p.perspectives[location.perspective].replaceAll("_"," ")}</span><span>Generated-code execution: HOLD</span></footer>;
+ return <footer className="workbench-context" data-testid="workbench-context"><span><strong>{location.archive?"Evidence archive":p.label}</strong></span><span>{location.archive?"Independent record selection":p.history}</span><span data-testid="context-capability">{location.archive?"Archive view":p.perspectives[location.perspective].replaceAll("_"," ")}</span><span>Arbitrary generated-code execution: HOLD</span></footer>;
 }

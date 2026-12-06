@@ -1,6 +1,7 @@
 export type PerspectiveId = "world" | "engineering" | "evidence";
 
 export type ProtocolId =
+  | "discovery"
   | "representation"
   | "collective"
   | "geographic"

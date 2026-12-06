@@ -7,6 +7,7 @@ import {navigate,INITIAL_LOCATION} from "./lab/protocolCatalog";
 import {ExperimentExplorer,IntegratedSurface,WorkbenchContext} from "./lab/WorkbenchShell";
 import {ValidationWorkspace} from "./workspaces/ValidationWorkspace";
 import {AnalysisWorkspace} from "./workspaces/AnalysisWorkspace";
+import { DiscoveryWorkbench } from "./lab/DiscoveryWorkbench";
 import { RepresentationWorkbench } from "./lab/RepresentationWorkbench";
 import { useRepresentationSession } from "./lab/useRepresentationSession";
 import { SensingWorkspace } from "./workspaces/SensingWorkspace";
@@ -59,6 +60,7 @@ export default function App() {
         <main className={"experiment-content workbench"+(geographic?" geographic-content":" workbench-alt")+(protocol==="lineage"?" structural-shell":"")} data-testid="experiment-content">
           {error&&geographic&&<div className="error-banner">{error}</div>}
           {archive?<AnalysisWorkspace/>:
+           protocol==="discovery"?<DiscoveryWorkbench perspective={perspective}/>:
            protocol==="representation"?<RepresentationWorkbench perspective={perspective} session={representation}/>:
            protocol==="sensing"?<IntegratedSurface key="sensing" anchor={anchor}><div className="unified-sensing-shell"><SensingWorkspace/></div></IntegratedSurface>:
            protocol==="lineage"?<IntegratedSurface key="lineage" anchor={anchor}><LineageWorkspace/></IntegratedSurface>:

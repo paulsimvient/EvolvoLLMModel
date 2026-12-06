@@ -52,7 +52,13 @@ def _expression(path: str | Path) -> ast.AST:
         raw = f.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError("candidate too large")
-    tree = ast.parse(raw.decode("utf-8"), mode="exec")
+    return _parse_source(raw.decode("utf-8"))
+
+
+def _parse_source(source: str) -> ast.AST:
+    if len(source.encode("utf-8")) > MAX_BYTES:
+        raise ValueError("candidate too large")
+    tree = ast.parse(source, mode="exec")
     if sum(1 for _ in ast.walk(tree)) > MAX_NODES:
         raise ValueError("too many syntax nodes")
     if len(tree.body) != 1 or type(tree.body[0]) is not ast.FunctionDef:
@@ -101,3 +107,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Review the fixed scalar benchmark's recorded source.")
     parser.add_argument("program_path")
     print(json.dumps(review(parser.parse_args().program_path), indent=2, allow_nan=False))
+
+def inspect_source(source: str, *, validation: bool = False) -> dict:
+    expr = _parse_source(source)
+    err = _rmse(expr, TRAIN_X)
+    result = {"metrics": {"combined_score": 1 / (1 + err), "train_rmse": err},
+              "observations": [{"input": [x], "expected": [x*x],
+                                "output": [_arithmetic(expr, x)]} for x in TRAIN_X]}
+    if validation:
+        result["validation"] = {"held_out_rmse": _rmse(expr, HELD_OUT_X)}
+        result["observations"] += [{"input": [x], "expected": [x*x],
+                                    "output": [_arithmetic(expr, x)], "held_out": True}
+                                   for x in HELD_OUT_X]
+    return result

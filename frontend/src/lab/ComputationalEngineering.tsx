@@ -40,7 +40,7 @@ export function ComputationalEngineering({
       <h2>Computational representations</h2>
       <p className="hint">
         Both representations have exactly two adjustable parameters. Structure differs; coefficient count does not.
-        Sealed least-squares A vs B is below; native bounded OpenEvolve for the same y=x² task is in the panel beneath.
+        Sealed least-squares A vs B is a positive control. Native OpenEvolve runs are in Program discovery.
       </p>
       {!embedded&&<div className="lab-controls">
         <button type="button" data-testid="rep-run" disabled={busy} onClick={onRun}>

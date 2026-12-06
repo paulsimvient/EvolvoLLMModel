@@ -423,14 +423,18 @@ def representation_graph(experiment_id: str) -> dict[str, Any]:
 
 
 class ScalarOeStartRequest(BaseModel):
-    iterations: int = Field(default=5, ge=1, le=10)
+    iterations: int = Field(default=5, ge=1, le=40)
     model: str = Field(default="qwen2.5-coder:7b")
+    benchmark: str = Field(default="scalar")
 
 
 @app.get("/api/representation/openevolve/runs")
-def scalar_oe_runs() -> dict[str, Any]:
-    """Inventory of bounded scalar-expression OpenEvolve runs (not general discover)."""
-    return scalar_openevolve.inventory()
+def scalar_oe_runs(benchmark: str = "scalar") -> dict[str, Any]:
+    """Inventory of allowlisted standalone OpenEvolve research benchmarks."""
+    try:
+        return scalar_openevolve.inventory(benchmark)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/representation/openevolve/runs/{run_id}")
@@ -443,12 +447,12 @@ def scalar_oe_run(run_id: str) -> dict[str, Any]:
 
 @app.post("/api/representation/openevolve/run")
 def scalar_oe_start(body: ScalarOeStartRequest) -> dict[str, Any]:
-    """Launch the fixed scalar-expression OpenEvolve benchmark only.
+    """Launch an allowlisted standalone OpenEvolve benchmark only.
 
     Does not lift general /api/math/discover HOLD or untrusted policy execution.
     """
     try:
-        return scalar_openevolve.start_run(iterations=body.iterations, model=body.model)
+        return scalar_openevolve.start_run(iterations=body.iterations, model=body.model, benchmark=body.benchmark)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:

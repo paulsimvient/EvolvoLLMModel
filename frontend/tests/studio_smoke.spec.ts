@@ -131,29 +131,33 @@ test("math discover remains on HOLD", async ({ page }) => {
   expect(body.detail?.hold).toBe(true);
 });
 
-test("representation engineering exposes working bounded OpenEvolve panel", async ({ page }) => {
+test("unified discovery exposes native benchmark controls and preserves candidate selection", async ({ page }) => {
+  const source="def sort_network(): return []";
+  const candidate=(id:string,output:number[])=>({candidate_id:"native:"+id,native_id:id,source:source+" # "+id,
+    source_sha256:"a".repeat(64),parent_id:id==="b"?"a":null,metrics:{combined_score:id==="a"?0.2:0.3},
+    inspection:{metrics:{combined_score:id==="a"?0.2:0.3},comparators:[],
+      observations:[{input:[1,0],expected:[0,1],output}],validation:{held_out_passed:0}}});
+  const run={run_id:"sort-oe-fixture",benchmark_id:"sorting",status:"complete",model:"fixture",iterations:2,
+    discovery:{candidates:[candidate("a",[1,0]),candidate("b",[0,1])],attempts:[],best_candidate_id:"native:b",
+      warnings:[],evaluator_matches_manifest:true,validation_available:true,attempt_ledger_present:false,lineage_coverage:"fixture"}};
+  await page.route("**/api/representation/openevolve/runs?benchmark=sorting",route=>route.fulfill({json:{items:[run],cli_available:true}}));
+  await page.route("**/api/representation/openevolve/runs/sort-oe-fixture",route=>route.fulfill({json:run}));
   await page.goto("http://127.0.0.1:8765/");
-  await page.getByTestId("nav-representation").click();
+  await expect(page.getByTestId("nav-discovery")).toHaveAttribute("aria-current","page");
+  await expect(page.getByTestId("discovery-start")).toBeEnabled();
+  await expect(page.getByTestId("discovery-candidate")).toHaveValue("native:b");
+  await page.getByTestId("discovery-candidate").selectOption("native:a");
+  await expect(page.getByTestId("discovery-observation-readout")).toContainText("1, 0");
   await page.getByTestId("perspective-engineering").click();
-  const panel = page.getByTestId("scalar-oe-panel");
-  await expect(panel).toBeVisible({ timeout: 15000 });
-  await expect(panel.getByTestId("scalar-oe-run")).toBeVisible();
-  await expect(panel.getByText(/remains HOLD/i)).toBeVisible();
-
-  const inv = await (await page.request.get("http://127.0.0.1:8765/api/representation/openevolve/runs")).json();
-  expect(inv.authority).toBe("allowed_bounded_scalar_expression");
-  expect(inv.general_math_discover).toBe("HOLD");
-
-  const hold = await page.request.post("http://127.0.0.1:8765/api/math/discover", {
-    data: { iterations: 1, model: "qwen2.5-coder:7b" },
-  });
+  await expect(page.getByTestId("discovery-candidate-id")).toHaveText("native:a");
+  await expect(page.getByTestId("discovery-source")).toContainText("# a");
+  await expect(page.getByTestId("discovery-lineage")).toBeVisible();
+  await page.getByTestId("perspective-evidence").click();
+  await expect(page.getByTestId("discovery-candidate")).toHaveValue("native:a");
+  await expect(page.getByTestId("discovery-validation")).toContainText("held out passed");
+  await expect(page.getByTestId("discovery-run-id")).toHaveText("sort-oe-fixture");
+  const hold=await page.request.post("http://127.0.0.1:8765/api/math/discover",{data:{iterations:1,model:"qwen2.5-coder:7b"}});
   expect(hold.status()).toBe(403);
-
-  if ((inv.items || []).length > 0) {
-    await page.getByTestId("scalar-oe-refresh").click();
-    await expect(page.getByTestId("scalar-oe-result")).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId("scalar-oe-source")).not.toHaveText("(not yet recorded)");
-  }
 });
 
 test("E1: no obsolete discovery boot request; geo timeline is geographic-only", async ({ page }) => {
@@ -407,6 +411,7 @@ test("recorded collective validation evidence is read only",async({page})=>{
 test("increment 14 unified lab representation and perspective switching", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("http://127.0.0.1:8765/");
+ await page.getByTestId("nav-representation").click();
   await expect(page.getByTestId("lab-shell")).toBeVisible();
   await expect(page.getByTestId("perspective-nav")).toBeVisible();
   await expect(page.getByTestId("lab-world-representation")).toBeVisible({ timeout: 15000 });
@@ -697,6 +702,7 @@ test("stationary instrument World and evidence retain one report across perspect
 test("U3 persistent experiment explorer and explicit protocol capabilities",async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("http://127.0.0.1:8765/");
+ await page.getByTestId("nav-representation").click();
  await expect(page.getByTestId("experiment-explorer")).toBeVisible();
  await expect(page.getByTestId("nav-representation")).toHaveAttribute("aria-current","page");
  await expect(page.getByTestId("workbench-context")).toContainText("Training / held-out observation index");
@@ -731,6 +737,7 @@ test("U3 persistent experiment explorer and explicit protocol capabilities",asyn
 
 test("U4 observation identity and index navigation share the selected sealed record",async({page})=>{
  await page.goto("http://127.0.0.1:8765/");
+ await page.getByTestId("nav-representation").click();
  await expect(page.getByTestId("rep-run")).toBeEnabled();
  await page.getByTestId("rep-run").click();
  await page.getByTestId("rep-observation-training-0").click();
@@ -758,6 +765,7 @@ test("U4 observation identity and index navigation share the selected sealed rec
 test("U5 shared camera renders actual representation residuals and preserves selection",async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("http://127.0.0.1:8765/");
+ await page.getByTestId("nav-representation").click();
  await expect(page.getByTestId("rep-run")).toBeEnabled();
  await page.getByTestId("rep-run").click();
  await page.getByTestId("rep-residual-view").click();

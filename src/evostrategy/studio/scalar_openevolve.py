@@ -1,8 +1,5 @@
-"""Studio control surface for the fixed scalar-expression OpenEvolve benchmark.
-
-Launches only experiments/openevolve_scalar_representation with the bounded
-non-executing evaluator. Does not reopen general /api/math/discover or untrusted
-policy execution (HOLD unchanged for those paths).
+"""Native OpenEvolve adapter for allowlisted, standalone data transformations.
+General discovery and untrusted policy execution remain HOLD.
 """
 from __future__ import annotations
 
@@ -17,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from evostrategy.studio.paths import ROOT
+from evostrategy.studio import discovery_evidence as evidence
 
 BENCH = ROOT / "experiments" / "openevolve_scalar_representation"
 INITIAL = BENCH / "initial_program.py"
@@ -26,6 +24,18 @@ ARTIFACT_ROOT = ROOT / "artifacts" / "studio"
 RUN_NAME = re.compile(r"^scalar-oe-[A-Za-z0-9_-]+$")
 DEFAULT_MODEL = "qwen2.5-coder:7b"
 MAX_ITERATIONS = 10
+SORT_BENCH = ROOT / "experiments" / "openevolve_sorting_network"
+SORT_RUN_NAME = re.compile(r"^sort-oe-[A-Za-z0-9_-]+$")
+BENCHMARKS = {"scalar": (BENCH, "scalar-oe-", MAX_ITERATIONS),
+              "sorting": (SORT_BENCH, "sort-oe-", 40)}
+
+
+def _benchmark_for(name: str) -> str | None:
+    if RUN_NAME.fullmatch(name):
+        return "scalar"
+    if SORT_RUN_NAME.fullmatch(name):
+        return "sorting"
+    return None
 
 
 @dataclass
@@ -43,6 +53,7 @@ class ScalarOeJob:
     independent_review: dict[str, Any] | None = None
     log_tail: str = ""
     kind: str = "scalar_expression_openevolve"
+    benchmark: str = "scalar"
 
 
 _jobs: dict[str, ScalarOeJob] = {}
@@ -68,11 +79,11 @@ def _oe_env() -> dict[str, str]:
     return env
 
 
-def _run_dirs() -> list[Path]:
+def _run_dirs(benchmark: str = "scalar") -> list[Path]:
     if not ARTIFACT_ROOT.is_dir():
         return []
     return sorted(
-        (p for p in ARTIFACT_ROOT.iterdir() if p.is_dir() and RUN_NAME.match(p.name)),
+        (p for p in ARTIFACT_ROOT.iterdir() if p.is_dir() and _benchmark_for(p.name) == benchmark),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
@@ -90,7 +101,7 @@ def _read_best(out: Path) -> tuple[dict[str, Any], str | None]:
     return metrics, source
 
 
-def _independent_review(out: Path) -> dict[str, Any] | None:
+def _independent_review(out: Path, evaluator: Path = EVALUATOR) -> dict[str, Any] | None:
     src = out / "best" / "best_program.py"
     if not src.is_file():
         return None
@@ -98,7 +109,7 @@ def _independent_review(out: Path) -> dict[str, Any] | None:
     import importlib.util
 
     spec = importlib.util.spec_from_file_location(
-        "studio_scalar_oe_evaluator", EVALUATOR
+        "studio_scalar_oe_evaluator", evaluator
     )
     if spec is None or spec.loader is None:
         return {"status": "evaluator_unavailable"}
@@ -109,17 +120,27 @@ def _independent_review(out: Path) -> dict[str, Any] | None:
 
 
 def summarize_run(path: Path) -> dict[str, Any]:
+    benchmark = _benchmark_for(path.name) or "scalar"
+    bench = BENCHMARKS[benchmark][0]
+    evaluator = bench / "evaluator.py"
+    manifest_path = path / "studio_manifest.json"
+    manifest = None
+    if manifest_path.is_file():
+        try:
+            manifest = evidence.read_json(manifest_path)
+        except (OSError, ValueError):
+            manifest = None
     metrics, source = _read_best(path)
     on_disk_complete = (path / "best" / "best_program.py").is_file()
-    status = "complete" if on_disk_complete else "incomplete"
+    status = ("complete" if on_disk_complete else "incomplete") if benchmark == "scalar" else "incomplete"
+    if isinstance(manifest, dict):
+        status = manifest.get("status", "incomplete")
+        if status in ("running", "queued"):
+            status = "interrupted"
     with _lock:
         live = _jobs.get(path.name)
     if live is not None:
-        # Prefer live status while running, but never hide a finished artifact.
-        if live.status in ("running", "queued") and on_disk_complete:
-            status = "complete"
-        else:
-            status = live.status
+        status = live.status
         metrics = live.metrics or metrics
         source = live.best_source or source
         error = live.error
@@ -134,16 +155,17 @@ def summarize_run(path: Path) -> dict[str, Any]:
         log = path / "studio_run.log"
         if log.is_file():
             log_tail = log.read_text(encoding="utf-8")[-4000:]
-        iterations = None
-        model = DEFAULT_MODEL
-        if independent is None and status == "complete":
+        iterations = manifest.get("iterations") if isinstance(manifest, dict) else None
+        model = manifest.get("model") if isinstance(manifest, dict) else None
+        if independent is None and status == "complete" and (not manifest or manifest.get("evaluator_sha256") == evidence.file_sha(evaluator)):
             try:
-                independent = _independent_review(path)
+                independent = _independent_review(path, evaluator)
             except Exception as exc:  # noqa: BLE001
                 independent = {"status": "review_failed", "error": str(exc)}
     return {
         "run_id": path.name,
-        "kind": "scalar_expression_openevolve",
+        "kind": "scalar_expression_openevolve" if benchmark == "scalar" else "sorting_network_openevolve",
+        "benchmark_id": benchmark,
         "status": status,
         "output_dir": str(path),
         "metrics": metrics,
@@ -153,69 +175,64 @@ def summarize_run(path: Path) -> dict[str, Any]:
         "log_tail": log_tail[-4000:] if log_tail else "",
         "iterations": iterations,
         "model": model,
-        "benchmark": str(BENCH.relative_to(ROOT)),
+        "benchmark": str(bench.relative_to(ROOT)),
         "arbitrary_python_execution": False,
         "general_math_discover_hold": True,
         "note": (
-            "Bounded arithmetic-expression OpenEvolve only. "
-            "Candidate source is never imported or exec'd."
+            "Standalone bounded computational discovery. Candidate source is interpreted as data."
         ),
     }
 
 
-def inventory() -> dict[str, Any]:
-    items = [summarize_run(p) for p in _run_dirs()]
+def inventory(benchmark: str = "scalar") -> dict[str, Any]:
+    if benchmark not in BENCHMARKS:
+        raise ValueError("unsupported benchmark")
+    items = [summarize_run(p) for p in _run_dirs(benchmark)]
+    bench = BENCHMARKS[benchmark][0]
+    import importlib.util
     return {
-        "kind": "scalar_expression_openevolve_inventory",
+        "kind": "scalar_expression_openevolve_inventory" if benchmark == "scalar" else "sorting_network_openevolve_inventory",
         "items": items,
-        "benchmark": str(BENCH.relative_to(ROOT)),
+        "benchmark": str(bench.relative_to(ROOT)),
         "cli_available": (ROOT / ".venv" / "bin" / "openevolve-run").is_file()
-        or True,
+        or importlib.util.find_spec("openevolve") is not None,
         "general_math_discover": "HOLD",
-        "authority": "allowed_bounded_scalar_expression",
+        "authority": "allowed_bounded_scalar_expression" if benchmark == "scalar" else "allowed_bounded_sorting_network",
     }
 
 
 def get_run(run_id: str) -> dict[str, Any] | None:
-    if not RUN_NAME.match(run_id):
+    benchmark = _benchmark_for(run_id)
+    if benchmark is None:
         return None
     path = ARTIFACT_ROOT / run_id
-    with _lock:
-        live = _jobs.get(run_id)
-    if live is not None and (not path.is_dir()):
-        return {
-            "run_id": live.run_id,
-            "kind": live.kind,
-            "status": live.status,
-            "output_dir": live.output_dir,
-            "metrics": live.metrics,
-            "best_source": live.best_source,
-            "independent_review": live.independent_review,
-            "error": live.error,
-            "log_tail": live.log_tail[-4000:],
-            "iterations": live.iterations,
-            "model": live.model,
-            "benchmark": str(BENCH.relative_to(ROOT)),
-            "arbitrary_python_execution": False,
-            "general_math_discover_hold": True,
-        }
     if not path.is_dir():
         return None
-    return summarize_run(path)
+    summary = summarize_run(path)
+    try:
+        summary["discovery"] = evidence.detail(path, benchmark, BENCHMARKS[benchmark][0] / "evaluator.py",
+                                                summary["status"], summary["metrics"], summary["best_source"])
+    except (OSError, ValueError, TypeError) as exc:
+        summary["discovery_error"] = str(exc)
+    return summary
 
-
-def start_run(*, iterations: int = 5, model: str = DEFAULT_MODEL) -> dict[str, Any]:
-    if not isinstance(iterations, int) or not 1 <= iterations <= MAX_ITERATIONS:
-        raise ValueError(f"iterations must be 1..{MAX_ITERATIONS}")
-    if not INITIAL.is_file() or not EVALUATOR.is_file() or not CONFIG.is_file():
-        raise FileNotFoundError("scalar OpenEvolve benchmark files missing")
+def start_run(*, iterations: int = 5, model: str = DEFAULT_MODEL, benchmark: str = "scalar") -> dict[str, Any]:
+    if benchmark not in BENCHMARKS:
+        raise ValueError("unsupported benchmark")
+    bench, prefix, limit = BENCHMARKS[benchmark]
+    if type(iterations) is not int or not 1 <= iterations <= limit:
+        raise ValueError(f"iterations must be 1..{limit}")
+    if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._:/-]{1,128}", model):
+        raise ValueError("invalid model name")
+    if not all((bench / name).is_file() for name in ("initial_program.py", "evaluator.py", "config.yaml")):
+        raise FileNotFoundError("OpenEvolve benchmark files missing")
 
     ARTIFACT_ROOT.mkdir(parents=True, exist_ok=True)
     out = Path(
-        __import__("tempfile").mkdtemp(prefix="scalar-oe-", dir=str(ARTIFACT_ROOT))
+        __import__("tempfile").mkdtemp(prefix=prefix, dir=str(ARTIFACT_ROOT))
     )
     run_id = out.name
-    if not RUN_NAME.match(run_id):
+    if _benchmark_for(run_id) != benchmark:
         raise RuntimeError(f"unexpected run directory name: {run_id}")
 
     job = ScalarOeJob(
@@ -224,8 +241,17 @@ def start_run(*, iterations: int = 5, model: str = DEFAULT_MODEL) -> dict[str, A
         started_at=datetime.now(timezone.utc).isoformat(),
         output_dir=str(out),
         iterations=iterations,
-        model=model or DEFAULT_MODEL,
+        model=model,
+        benchmark=benchmark,
+        kind="scalar_expression_openevolve" if benchmark == "scalar" else "sorting_network_openevolve",
     )
+    manifest = {"schema": 1, "run_id": run_id, "benchmark_id": benchmark,
+                "model": model, "iterations": iterations, "status": "running",
+                "started_at": job.started_at,
+                "initial_sha256": evidence.file_sha(bench / "initial_program.py"),
+                "evaluator_sha256": evidence.file_sha(bench / "evaluator.py"),
+                "config_sha256": evidence.file_sha(bench / "config.yaml")}
+    evidence.atomic_json(out / "studio_manifest.json", manifest)
     with _lock:
         _jobs[run_id] = job
 
@@ -240,11 +266,13 @@ def start_run(*, iterations: int = 5, model: str = DEFAULT_MODEL) -> dict[str, A
 
 
 def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
+    bench = BENCHMARKS[job.benchmark][0]
+    evaluator = bench / "evaluator.py"
     cmd = _openevolve_cmd() + [
-        str(INITIAL),
-        str(EVALUATOR),
+        str(bench / "initial_program.py"),
+        str(evaluator),
         "--config",
-        str(CONFIG),
+        str(bench / "config.yaml"),
         "--output",
         str(out),
         "--iterations",
@@ -258,6 +286,11 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
     ]
     log_path = out / "studio_run.log"
     try:
+        env = _oe_env()
+        if job.benchmark == "sorting":
+            env["EVOSTRATEGY_EVAL_LEDGER"] = str(out / "evaluation_attempts.jsonl")
+        else:
+            env.pop("EVOSTRATEGY_EVAL_LEDGER", None)
         with log_path.open("w", encoding="utf-8") as logf:
             logf.write(" ".join(cmd) + "\n")
             logf.flush()
@@ -267,7 +300,7 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
                 stdout=logf,
                 stderr=subprocess.STDOUT,
                 text=True,
-                env=_oe_env(),
+                env=env,
                 check=False,
             )
         job.log_tail = log_path.read_text(encoding="utf-8")[-8000:]
@@ -283,7 +316,7 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
         else:
             job.status = "complete"
             try:
-                job.independent_review = _independent_review(out)
+                job.independent_review = _independent_review(out, evaluator)
             except Exception as exc:  # noqa: BLE001
                 job.independent_review = {
                     "status": "review_failed",
@@ -298,3 +331,7 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
             pass
     finally:
         job.finished_at = datetime.now(timezone.utc).isoformat()
+        manifest_path = out / "studio_manifest.json"
+        manifest = evidence.read_json(manifest_path)
+        manifest.update(status=job.status, finished_at=job.finished_at, error=job.error)
+        evidence.atomic_json(manifest_path, manifest)

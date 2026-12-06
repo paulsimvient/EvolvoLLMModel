@@ -5,7 +5,6 @@ import {ComputationalEngineering} from "./ComputationalEngineering";
 import {ExperimentalEvidence} from "./ExperimentalEvidence";
 import {useRepresentationSession} from "./useRepresentationSession";
 import {ObservationReadout,RecordedIndex} from "./ObservationInspection";
-import {ScalarOpenEvolvePanel} from "./ScalarOpenEvolvePanel";
 
 const fmt=(v:number|undefined)=>typeof v==="number"?v.toFixed(5):"—";
 function ObservationInspector({experiment,selection,onSelect}:{experiment:RepExperiment;selection:RepresentationSelection;onSelect:(s:RepresentationSelection)=>void}){
@@ -29,7 +28,7 @@ function SelectedExperiment({bundle,perspective,session}:{bundle:RepBundle|null;
    <div className="unified-panel-title"><h2>{perspective==="world"?"Observations":perspective==="engineering"?"Computational engineering":"Experimental evidence"}</h2></div>
    {experiment&&<><div className="unified-model-controls"><label>Representation <select data-testid="rep-model" value={selection.model} onChange={e=>setSelection(s=>({...s,model:e.target.value as "A"|"B"}))}><option value="A">A · linear</option><option value="B">B · quadratic</option></select></label><p className="hint">Same observations; two fixed representations.</p></div>
    <ObservationInspector experiment={experiment} selection={selection} onSelect={setSelection}/></>}
-   {perspective==="engineering"&&<><ComputationalEngineering protocol="representation" experiment={experiment} busy={session.busy} onRun={session.run} inventory={[]} onLoad={session.load} embedded/><ScalarOpenEvolvePanel/></>}
+   {perspective==="engineering"&&<><ComputationalEngineering protocol="representation" experiment={experiment} busy={session.busy} onRun={session.run} inventory={[]} onLoad={session.load} embedded/></>}
    {perspective==="evidence"&&<ExperimentalEvidence protocol="representation" experiment={experiment} graph={bundle?.graph||null}/>}
    {perspective==="world"&&!experiment&&<p className="hint">Run the fixed comparison explicitly or select recorded evidence.</p>}
   </aside>
