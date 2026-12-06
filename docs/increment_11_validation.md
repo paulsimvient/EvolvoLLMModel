@@ -1,0 +1,7 @@
+# Increment 11 — Independent numerical validation of abstract collective estimation
+
+Baseline a15d28350e59bd39652890f8ce7526788bb80c00; all three Increment 10 CI jobs passed. No agent rules or other workspaces changed. Fixed protocol is 32 consecutive seeds (0–31), three existing conditions and two predeclared evidence conditions: discussion only and three public observations on rounds 1, 5, 9. This yields 192 trials and 29,952 agent-round states including initial states. No parameter search, rule training, generated execution, control, or automatic selection. The independent reference duplicates the mathematics with separate scalar calculations; it shares the Python RNG semantics. Numerical checks compare identities, counts, private/public observations, belief histories, and group metrics with 1e-10 tolerance. Homogeneous discussion conserves the group mean analytically on the fixed ring. Mixed noise variance is 360 vs 324 in the homogeneous noise condition before clipping; do not interpret that contrast as pure heterogeneity. Report stores all recorded beliefs and per-round aggregate measurements, failed trials, descriptive statistics and provenance. Reports are immutable sealed JSON (integrity, not authenticity).
+
+Run locally: `PYTHONPATH=src python -m evostrategy.studio.collective_validation`
+
+CI runs the fixed protocol and uploads the actual JSON evidence. The test checks completeness and mutated records. No empirical validation of human behavior or claim of generalization. No new UI; existing study comparison remains unchanged.

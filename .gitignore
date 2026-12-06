@@ -20,3 +20,5 @@ artifacts/studio/openspiel/
 artifacts/studio/evolution/
 
 /artifacts/studio/campaigns/
+
+/artifacts/studio/collective-validation/

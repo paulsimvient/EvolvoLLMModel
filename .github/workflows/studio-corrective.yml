@@ -35,10 +35,23 @@ jobs:
             tests.test_evidence_integrity \
             tests.test_math_verification \
             tests.test_collective_game \
+            tests.test_collective_validation \
             tests.test_campaigns \
             tests.test_evolution_experiments \
             tests.test_lineage_inventory \
             -v
+
+      - name: Execute fixed collective validation protocol
+        env:
+          PYTHONPATH: src
+        run: python -m evostrategy.studio.collective_validation --output-dir artifacts/studio/collective-validation
+      - name: Upload collective validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: collective-validation-evidence
+          path: artifacts/studio/collective-validation/*.json
+          if-no-files-found: warn
 
   frontend-build:
     runs-on: ubuntu-latest
