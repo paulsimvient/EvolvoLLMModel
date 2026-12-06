@@ -134,9 +134,9 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
             raw = json.loads(payload)
             if not isinstance(raw, dict):
                 raw = {"_non_object": True}
-            if not isinstance(raw.get("id"),str) or not raw["id"] or raw["id"]!=path.stem:
-        return {"malformed":True,"run":run.name,"path":str(path),"error":"missing or mismatched native program identity","source_executed":False}
-    code = raw.get("code") if isinstance(raw.get("code"), str) else ""
+            if raw.get("id") != program_id:
+                return {**match,"load_error":"native program identity mismatch","source_executed":False}
+            code = raw.get("code") if isinstance(raw.get("code"), str) else ""
         except (OSError, json.JSONDecodeError) as e:
             return {
                 **match,
@@ -459,6 +459,8 @@ def _safe_program_observation(run: Path, path: Path) -> dict[str, Any]:
             "source_executed": False,
         }
 
+    if not isinstance(raw.get("id"),str) or not raw["id"] or raw["id"]!=path.stem:
+        return {"malformed":True,"run":run.name,"path":str(path),"error":"missing or mismatched native program identity","source_executed":False}
     code = raw.get("code")
     if code is not None and not isinstance(code, str):
         return {
