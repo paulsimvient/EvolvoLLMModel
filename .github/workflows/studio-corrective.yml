@@ -49,6 +49,7 @@ jobs:
             tests.test_sorting_network_discovery \
             tests.test_comparative_llm_sample \
             tests.test_discovery_p1_consolidation \
+            tests.test_computational_knowledge_p2 \
             -v
 
       - name: Execute fixed collective validation protocol

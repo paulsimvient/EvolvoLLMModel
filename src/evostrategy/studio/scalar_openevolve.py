@@ -11,9 +11,11 @@ from typing import Any
 from evostrategy.studio import discovery_evidence as evidence
 from evostrategy.studio import discovery_lifecycle as life
 from evostrategy.studio.discovery_contracts import (
+    BENCHMARK_COMPRESSION,
     BENCHMARK_SCALAR,
     BENCHMARK_SORTING,
     CONDITION_EVOLUTIONARY,
+    PREFIX_COMP_OE,
     PREFIX_SCALAR_OE,
     PREFIX_SORT_OE,
 )
@@ -21,11 +23,13 @@ from evostrategy.studio.paths import ROOT
 
 BENCH = ROOT / "experiments" / "openevolve_scalar_representation"
 SORT_BENCH = ROOT / "experiments" / "openevolve_sorting_network"
+COMP_BENCH = ROOT / "experiments" / "openevolve_lossless_compression"
 DEFAULT_MODEL = life.DEFAULT_MODEL
 MAX_ITERATIONS = 10
 BENCHMARKS = {
     "scalar": (BENCH, PREFIX_SCALAR_OE, MAX_ITERATIONS),
     "sorting": (SORT_BENCH, PREFIX_SORT_OE, 40),
+    "compression": (COMP_BENCH, PREFIX_COMP_OE, 20),
 }
 
 # Shared lifecycle job table (tests may clear this dict).
@@ -70,6 +74,30 @@ def _independent_review(out: Path, evaluator: Path) -> dict[str, Any] | None:
                 if indep.get("exhaustive_binary_passed") == review.get("exhaustive_binary_passed")
                 else "mismatch"
             )
+        except (OSError, ValueError, TypeError) as exc:
+            result["independent_implementation"] = {"status": "failed", "error": str(exc)}
+            result["independent_agreement"] = "unavailable"
+    elif out.name.startswith("comp-oe-"):
+        try:
+            import importlib.util
+
+            verify_path = COMP_BENCH / "independent_verify.py"
+            spec = importlib.util.spec_from_file_location("studio_comp_independent", verify_path)
+            if spec is None or spec.loader is None:
+                raise FileNotFoundError(verify_path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            indep = mod.verify_file(src)
+            result["independent_implementation"] = indep
+            result["independent_agreement"] = (
+                "matched"
+                if bool(indep.get("exact_reconstruction")) == bool(review.get("exact_reconstruction"))
+                else "mismatch"
+            )
+            for key in ("compression_ratio", "encoded_bytes", "original_bytes", "fixtures_passed", "fixtures_total"):
+                if key in indep:
+                    result[key] = indep[key]
+            result["exact_reconstruction"] = 1.0 if indep.get("exact_reconstruction") else 0.0
         except (OSError, ValueError, TypeError) as exc:
             result["independent_implementation"] = {"status": "failed", "error": str(exc)}
             result["independent_agreement"] = "unavailable"
@@ -146,7 +174,7 @@ def _oe_worker(job: life.DiscoveryJob, out: Path) -> None:
             if evidence.file_sha(inputs / name) != manifest[key]:
                 raise ValueError("launch input hash mismatch: " + name)
         env = _oe_env()
-        if job.benchmark == BENCHMARK_SORTING:
+        if job.benchmark in (BENCHMARK_SORTING, BENCHMARK_COMPRESSION):
             env["EVOSTRATEGY_EVAL_LEDGER"] = str(out / "evaluation_attempts.jsonl")
         else:
             env.pop("EVOSTRATEGY_EVAL_LEDGER", None)

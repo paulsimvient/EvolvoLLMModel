@@ -96,7 +96,9 @@ app.include_router(collective_router)
 from evostrategy.studio import representation_experiment as representation
 from evostrategy.studio import scalar_openevolve
 from evostrategy.studio import comparative_llm_sample
+from evostrategy.studio import comparative_compression_sample
 from evostrategy.studio import comparative_experiment
+from evostrategy.studio import computational_knowledge
 from evostrategy.studio import discovery_contracts
 from evostrategy.studio.discovery_contracts import (
     CONDITION_EVOLUTIONARY,
@@ -447,6 +449,7 @@ class DiscoverySelectionRequest(BaseModel):
     evaluation_id: str | None = None
     observation_index: int | None = None
     evidence_seal_id: str | None = None
+    knowledge_artifact_id: str | None = None
 
 
 @app.get("/api/discovery/catalog")
@@ -463,6 +466,34 @@ def discovery_methodology() -> dict[str, Any]:
 def discovery_comparison() -> dict[str, Any]:
     latest = comparative_experiment.latest_comparison()
     return {"items": [latest] if latest else [], "latest": latest}
+
+
+@app.get("/api/discovery/knowledge")
+def discovery_knowledge_catalog(experiment_id: str | None = None, status: str | None = None) -> dict[str, Any]:
+    if experiment_id is None and status is None:
+        return computational_knowledge.catalog()
+    return {
+        "kind": "computational_knowledge_catalog",
+        "items": computational_knowledge.list_artifacts(experiment_id=experiment_id, status=status),
+        "authority": "evidence_integrity_content_addressed",
+    }
+
+
+@app.get("/api/discovery/knowledge/{knowledge_artifact_id}")
+def discovery_knowledge_artifact(knowledge_artifact_id: str) -> dict[str, Any]:
+    record = computational_knowledge.get_artifact(knowledge_artifact_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="knowledge artifact not found")
+    return record
+
+
+@app.post("/api/discovery/knowledge/seed-references")
+def discovery_knowledge_seed_references() -> dict[str, Any]:
+    published = computational_knowledge.seed_reference_knowledge()
+    return {"published": len(published), "items": [
+        {"knowledge_artifact_id": p["knowledge_artifact_id"], "scientific_status": p["scientific_status"]}
+        for p in published
+    ]}
 
 
 @app.post("/api/discovery/selection/validate")
@@ -483,6 +514,11 @@ def discovery_selection_validate(body: DiscoverySelectionRequest) -> dict[str, A
             selection["candidate_id"] = None
             selection["evaluation_id"] = None
             selection["evidence_seal_id"] = None
+    if selection.get("knowledge_artifact_id"):
+        if computational_knowledge.get_artifact(selection["knowledge_artifact_id"]) is None:
+            available = False
+            reason = "knowledge_artifact_not_found"
+            selection["knowledge_artifact_id"] = None
     return {"selection": selection, "available": available, "reason": reason}
 
 
@@ -491,9 +527,11 @@ def scalar_oe_runs(benchmark: str = "scalar", condition: str = CONDITION_EVOLUTI
     """Inventory of allowlisted discovery conditions (evolutionary or LLM sample)."""
     try:
         if condition == CONDITION_LLM_SAMPLE:
-            if benchmark != "sorting":
-                raise ValueError("llm_sample is only defined for the sorting benchmark")
-            return comparative_llm_sample.inventory()
+            if benchmark == "sorting":
+                return comparative_llm_sample.inventory()
+            if benchmark == "compression":
+                return comparative_compression_sample.inventory()
+            raise ValueError("llm_sample is only defined for sorting and compression benchmarks")
         data = scalar_openevolve.inventory(benchmark)
         data["condition"] = CONDITION_EVOLUTIONARY
         return data
@@ -520,10 +558,12 @@ def scalar_oe_start(body: ScalarOeStartRequest) -> dict[str, Any]:
     """
     try:
         if body.condition == CONDITION_LLM_SAMPLE:
-            if body.benchmark != "sorting":
-                raise ValueError("llm_sample is only defined for the sorting benchmark")
             samples = body.samples if body.samples is not None else min(body.iterations, 8)
-            return comparative_llm_sample.start_run(samples=samples, model=body.model)
+            if body.benchmark == "sorting":
+                return comparative_llm_sample.start_run(samples=samples, model=body.model)
+            if body.benchmark == "compression":
+                return comparative_compression_sample.start_run(samples=samples, model=body.model)
+            raise ValueError("llm_sample is only defined for sorting and compression benchmarks")
         if body.condition not in (CONDITION_EVOLUTIONARY,):
             raise ValueError("unsupported discovery condition")
         return scalar_openevolve.start_run(

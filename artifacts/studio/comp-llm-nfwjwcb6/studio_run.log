@@ -1,0 +1,31 @@
+{
+  "condition": "llm_sample",
+  "benchmark": "compression",
+  "model": "qwen2.5-coder:7b",
+  "samples": 2,
+  "model_calls": [
+    {
+      "sample": 1,
+      "elapsed_s": 1.4768507500120904,
+      "eval_count": 26,
+      "prompt_eval_count": 86,
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "inference_options": {
+        "temperature": 0.8
+      },
+      "prompt_sha256": "d26d05ebed37c565b3d90a72c3e2fc1d98726ab0f7b51163309824522022937d"
+    },
+    {
+      "sample": 2,
+      "elapsed_s": 0.47434745900682174,
+      "eval_count": 26,
+      "prompt_eval_count": 86,
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "inference_options": {
+        "temperature": 0.8
+      },
+      "prompt_sha256": "d26d05ebed37c565b3d90a72c3e2fc1d98726ab0f7b51163309824522022937d"
+    }
+  ],
+  "note": "independent sampling; not evolutionary search"
+}

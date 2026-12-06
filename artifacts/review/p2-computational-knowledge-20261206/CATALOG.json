@@ -1,0 +1,330 @@
+{
+  "counts_by_status": {
+    "evolutionary_discovery": 1,
+    "independently_verified": 1,
+    "proposed_artifact": 0,
+    "reference_knowledge": 2,
+    "scientifically_accepted": 0
+  },
+  "items": [
+    {
+      "knowledge_artifact_id": "ck-839f4690dcea67c4d2c62cab85e145b6087ce259e0a22743a3ffb68d7c3fea8a",
+      "content_id": "content:839f4690dcea67c4d2c62cab85e145b6087ce259e0a22743a3ffb68d7c3fea8a",
+      "artifact_kind": "lossless_codec_spec",
+      "experiment_id": "lossless_reconstruction_efficiency_v1",
+      "benchmark_id": "compression",
+      "scientific_status": "reference_knowledge",
+      "evolutionary_search": false,
+      "source_sha256": "839f4690dcea67c4d2c62cab85e145b6087ce259e0a22743a3ffb68d7c3fea8a",
+      "validation_evidence": {
+        "agreement": "matched",
+        "evaluator": {
+          "compression_ratio": 11.575757575757576,
+          "exact_reconstruction": 1.0,
+          "fixtures_passed": 3.0,
+          "fixtures_total": 3.0
+        },
+        "independent_verification": {
+          "compression_ratio": 11.575757575757576,
+          "details": [
+            {
+              "encoded_bytes": 10,
+              "exact": true,
+              "fixture": "repetitive"
+            },
+            {
+              "encoded_bytes": 48,
+              "exact": true,
+              "fixture": "structured"
+            },
+            {
+              "encoded_bytes": 8,
+              "exact": true,
+              "fixture": "nibble"
+            }
+          ],
+          "encoded_bytes": 66,
+          "evolutionary_discovery": false,
+          "exact_reconstruction": true,
+          "fixtures_passed": 3,
+          "fixtures_total": 3,
+          "implementation": "independent_lossless_verify_v1",
+          "original_bytes": 764,
+          "status": "verified"
+        }
+      },
+      "structural_characteristics": {
+        "artifact_kind": "lossless_codec_spec",
+        "codec_ops": [
+          "rle"
+        ],
+        "codec_pipeline": [
+          {
+            "op": "rle"
+          }
+        ],
+        "line_count": 7,
+        "source_bytes": 114
+      },
+      "scientific_limitations": [
+        "Hand-authored RLE reference is not an evolutionary discovery.",
+        "Efficiency is fixture-specific; not a universal compressor claim."
+      ],
+      "content_sha256": "b8c5ae8724dab98da869dc4ce577f4d079ee89b620ae88e1379a4f640e650c55"
+    },
+    {
+      "knowledge_artifact_id": "ck-dcfed89b520897d7f13e603d3ca1f6193796fcdacbdeb5943f3267c37814f883",
+      "content_id": "content:dcfed89b520897d7f13e603d3ca1f6193796fcdacbdeb5943f3267c37814f883",
+      "artifact_kind": "lossless_codec_spec",
+      "experiment_id": "lossless_reconstruction_efficiency_v1",
+      "benchmark_id": "compression",
+      "scientific_status": "reference_knowledge",
+      "evolutionary_search": false,
+      "source_sha256": "dcfed89b520897d7f13e603d3ca1f6193796fcdacbdeb5943f3267c37814f883",
+      "validation_evidence": {
+        "agreement": "matched",
+        "evaluator": {
+          "compression_ratio": 1.0,
+          "exact_reconstruction": 1.0,
+          "fixtures_passed": 3.0,
+          "fixtures_total": 3.0
+        },
+        "independent_verification": {
+          "compression_ratio": 1.0,
+          "details": [
+            {
+              "encoded_bytes": 300,
+              "exact": true,
+              "fixture": "repetitive"
+            },
+            {
+              "encoded_bytes": 256,
+              "exact": true,
+              "fixture": "structured"
+            },
+            {
+              "encoded_bytes": 208,
+              "exact": true,
+              "fixture": "nibble"
+            }
+          ],
+          "encoded_bytes": 764,
+          "evolutionary_discovery": false,
+          "exact_reconstruction": true,
+          "fixtures_passed": 3,
+          "fixtures_total": 3,
+          "implementation": "independent_lossless_verify_v1",
+          "original_bytes": 764,
+          "status": "verified"
+        }
+      },
+      "structural_characteristics": {
+        "artifact_kind": "lossless_codec_spec",
+        "codec_ops": [
+          "identity"
+        ],
+        "codec_pipeline": [
+          {
+            "op": "identity"
+          }
+        ],
+        "line_count": 9,
+        "source_bytes": 159
+      },
+      "scientific_limitations": [
+        "Identity codec is a baseline, not an efficiency claim.",
+        "Synthetic fixtures only."
+      ],
+      "content_sha256": "82a5895d42a3c99f5db7cc5d572d88bb70023785e2f8cf82b829ba21a74b2e72"
+    },
+    {
+      "knowledge_artifact_id": "ck-eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+      "content_id": "content:eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+      "artifact_kind": "sorting_network_codec",
+      "experiment_id": "sorting_network_compactness_v1",
+      "benchmark_id": "sorting",
+      "scientific_status": "evolutionary_discovery",
+      "evolutionary_search": true,
+      "source_sha256": "eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+      "validation_evidence": {
+        "dispositions": {
+          "attempt_records_retained": 2,
+          "computational_correctness": "correct",
+          "evidence_completeness": "complete",
+          "evidence_verification_status": "verified",
+          "execution_status": "complete",
+          "independent_verification": {
+            "comparators": 28,
+            "error": null,
+            "exhaustive_binary_cases": 256,
+            "exhaustive_binary_passed": 256,
+            "implementation": "independent_verify_v1",
+            "integer_cases": 4,
+            "integer_passed": 4,
+            "status": "verified",
+            "zero_one_verified": true
+          },
+          "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+          "reasons": [
+            "no_verified_improvement_over_seed",
+            "acceptance_not_inferred_from_native_best_pointer"
+          ],
+          "recorded_improvement": {
+            "best_comparators": 28,
+            "known_reference_comparators": 19,
+            "seed_comparators": 28,
+            "vs_known_reference": false,
+            "vs_seed": false
+          },
+          "reference_comparison": {
+            "best_comparators": 28,
+            "best_zero_one_verified": true,
+            "improved_compactness": false,
+            "improved_vs_known_reference": false,
+            "improved_vs_seed": false,
+            "known_reference_comparators": 19,
+            "known_reference_construction": "literature_batcher_odd_even_mergesort",
+            "known_reference_evolutionary_discovery": false,
+            "known_reference_id": "batcher_oddeven_n8_s19_v1",
+            "known_reference_zero_one_verified": true,
+            "seed_comparators": 28,
+            "seed_zero_one_verified": true
+          },
+          "scientific_acceptance": "not_accepted"
+        },
+        "evaluator_metrics": {
+          "combined_score": 1.5625,
+          "comparators": 28,
+          "exhaustive_binary_cases": 256,
+          "exhaustive_binary_passed": 256,
+          "exhaustive_correct": 1.0,
+          "held_out_accuracy": 1.0,
+          "held_out_cases": 128,
+          "held_out_passed": 128,
+          "iteration": 0,
+          "program_id": "1e5f3317-9fc0-4fbb-9397-1a96ffb7df70",
+          "train_accuracy": 1.0,
+          "train_cases": 128,
+          "train_passed": 128,
+          "valid_network": 1.0
+        },
+        "independent_review": {
+          "exhaustive_binary_cases": 256,
+          "exhaustive_binary_passed": 256,
+          "held_out_cases": 128,
+          "held_out_passed": 128,
+          "independent_agreement": "matched",
+          "independent_implementation": {
+            "comparators": 28,
+            "error": null,
+            "exhaustive_binary_cases": 256,
+            "exhaustive_binary_passed": 256,
+            "implementation": "independent_verify_v1",
+            "integer_cases": 4,
+            "integer_passed": 4,
+            "status": "verified",
+            "zero_one_verified": true
+          },
+          "inspection_partition_cases": 128,
+          "inspection_partition_passed": 128,
+          "integer_cases": 4,
+          "integer_passed": 4,
+          "status": "reviewed",
+          "zero_one_verified": true
+        }
+      },
+      "structural_characteristics": {
+        "artifact_kind": "sorting_network_codec",
+        "line_count": 13,
+        "source_bytes": 417
+      },
+      "scientific_limitations": [
+        "Persistence establishes integrity of recorded bytes, not authenticity of discovery trajectory.",
+        "Scientific acceptance is never inferred from storage alone."
+      ],
+      "content_sha256": "b5d979a17f8f4f4217335c82a83a6553e347343c5e899568a487798c558e7b76"
+    },
+    {
+      "knowledge_artifact_id": "ck-f0b0082f9fd405edc6641938d8e1b0696fdb7c66f028896744027c0919d5a401",
+      "content_id": "content:f0b0082f9fd405edc6641938d8e1b0696fdb7c66f028896744027c0919d5a401",
+      "artifact_kind": "lossless_codec_spec",
+      "experiment_id": "lossless_reconstruction_efficiency_v1",
+      "benchmark_id": "compression",
+      "scientific_status": "independently_verified",
+      "evolutionary_search": true,
+      "source_sha256": "f0b0082f9fd405edc6641938d8e1b0696fdb7c66f028896744027c0919d5a401",
+      "validation_evidence": {
+        "agreement": "matched",
+        "dispositions": {
+          "scientific_acceptance": "not_accepted"
+        },
+        "evaluator_metrics": {
+          "combined_score": 1.0,
+          "compression_ratio": 11.575757575757576,
+          "encoded_bytes": 66.0,
+          "exact_reconstruction": 1.0,
+          "fixtures_passed": 3.0,
+          "fixtures_total": 3.0,
+          "original_bytes": 764.0,
+          "valid_codec": 1.0
+        },
+        "evaluator_validation": {
+          "compression_ratio": 11.575757575757576,
+          "exact_reconstruction": 1.0,
+          "fixtures_passed": 3.0,
+          "fixtures_total": 3.0
+        },
+        "independent_verification": {
+          "compression_ratio": 11.575757575757576,
+          "details": [
+            {
+              "encoded_bytes": 10,
+              "exact": true,
+              "fixture": "repetitive"
+            },
+            {
+              "encoded_bytes": 48,
+              "exact": true,
+              "fixture": "structured"
+            },
+            {
+              "encoded_bytes": 8,
+              "exact": true,
+              "fixture": "nibble"
+            }
+          ],
+          "encoded_bytes": 66,
+          "evolutionary_discovery": false,
+          "exact_reconstruction": true,
+          "fixtures_passed": 3,
+          "fixtures_total": 3,
+          "implementation": "independent_lossless_verify_v1",
+          "original_bytes": 764,
+          "status": "verified"
+        }
+      },
+      "structural_characteristics": {
+        "artifact_kind": "lossless_codec_spec",
+        "codec_ops": [
+          "identity",
+          "rle"
+        ],
+        "codec_pipeline": [
+          {
+            "op": "identity"
+          },
+          {
+            "op": "rle"
+          }
+        ],
+        "line_count": 2,
+        "source_bytes": 88
+      },
+      "scientific_limitations": [
+        "Persistence establishes integrity of recorded bytes, not authenticity of discovery trajectory.",
+        "Scientific acceptance is never inferred from storage alone."
+      ],
+      "content_sha256": "9b2b23d27e6ad4d70825a37a73770ac7299d8b4a80282061e4263e0f9d11eb75"
+    }
+  ]
+}

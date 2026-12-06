@@ -16,12 +16,13 @@ from typing import Any, Callable
 
 from evostrategy.studio import discovery_evidence as evidence
 from evostrategy.studio.discovery_contracts import (
+    BENCHMARK_COMPRESSION,
     BENCHMARK_SCALAR,
     BENCHMARK_SORTING,
     CONDITION_EVOLUTIONARY,
     CONDITION_LLM_SAMPLE,
-    EXPERIMENT_SCALAR,
-    EXPERIMENT_SORTING,
+    PREFIX_COMP_LLM,
+    PREFIX_COMP_OE,
     PREFIX_SCALAR_OE,
     PREFIX_SORT_LLM,
     PREFIX_SORT_OE,
@@ -33,13 +34,35 @@ from evostrategy.studio.paths import ROOT
 ARTIFACT_ROOT = ROOT / "artifacts" / "studio"
 SORT_BENCH = ROOT / "experiments" / "openevolve_sorting_network"
 SCALAR_BENCH = ROOT / "experiments" / "openevolve_scalar_representation"
+COMP_BENCH = ROOT / "experiments" / "openevolve_lossless_compression"
 DEFAULT_MODEL = "qwen2.5-coder:7b"
 
 _RUN_PATTERNS = {
     PREFIX_SORT_OE: re.compile(r"^sort-oe-[A-Za-z0-9_-]+$"),
     PREFIX_SORT_LLM: re.compile(r"^sort-llm-[A-Za-z0-9_-]+$"),
     PREFIX_SCALAR_OE: re.compile(r"^scalar-oe-[A-Za-z0-9_-]+$"),
+    PREFIX_COMP_OE: re.compile(r"^comp-oe-[A-Za-z0-9_-]+$"),
+    PREFIX_COMP_LLM: re.compile(r"^comp-llm-[A-Za-z0-9_-]+$"),
 }
+
+_COMPANION_FILES = {
+    BENCHMARK_COMPRESSION: (
+        "fixtures.py",
+        "codec_runtime.py",
+        "independent_verify.py",
+        "reference_codec.py",
+    ),
+}
+
+
+def bench_dir(benchmark: str) -> Path:
+    if benchmark == BENCHMARK_SORTING:
+        return SORT_BENCH
+    if benchmark == BENCHMARK_SCALAR:
+        return SCALAR_BENCH
+    if benchmark == BENCHMARK_COMPRESSION:
+        return COMP_BENCH
+    raise ValueError("unknown benchmark")
 
 _jobs: dict[str, "DiscoveryJob"] = {}
 _lock = threading.Lock()
@@ -106,7 +129,7 @@ def prepare_run_directory(
         raise ValueError("unknown run prefix")
     if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._:/-]{1,128}", model):
         raise ValueError("invalid model name")
-    bench = SORT_BENCH if benchmark == BENCHMARK_SORTING else SCALAR_BENCH
+    bench = bench_dir(benchmark)
     if not all((bench / name).is_file() for name in ("initial_program.py", "evaluator.py", "config.yaml")):
         raise FileNotFoundError("OpenEvolve benchmark files missing")
     experiment_id = experiment_for_benchmark(benchmark)
@@ -124,7 +147,20 @@ def prepare_run_directory(
         inputs.mkdir()
         for name in ("initial_program.py", "evaluator.py", "config.yaml"):
             shutil.copyfile(bench / name, inputs / name)
+        for name in _COMPANION_FILES.get(benchmark, ()):
+            if (bench / name).is_file():
+                shutil.copyfile(bench / name, inputs / name)
         started = datetime.now(timezone.utc).isoformat()
+        if condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_SORTING:
+            kind = "sorting_network_llm_sample"
+        elif condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPRESSION:
+            kind = "lossless_compression_llm_sample"
+        elif condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_SORTING:
+            kind = "sorting_network_openevolve"
+        elif condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_COMPRESSION:
+            kind = "lossless_compression_openevolve"
+        else:
+            kind = "scalar_expression_openevolve"
         job = DiscoveryJob(
             run_id=run_id,
             condition=condition,
@@ -135,13 +171,7 @@ def prepare_run_directory(
             output_dir=str(out),
             model=model,
             budget=budget,
-            kind=(
-                "sorting_network_openevolve"
-                if condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_SORTING
-                else "sorting_network_llm_sample"
-                if condition == CONDITION_LLM_SAMPLE
-                else "scalar_expression_openevolve"
-            ),
+            kind=kind,
         )
         manifest = {
             "schema": 1,
@@ -238,8 +268,7 @@ def publish_terminal(
             iterations=job.budget if budget_as_iterations else job.budget,
             started_at=job.started_at,
             model_digest=evidence.probe_model_digest(job.model),
-            evaluator_path=(SORT_BENCH if job.benchmark == BENCHMARK_SORTING else SCALAR_BENCH)
-            / "evaluator.py",
+            evaluator_path=bench_dir(job.benchmark) / "evaluator.py",
         )
         return sealed
     except FileExistsError:
@@ -276,11 +305,13 @@ def read_best(out: Path, *, strict: bool = False) -> tuple[dict[str, Any], str |
 
 def match_run(run_id: str) -> tuple[str, str] | None:
     """Return (benchmark, condition) for a run identity."""
-    for prefix, pattern in _RUN_PATTERNS.items():
+    from evostrategy.studio.discovery_contracts import benchmark_for_run_id
+
+    for _prefix, pattern in _RUN_PATTERNS.items():
         if pattern.fullmatch(run_id):
             cond = condition_for_run_id(run_id)
-            bench = BENCHMARK_SORTING if prefix != PREFIX_SCALAR_OE else BENCHMARK_SCALAR
-            if cond:
+            bench = benchmark_for_run_id(run_id)
+            if cond and bench:
                 return bench, cond
     return None
 
@@ -352,9 +383,13 @@ def summarize_path(path: Path) -> dict[str, Any]:
         "model": model,
         "kind": (
             "sorting_network_llm_sample"
-            if condition == CONDITION_LLM_SAMPLE
+            if condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_SORTING
+            else "lossless_compression_llm_sample"
+            if condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPRESSION
             else "sorting_network_openevolve"
-            if benchmark == BENCHMARK_SORTING
+            if condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_SORTING
+            else "lossless_compression_openevolve"
+            if condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_COMPRESSION
             else "scalar_expression_openevolve"
         ),
         "arbitrary_python_execution": False,
@@ -388,8 +423,14 @@ def inventory(*, benchmark: str, condition: str) -> dict[str, Any]:
     if benchmark == BENCHMARK_SCALAR and condition == CONDITION_EVOLUTIONARY:
         kind = "scalar_expression_openevolve_inventory"
         authority = "allowed_bounded_scalar_expression"
-    elif condition == CONDITION_LLM_SAMPLE:
+    elif condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_SORTING:
         kind = "sorting_network_llm_sample_inventory"
+        authority = "allowed_bounded_discovery"
+    elif condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPRESSION:
+        kind = "lossless_compression_llm_sample_inventory"
+        authority = "allowed_bounded_discovery"
+    elif benchmark == BENCHMARK_COMPRESSION:
+        kind = "lossless_compression_openevolve_inventory"
         authority = "allowed_bounded_discovery"
     else:
         kind = "discovery_inventory"
@@ -397,9 +438,7 @@ def inventory(*, benchmark: str, condition: str) -> dict[str, Any]:
     return {
         "kind": kind,
         "experiment_id": experiment_for_benchmark(benchmark),
-        "benchmark": str(
-            (SORT_BENCH if benchmark == BENCHMARK_SORTING else SCALAR_BENCH).relative_to(ROOT)
-        ),
+        "benchmark": str(bench_dir(benchmark).relative_to(ROOT)),
         "condition": condition,
         "items": items,
         "active_job": active,
@@ -411,7 +450,7 @@ def inventory(*, benchmark: str, condition: str) -> dict[str, Any]:
 
 def attach_discovery(summary: dict[str, Any], path: Path) -> dict[str, Any]:
     bench = summary["benchmark_id"]
-    evaluator = (SORT_BENCH if bench == BENCHMARK_SORTING else SCALAR_BENCH) / "evaluator.py"
+    evaluator = bench_dir(bench) / "evaluator.py"
     try:
         summary["discovery"] = evidence.detail(
             path,
@@ -430,6 +469,31 @@ def attach_discovery(summary: dict[str, Any], path: Path) -> dict[str, Any]:
                 if summary.get("evolutionary_search")
                 else "independent_proposal"
             )
+            # Persist computational knowledge independently of the run directory.
+            source = summary.get("best_source")
+            if isinstance(source, str) and source and summary.get("status") == "complete":
+                try:
+                    from evostrategy.studio import computational_knowledge as knowledge
+
+                    ingested = knowledge.ingest_from_run(
+                        source=source,
+                        benchmark_id=bench,
+                        experiment_id=summary.get("experiment_id") or "",
+                        run_id=summary.get("run_id"),
+                        evolutionary_search=bool(summary.get("evolutionary_search")),
+                        evaluation_ref=(summary["discovery"].get("best_candidate_id")),
+                        metrics=summary.get("metrics") if isinstance(summary.get("metrics"), dict) else None,
+                        independent_review=summary.get("independent_review")
+                        if isinstance(summary.get("independent_review"), dict)
+                        else None,
+                        dispositions=summary["discovery"].get("dispositions")
+                        if isinstance(summary["discovery"].get("dispositions"), dict)
+                        else None,
+                    )
+                    summary["discovery"]["knowledge_artifact_id"] = ingested.get("knowledge_artifact_id")
+                    summary["discovery"]["knowledge_status"] = ingested.get("scientific_status")
+                except (OSError, ValueError, TypeError):
+                    pass
     except (OSError, ValueError, TypeError) as exc:
         summary["discovery_error"] = str(exc)
     return summary

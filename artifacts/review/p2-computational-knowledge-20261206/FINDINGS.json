@@ -1,0 +1,54 @@
+{
+  "kind": "p2_computational_knowledge_findings",
+  "recorded_at": "2026-12-06T21:44:01.365064+00:00",
+  "experiment_id": "lossless_reconstruction_efficiency_v1",
+  "catalog_counts": {
+    "evolutionary_discovery": 1,
+    "independently_verified": 1,
+    "proposed_artifact": 0,
+    "reference_knowledge": 2,
+    "scientifically_accepted": 0
+  },
+  "live_runs": {
+    "llm_sample": {
+      "run_id": "comp-llm-nfwjwcb6",
+      "status": "complete",
+      "best_compression_ratio": 1.0,
+      "note": "Independent samples did not beat identity seed efficiency in this diagnostic."
+    },
+    "evolutionary": {
+      "run_id": "comp-oe-raz9qc59",
+      "status": "complete",
+      "best_compression_ratio": 1.0,
+      "note": "1-iteration OpenEvolve remained at identity seed; no efficiency advantage claimed."
+    }
+  },
+  "reference_artifacts": [
+    {
+      "ops": [
+        "identity"
+      ],
+      "status": "reference_knowledge"
+    },
+    {
+      "ops": [
+        "rle"
+      ],
+      "status": "reference_knowledge",
+      "note": "Hand-authored RLE; not evolutionary discovery."
+    }
+  ],
+  "independently_verified_example": {
+    "ops": [
+      "identity",
+      "rle"
+    ],
+    "status": "independently_verified",
+    "note": "Exact reconstruction verified by independent implementation; not scientifically accepted from storage alone."
+  },
+  "non_claims": [
+    "No general-purpose compressor claim.",
+    "No evolutionary advantage claimed from diagnostic budgets.",
+    "Scientific acceptance requires disposition gates, not catalog persistence."
+  ]
+}

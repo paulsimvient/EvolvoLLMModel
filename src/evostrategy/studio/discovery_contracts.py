@@ -11,28 +11,59 @@ from typing import Any
 
 EXPERIMENT_SORTING = "sorting_network_compactness_v1"
 EXPERIMENT_SCALAR = "scalar_expression_control_v1"
+EXPERIMENT_COMPRESSION = "lossless_reconstruction_efficiency_v1"
 
 CONDITION_SEED_REFERENCE = "seed_reference"
 CONDITION_KNOWN_REFERENCE = "known_reference_19"
+CONDITION_KNOWN_RLE_REFERENCE = "known_reference_rle"
 CONDITION_LLM_SAMPLE = "llm_sample"
 CONDITION_EVOLUTIONARY = "evolutionary"
 
 # Runnable launch conditions (references are not launched as jobs).
 RUNNABLE_CONDITIONS = frozenset({CONDITION_EVOLUTIONARY, CONDITION_LLM_SAMPLE})
-REFERENCE_CONDITIONS = frozenset({CONDITION_SEED_REFERENCE, CONDITION_KNOWN_REFERENCE})
+REFERENCE_CONDITIONS = frozenset({
+    CONDITION_SEED_REFERENCE,
+    CONDITION_KNOWN_REFERENCE,
+    CONDITION_KNOWN_RLE_REFERENCE,
+})
 CONDITIONS = RUNNABLE_CONDITIONS | REFERENCE_CONDITIONS
 
 BENCHMARK_SORTING = "sorting"
 BENCHMARK_SCALAR = "scalar"
-BENCHMARKS = frozenset({BENCHMARK_SORTING, BENCHMARK_SCALAR})
+BENCHMARK_COMPRESSION = "compression"
+BENCHMARKS = frozenset({BENCHMARK_SORTING, BENCHMARK_SCALAR, BENCHMARK_COMPRESSION})
 
 PREFIX_SORT_OE = "sort-oe-"
 PREFIX_SORT_LLM = "sort-llm-"
 PREFIX_SCALAR_OE = "scalar-oe-"
+PREFIX_COMP_OE = "comp-oe-"
+PREFIX_COMP_LLM = "comp-llm-"
 
 LINEAGE_EVOLUTIONARY = "evolutionary_ancestry"
 LINEAGE_INDEPENDENT = "independent_proposal"
 LINEAGE_REFERENCE = "reference_construction"
+
+# --- Persistent computational knowledge (run-independent) ----------------------
+
+KNOWLEDGE_SCHEMA = "evo_computational_knowledge_v1"
+
+KNOWLEDGE_STATUS_REFERENCE = "reference_knowledge"
+KNOWLEDGE_STATUS_PROPOSED = "proposed_artifact"
+KNOWLEDGE_STATUS_EVOLUTIONARY = "evolutionary_discovery"
+KNOWLEDGE_STATUS_VERIFIED = "independently_verified"
+KNOWLEDGE_STATUS_ACCEPTED = "scientifically_accepted"
+
+KNOWLEDGE_STATUSES = frozenset({
+    KNOWLEDGE_STATUS_REFERENCE,
+    KNOWLEDGE_STATUS_PROPOSED,
+    KNOWLEDGE_STATUS_EVOLUTIONARY,
+    KNOWLEDGE_STATUS_VERIFIED,
+    KNOWLEDGE_STATUS_ACCEPTED,
+})
+
+ARTIFACT_KIND_SORTING_NETWORK = "sorting_network_codec"
+ARTIFACT_KIND_SCALAR_EXPRESSION = "scalar_expression"
+ARTIFACT_KIND_LOSSLESS_CODEC = "lossless_codec_spec"
 
 DISPOSITION_FIELDS = (
     "execution_status",
@@ -52,6 +83,7 @@ SELECTION_KEYS = (
     "evaluation_id",
     "observation_index",
     "evidence_seal_id",
+    "knowledge_artifact_id",
 )
 
 EXPERIMENT_DEFINITIONS: dict[str, dict[str, Any]] = {
@@ -114,12 +146,63 @@ EXPERIMENT_DEFINITIONS: dict[str, dict[str, Any]] = {
         ],
         "note": "Not a comparative sorting study.",
     },
+    EXPERIMENT_COMPRESSION: {
+        "experiment_id": EXPERIMENT_COMPRESSION,
+        "benchmark_id": BENCHMARK_COMPRESSION,
+        "title": "Lossless reconstruction efficiency",
+        "objective": (
+            "Discover bounded codec specifications that exactly reconstruct fixed "
+            "synthetic fixtures and improve representation efficiency. Exact "
+            "reconstruction is required before efficiency credit."
+        ),
+        "conditions": [
+            {
+                "condition_id": CONDITION_SEED_REFERENCE,
+                "label": "Identity seed codec",
+                "engine": "fixed_reference",
+                "evolutionary_search": False,
+                "runnable": False,
+            },
+            {
+                "condition_id": CONDITION_KNOWN_RLE_REFERENCE,
+                "label": "Known RLE reference pipeline",
+                "engine": "hand_authored_reference",
+                "evolutionary_search": False,
+                "runnable": False,
+            },
+            {
+                "condition_id": CONDITION_LLM_SAMPLE,
+                "label": "Independent LLM sampling",
+                "engine": "ollama_chat_sample",
+                "evolutionary_search": False,
+                "runnable": True,
+            },
+            {
+                "condition_id": CONDITION_EVOLUTIONARY,
+                "label": "Native OpenEvolve",
+                "engine": "openevolve",
+                "evolutionary_search": True,
+                "runnable": True,
+            },
+        ],
+        "note": (
+            "Synthetic fixtures only. Not a general-purpose compressor claim. "
+            "Composition and broader generalization belong to P3."
+        ),
+    },
 }
 
 
 def content_id(source_sha256: str) -> str:
     """Content-addressed computational source identity."""
     return "content:" + source_sha256
+
+
+def knowledge_artifact_identity(source_sha256: str) -> str:
+    """Filesystem-safe identity for persistent knowledge records."""
+    if not isinstance(source_sha256, str) or len(source_sha256) != 64:
+        raise ValueError("source_sha256 must be 64 hex characters")
+    return "ck-" + source_sha256
 
 
 def evaluation_id(*, kind: str, identity: str) -> str:
@@ -140,9 +223,11 @@ def native_program_id(native_id: str | None) -> str | None:
 
 
 def condition_for_run_id(run_id: str) -> str | None:
-    if run_id.startswith(PREFIX_SORT_LLM):
+    if run_id.startswith(PREFIX_SORT_LLM) or run_id.startswith(PREFIX_COMP_LLM):
         return CONDITION_LLM_SAMPLE
-    if run_id.startswith(PREFIX_SORT_OE) or run_id.startswith(PREFIX_SCALAR_OE):
+    if run_id.startswith(
+        (PREFIX_SORT_OE, PREFIX_SCALAR_OE, PREFIX_COMP_OE)
+    ):
         return CONDITION_EVOLUTIONARY
     return None
 
@@ -152,6 +237,8 @@ def benchmark_for_run_id(run_id: str) -> str | None:
         return BENCHMARK_SORTING
     if run_id.startswith(PREFIX_SCALAR_OE):
         return BENCHMARK_SCALAR
+    if run_id.startswith(PREFIX_COMP_OE) or run_id.startswith(PREFIX_COMP_LLM):
+        return BENCHMARK_COMPRESSION
     return None
 
 
@@ -160,6 +247,8 @@ def experiment_for_benchmark(benchmark_id: str) -> str | None:
         return EXPERIMENT_SORTING
     if benchmark_id == BENCHMARK_SCALAR:
         return EXPERIMENT_SCALAR
+    if benchmark_id == BENCHMARK_COMPRESSION:
+        return EXPERIMENT_COMPRESSION
     return None
 
 
@@ -206,10 +295,12 @@ def catalog() -> dict[str, Any]:
         "experiments": list(EXPERIMENT_DEFINITIONS.values()),
         "runnable_conditions": sorted(RUNNABLE_CONDITIONS),
         "reference_conditions": sorted(REFERENCE_CONDITIONS),
+        "knowledge_statuses": sorted(KNOWLEDGE_STATUSES),
         "identity_kinds": {
             "content_id": "content:<source_sha256>",
             "native_program_id": "native:<native_id>",
             "evaluation_id": "evaluation:(attempt|native|reference):<id>",
+            "knowledge_artifact_id": "ck-<source_sha256>",
         },
         "disposition_fields": list(DISPOSITION_FIELDS),
         "selection_keys": list(SELECTION_KEYS),

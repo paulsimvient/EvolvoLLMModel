@@ -232,9 +232,13 @@ def _numeric_exactly_equal(left: Any, right: Any) -> bool:
     return left == right or float(left) == float(right)
 
 
-def _metric_agreement(recorded: dict, independent: dict) -> tuple[bool, list[str]]:
+def _metric_agreement(
+    recorded: dict,
+    independent: dict,
+    keys: tuple[str, ...] | None = None,
+) -> tuple[bool, list[str]]:
     reasons: list[str] = []
-    for key in REQUIRED_SORTING_METRICS:
+    for key in keys or REQUIRED_SORTING_METRICS:
         if key not in recorded:
             reasons.append("missing_recorded_metric:" + key)
             continue
@@ -476,6 +480,81 @@ def assess_dispositions(
                 "improved_vs_known_reference": recorded_improvement["vs_known_reference"],
                 # Back-compat alias: seed-only compactness improvement.
                 "improved_compactness": recorded_improvement["vs_seed"],
+            }
+        except (OSError, ValueError, TypeError) as exc:
+            evidence_completeness = "incomplete"
+            evidence_status = "failed"
+            reasons.append("independent_verify_error:" + str(exc))
+    elif benchmark == "compression":
+        try:
+            verify_path = ROOT / "experiments" / "openevolve_lossless_compression" / "independent_verify.py"
+            spec = importlib.util.spec_from_file_location("evostrategy_compression_independent", verify_path)
+            if spec is None or spec.loader is None:
+                raise FileNotFoundError(verify_path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            independent = mod.verify_source(best_source)
+            exact = bool(independent.get("exact_reconstruction"))
+            computational_correctness = "correct" if exact else "incorrect"
+            if not exact:
+                reasons.append("exact_reconstruction_failed")
+            recorded = dict(recorded_metrics)
+            if isinstance(evaluator_review, dict):
+                for key in (
+                    "exact_reconstruction",
+                    "compression_ratio",
+                    "encoded_bytes",
+                    "original_bytes",
+                    "fixtures_passed",
+                    "fixtures_total",
+                ):
+                    if key not in recorded and key in evaluator_review:
+                        recorded[key] = evaluator_review[key]
+            indep_metrics = {
+                "exact_reconstruction": 1.0 if exact else 0.0,
+                "fixtures_passed": float(independent.get("fixtures_passed") or 0),
+                "fixtures_total": float(independent.get("fixtures_total") or 0),
+            }
+            if "fixtures_passed" in recorded:
+                recorded["fixtures_passed"] = float(recorded["fixtures_passed"])
+            if "fixtures_total" in recorded:
+                recorded["fixtures_total"] = float(recorded["fixtures_total"])
+            agreed, metric_reasons = _metric_agreement(
+                recorded,
+                indep_metrics,
+                keys=("exact_reconstruction", "fixtures_passed", "fixtures_total"),
+            )
+            reasons.extend(metric_reasons)
+            if gates_failed or metric_reasons or not agreed:
+                evidence_completeness = "inconsistent" if metric_reasons or gates_failed else "incomplete"
+                evidence_status = "inconsistent" if metric_reasons or gates_failed else "incomplete"
+            else:
+                evidence_completeness = "complete"
+                evidence_status = "verified" if exact else "verified_incorrect"
+            seed_ratio = None
+            if seed_source:
+                seed_v = mod.verify_source(seed_source)
+                seed_ratio = seed_v.get("compression_ratio")
+            best_ratio = independent.get("compression_ratio") if exact else None
+            recorded_improvement = {
+                "vs_seed": bool(
+                    exact
+                    and isinstance(seed_ratio, (int, float))
+                    and isinstance(best_ratio, (int, float))
+                    and best_ratio > seed_ratio
+                ),
+                "vs_known_reference": False,
+                "seed_comparators": None,
+                "known_reference_comparators": None,
+                "best_comparators": None,
+                "seed_compression_ratio": seed_ratio,
+                "best_compression_ratio": best_ratio,
+            }
+            reference = {
+                "seed_compression_ratio": seed_ratio,
+                "best_compression_ratio": best_ratio,
+                "improved_vs_seed": recorded_improvement["vs_seed"],
+                "known_reference_evolutionary_discovery": False,
             }
         except (OSError, ValueError, TypeError) as exc:
             evidence_completeness = "incomplete"
@@ -1149,10 +1228,11 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
         warnings.append("Seal reload: " + err)
 
     known_reference = None
-    try:
-        known_reference = load_known_reference()
-    except (OSError, ValueError, TypeError, RuntimeError) as exc:
-        warnings.append("Known reference unavailable: " + str(exc))
+    if benchmark == "sorting":
+        try:
+            known_reference = load_known_reference()
+        except (OSError, ValueError, TypeError, RuntimeError) as exc:
+            warnings.append("Known reference unavailable: " + str(exc))
 
     disposition_kwargs = dict(
         benchmark=benchmark,
