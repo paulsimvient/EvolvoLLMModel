@@ -32,7 +32,7 @@ These are scientifically useful **supporting instruments**, but product attentio
 
 ## 2. Architectural drift register (summary)
 
-Full IDs in [`ARCHITECTURAL_DECISION_REGISTER.md`](ARCHITECTURAL_DECISION_REGISTER.md) and section 6 below. Headline drifts:
+Full IDs in [`ARCHITECTURAL_DECISION_REGISTER.md`](ARCHITECTURAL_DECISION_REGISTER.md) (DRIFT-01…18) and section 6 below. Headline drifts:
 
 | ID | Drift | Severity |
 |----|-------|----------|

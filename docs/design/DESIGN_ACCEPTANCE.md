@@ -32,6 +32,7 @@
 - Implementation strength is highest for synthetic numerical/collective integrity and read-only historical program inspection.  
 - The original agent≠policy multi-agent runtime exists but is not the active product spine.  
 - Product drift toward demos and graphics is real; ADR-016 correctly stops further drift.  
+- Late source inventories add concrete HOLD/UI mismatches (dead discover clients, Timeline OE clock, learner framing, `env_status` “allowed_independent”) as DRIFT-11…18 — documentation findings only; no implementation authorized by this gate.  
 - No end-to-end multi-agent structural-learning acceptance is possible on current evidence.
 
 ## 4. Disposition

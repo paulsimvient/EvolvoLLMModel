@@ -14,7 +14,8 @@ Disposition codes: **R** retain · **C** consolidate · **I** isolate · **D** d
 | `security/untrusted_action_worker.py` | 83 | IPC worker for candidates | Present; not used under HOLD | Worker stdin/out | Boundary | trust/hold | **I** |
 | `registry/store.py` | 197 | Versioned strategy registry | File+JSON registry; promotion restricted | Registry files | Policy artifact store | `test_registry_runtime`, review_* | **I** |
 | `evaluation/trusted_mpe2.py` | 165 | Trusted MPE2 evaluation | Fixture connectivity path | Eval artifacts | Historical interoperability | registry/runtime | **I** |
-| `outcomes/__init__.py` | 92 | Outcome records | Thin outcome helpers | Outcome files | Evidence adjunct | limited | **V** |
+| `outcomes/__init__.py` | 92 | Outcome taxonomy | Pure `classify_experiment`; **zero `src/` callers** | none | Orphan Phase-0.1 vocabulary | none | **D** |
+| `evaluation` ↔ `isolation` | — | Clear boundary | Mutual import cycle (lazy wrapper) | — | HOLD perimeter coupling | trust/hold | **V** (DRIFT-15) |
 
 **Finding:** The original agent-centered runtime exists but is **isolated and HOLD-gated**. Studio growth did not extend it into live structural policy learning.
 
@@ -22,7 +23,8 @@ Disposition codes: **R** retain · **C** consolidate · **I** isolate · **D** d
 
 | Component | LOC≈ | Intended | Actual | State owner | Research relation | Tests | Disp. |
 |-----------|-----:|----------|--------|-------------|-------------------|-------|------|
-| `studio/app.py` | 440 | FastAPI composition | Routes for all protocols + HOLD gate | Process | Shell | many | **C** |
+| `studio/app.py` | 440 | FastAPI composition | Routes + HOLD; lifespan starts geo + MPE2 loop | Process | Shell | many | **C/V** (DRIFT-17) |
+| `studio/env_status.py` | 90 | Health probes | Stale `execution_policy` claims OE “allowed_independent” | none | Misreports HOLD | none dedicated | **V** (DRIFT-14) |
 | `lineage_inventory.py` | 649 | Read-only OE lineage | Inventory, snapshot, structural hooks | Archive FS | **Primary historical evidence** | lineage, scientific_evidence, historical_attempts | **R** |
 | `structural_diff.py` | 71 | Static source/AST compare | Diff classification | Derived | Structural-change inspection | lineage/IDE tests | **R** |
 | `historical_math_evidence.py` | 135 | Scalar/provenance checks | Bounded independent point checks | Derived | Eval≠verify | scientific_evidence_core | **R** |
@@ -52,7 +54,10 @@ Disposition codes: **R** retain · **C** consolidate · **I** isolate · **D** d
 | `CollectiveWorkspace` | Fixed-rule agents UI | Live prefix replay | Ephemeral fetch | Supporting | **R** |
 | `EvolutionWorkspace` | SciPy populations | Numerical lab | Evolution API | Supporting | **R** |
 | `AnalysisWorkspace` / Validation / Sensing / Campaigns | Evidence surfaces | Multi-surface analysis | Mixed | Supporting | **C** |
-| `store/workbenchStore.ts` | Geo session UI state | Zustand geo/layers | Client | Geographic only | **I** |
+| `store/workbenchStore.ts` | Geo session UI state | Zustand geo/layers **plus** dead `startMath`/inventory hooks | Client | Geographic live; OE discover orphaned | **C/I** (DRIFT-11) |
+| `api/client.ts` | Typed Studio fetch | Includes `mathDiscover` HOLD client | none | HOLD surface | **C** with store |
+| `panels/Timeline.tsx` | Geographic playback | Frame seek + ghost OpenEvolve/`mathJob` track | Store | Implies live OE clock | **V** (DRIFT-12) |
+| `panels/HeaderBar.tsx` | Perspective/protocol nav | Brand “Computational learning laboratory” | Store health/geo | Framing overclaim risk | **V** (DRIFT-13) |
 | `map/MapWorkbench` | Geographic world | MapLibre passive viz | Geo session | Not structural learning | **I** |
 
 ## 4. Dependency sketch (actual)
@@ -81,4 +86,5 @@ No production edge from lineage archive → geographic entities or sensing instr
 2. Treat representation / SciPy / collective / sensing / geographic as **supporting instruments** with explicit non-claims.  
 3. Keep Phase 0 runtime/registry/security **isolated** until a design-approved reactivation path exists; HOLD remains.  
 4. Freeze U6–U9 presentation growth; reuse U3–U5 shell without redefining the product around it (ADR-016).  
-5. Avoid merging incompatible temporal axes into one “universal observation” model without explicit protocol adapters.
+5. Avoid merging incompatible temporal axes into one “universal observation” model without explicit protocol adapters.  
+6. Source-level follow-up inventories (frontend shell; runtime/studio packages) confirm: primary structural-learning UI remains lineage (+ inert robot presentation); highest cleanup value without lifting HOLD is dead discover clients, Timeline OE track, learner/discovery copy, and `env_status` HOLD misreport (DRIFT-11…14).
