@@ -10,11 +10,12 @@ import { useWorkbench } from "./store/workbenchStore";
 import { EvolutionWorkspace } from "./workspaces/EvolutionWorkspace";
 import { LineageWorkspace } from "./workspaces/LineageWorkspace";
 import { AnalysisWorkspace } from "./workspaces/AnalysisWorkspace";
+import { CollectiveWorkspace } from "./workspaces/CollectiveWorkspace";
 
-export type WorkspaceId = "world" | "evolution" | "lineage" | "analysis";
+export type WorkspaceId = "collective" | "world" | "evolution" | "lineage" | "analysis";
 
 export default function App() {
-  const [workspace, setWorkspace] = useState<WorkspaceId>("world");
+  const [workspace, setWorkspace] = useState<WorkspaceId>("collective");
   const refreshHealth = useWorkbench((s) => s.refreshHealth);
   const refreshGeo = useWorkbench((s) => s.refreshGeo);
   const ensureSession = useWorkbench((s) => s.ensureSession);
@@ -67,6 +68,7 @@ export default function App() {
           <Timeline />
         </>
       )}
+      <div style={{display:workspace === "collective"?"contents":"none"}}><CollectiveWorkspace /></div>
       {workspace === "evolution" && <EvolutionWorkspace />}
       {workspace === "lineage" && <LineageWorkspace />}
       {workspace === "analysis" && <AnalysisWorkspace />}

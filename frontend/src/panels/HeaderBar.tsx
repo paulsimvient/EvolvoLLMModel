@@ -3,6 +3,7 @@ import type { WorkspaceId } from "../App";
 import { useWorkbench } from "../store/workbenchStore";
 
 const WORKSPACES: { id: WorkspaceId; label: string; question: string }[] = [
+  {id:"collective", label:"Agents", question:"How does shared evidence change collective estimates?"},
   {
     id: "world",
     label: "World",
@@ -87,7 +88,7 @@ export function HeaderBar({
             </>
           )}
           {workspace !== "world" && (
-            <span className="chip">Independent experimental clock — not linked to World</span>
+            <span className="chip">Independent experimental clock</span>
           )}
           <span className="chip warn">Limitations apply</span>
           <span className={`chip ${depsOk ? "ok" : "warn"}`}>

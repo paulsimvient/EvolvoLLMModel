@@ -87,6 +87,8 @@ app.add_middleware(
 )
 
 app.include_router(geo_router)
+from evostrategy.studio.collective_routes import router as collective_router
+app.include_router(collective_router)
 
 if STATIC_DIR.is_dir():
     app.mount("/legacy-static", StaticFiles(directory=str(STATIC_DIR)), name="legacy-static")

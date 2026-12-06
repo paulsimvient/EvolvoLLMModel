@@ -1,0 +1,5 @@
+# Increment 8 — Collective estimation game
+
+Adds a standalone, abstract social-learning game to existing Studio; Agents is the default workspace. The maritime benchmark is unchanged under World. User allocates three synthetic public clues over twelve rounds; twelve persistent agents update scalar beliefs synchronously using documented fixed convex weights. No trained or generated policy, spatial navigation, combat, or control coupling. The backend is a pure deterministic replay of the seed and action prefix; inspecting frames is local read-only presentation. The synthetic truth is available to the observer to interpret accuracy. Agreement, individual error and group error are separate quantities. Not a validated human behavior model. Existing mathematical evolution and lineage remain independent. Increment 6C–G remain outstanding.
+
+Tests added: deterministic prefix, analytical update rules, budget and bounds, measured error, live UI round transitions and replay. CI status must be checked separately; no claim of independent scientific acceptance.

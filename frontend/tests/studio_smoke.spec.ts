@@ -16,6 +16,7 @@ test("studio workbench loads map shell", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-world").click();
   await expect(page.locator(".brand-title")).toHaveText("EvoStrategy Studio");
   await expect(page.getByTestId("frontend-build")).toContainText(/frontend build/i);
   await expect(page.getByTestId("experiment-narrative")).toContainText(/Research question/i);
@@ -30,6 +31,7 @@ test("studio workbench loads map shell", async ({ page }) => {
 
 test("world scientific UI: layers, inspector, no primary JSON wall", async ({ page }) => {
   await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-world").click();
   await expect(page.getByTestId("world-inspector")).toBeVisible();
   await expect(page.getByTestId("world-inspector")).toContainText("Scientific inspector");
   // Primary inspector must not be a raw JSON pre wall.
@@ -60,6 +62,7 @@ test("world scientific UI: layers, inspector, no primary JSON wall", async ({ pa
 
 test("session step pause reset and competition", async ({ page }) => {
   await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-world").click();
   await expect(page.locator(".brand-title")).toHaveText("EvoStrategy Studio");
   const sessionId = await activeSessionId(page);
 
@@ -242,4 +245,21 @@ test("program lineage workspace loads artifacts without execution", async ({ pag
     "../../artifacts/studio/increment_7_lineage_screenshot.png",
   );
   await page.screenshot({ path: shot, fullPage: true });
+});
+
+test("collective game decisions and read-only replay",async({page})=>{
+  await page.goto("http://127.0.0.1:8765/");
+  await expect(page.getByTestId("collective-round")).toHaveText("0 / 12");
+  await page.getByTestId("collective-discuss").click();
+  await expect(page.getByTestId("collective-round")).toHaveText("1 / 12");
+  await page.getByTestId("collective-reveal").click();
+  await expect(page.getByTestId("collective-round")).toHaveText("2 / 12");
+  await page.getByTestId("collective-agent").nth(1).click();
+  await expect(page.getByTestId("collective-inspector")).toContainText("A02");
+  await page.getByRole("button",{name:/0 initial/}).click();
+  await expect(page.getByTestId("collective-round")).toHaveText("0 / 12");
+  await expect(page.getByTestId("collective-discuss")).toBeDisabled();
+  await page.getByRole("button",{name:"Latest round"}).click();
+  await expect(page.getByTestId("collective-round")).toHaveText("2 / 12");
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_8_collective_screenshot.png"),fullPage:true});
 });

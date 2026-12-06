@@ -457,3 +457,27 @@ button:disabled { opacity: 0.45; cursor: default; }
     display: none;
   }
 }
+
+.collective-workspace {grid-row:3 / -1;overflow:auto;min-height:0;padding:12px 18px;display:flex;flex-direction:column;gap:12px;}
+.collective-intro h1 {font-size:1.45rem;margin:0 0 4px;}
+.collective-intro p {margin:0;color:var(--muted);font-size:.9rem;}
+.collective-metrics {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;}
+.collective-metrics>div {background:var(--panel);border:1px solid var(--line);padding:10px 12px;border-radius:7px;}
+.collective-metrics small {display:block;color:var(--muted);font-size:.75rem;}
+.collective-metrics strong {font-size:1.45rem;font-variant-numeric:tabular-nums;}
+.collective-grid {display:grid;grid-template-columns:minmax(190px,1fr) minmax(300px,2.6fr) minmax(220px,1fr);gap:10px;min-height:390px;}
+.collective-grid .panel {padding:12px;display:flex;flex-direction:column;align-items:stretch;gap:8px;overflow:auto;}
+.collective-grid h2,.collective-history h2 {font-size:1rem;margin:0;}
+.collective-grid h3 {margin:8px 0 0;font-size:.85rem;}
+.collective-grid p {margin:0;font-size:.82rem;line-height:1.4;}
+.collective-grid input[type=number] {width:100%;padding:6px;background:var(--panel-deep);color:var(--ink);border:1px solid var(--line);}
+.collective-network {border:1px solid var(--line);border-radius:8px;background:var(--panel-deep);padding:10px;display:flex;flex-direction:column;min-width:0;}
+.collective-network svg {width:100%;height:clamp(300px,44vh,520px);min-height:0;}
+.collective-network g[role=button] {cursor:pointer;outline-offset:3px;}
+.collective-history {background:var(--panel);padding:10px;border-radius:7px;}
+.collective-history label {display:inline-flex;align-items:center;gap:8px;margin:10px 12px 10px 0;}
+.collective-rounds {display:flex;gap:6px;overflow-x:auto;}
+.collective-rounds button {min-width:85px;display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-weight:400;}
+.collective-rounds button.active-round {outline:2px solid var(--warn);outline-offset:-2px;}
+.collective-rounds small {color:var(--muted);}
+@media(max-width:900px){.collective-grid{grid-template-columns:1fr;}.collective-metrics{grid-template-columns:repeat(2,1fr);}}
