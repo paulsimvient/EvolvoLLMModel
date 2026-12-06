@@ -51,3 +51,41 @@ class EvidenceIntegrityTests(unittest.TestCase):
             self.assertIn("working_tree_clean", stored["provenance"])
             self.assertGreaterEqual(stored["timing"]["callback_recording_s"], 0)
             self.assertIn("persistence_elapsed_s_response_only", rec)
+            self.assertEqual(stored["load_time_numerical_check"]["status"], "verified")
+
+    def test_reject_resealed_numerically_inconsistent(self):
+        """Content hash alone must not accept scientifically inconsistent evidence."""
+        import copy
+        from evostrategy.studio.evidence_integrity import atomic_record, content_hash
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(evo, "EVOLUTION_ARTIFACTS", Path(tmp)):
+            rec = evo.run_and_record_scipy_evolution(seed=7, maxiter=2, popsize=5)
+            eid = rec["experiment_id"]
+            path = Path(tmp) / f"{eid}.json"
+            tampered = json.loads(path.read_text())
+            # Corrupt a recorded objective while keeping schema markers, then reseal.
+            gen0 = tampered["generation_records"][0]
+            gen0["population"][0]["objective"] = float(gen0["population"][0]["objective"]) + 1.0
+            if tampered.get("verification"):
+                tampered["verification"]["status"] = "verified"
+            sealed = {k: v for k, v in tampered.items() if k != "content_sha256"}
+            sealed["content_sha256"] = content_hash(sealed)
+            path.write_text(json.dumps(sealed, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+            with self.assertRaises(ArtifactError) as ctx:
+                evo.load_experiment(eid)
+            self.assertIn("numerical inconsistency", str(ctx.exception))
+
+    def test_reject_missing_schema_on_population_record(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(evo, "EVOLUTION_ARTIFACTS", Path(tmp)):
+            rec = evo.run_and_record_scipy_evolution(seed=3, maxiter=2, popsize=5)
+            eid = rec["experiment_id"]
+            path = Path(tmp) / f"{eid}.json"
+            data = json.loads(path.read_text())
+            data.pop("evidence_schema", None)
+            data.pop("content_sha256", None)
+            from evostrategy.studio.evidence_integrity import content_hash
+            data["content_sha256"] = content_hash(data)
+            path.write_text(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+            with self.assertRaises(ArtifactError) as ctx:
+                evo.load_experiment(eid)
+            self.assertIn("legacy downgrade", str(ctx.exception))

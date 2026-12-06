@@ -44,8 +44,10 @@ def study(seed: int = 42, actions: list[Action] | None = None,
     if condition not in CONDITIONS:
         raise ValueError("unknown study condition")
     actions = list(actions or [])
-    # Preserve v1 validation and exact random-stream semantics.
-    original = simulate(seed, actions)
+    # Homogeneous control still executes the original v1 simulator for an
+    # independent bit-level match. Diverse conditions intentionally skip that
+    # duplicate full simulation and regenerate the matched RNG draws once.
+    original = simulate(seed, actions) if condition == "homogeneous" else None
     rng = random.Random(seed)
     truth = rng.uniform(20,80)
     noise = [rng.gauss(0,18) for _ in range(SIZE)]
@@ -117,18 +119,49 @@ def study(seed: int = 42, actions: list[Action] | None = None,
         record(action,prior,clue,updates)
 
     # Preserve the old result as the authoritative control for compatibility.
-    if condition=="homogeneous":
-        for before,after in zip(original["frames"],frames):
-            if any(abs(a["belief"]-b["belief"])>1e-12 for a,b in zip(before["agents"],after["agents"])):
+    if condition == "homogeneous":
+        assert original is not None
+        for before, after in zip(original["frames"], frames):
+            if any(
+                abs(a["belief"] - b["belief"]) > 1e-12
+                for a, b in zip(before["agents"], after["agents"])
+            ):
                 raise RuntimeError("homogeneous control no longer matches v1")
-    return {**original,"model_id":MODEL,"condition":condition,"frames":frames,
-            "reference_role":"observer-visible synthetic truth; never an input to update rules",
-            "condition_description":{
-                "homogeneous":"Original balanced rule; uniform private noise.",
-                "diverse_rules":"Three fixed rules; identical private observations to control.",
-                "diverse_quality":"Same three rules; crossed private noise levels, common standardized draws.",
-            }[condition],
-            "limitations":"Synthetic assumptions, fixed ring and fixed update rules. No fitted human behavior, learning of rules, or empirical validation."}
+        base = dict(original)
+    else:
+        # Matched metadata without replaying the homogeneous v1 update loop.
+        base = {
+            "model_id": MODEL,
+            "seed": seed,
+            "actions": actions,
+            "round_limit": ROUNDS,
+            "clue_budget": CLUES,
+            "truth": truth,
+            "complete": len(actions) == ROUNDS,
+            "edges": [[f"A{i+1:02d}", f"A{(i+1)%SIZE+1:02d}"] for i in range(SIZE)],
+            "units": "dimensionless estimate, 0–100",
+            "coupled_to_maritime": False,
+            "coupled_to_openevolve": False,
+            "generated_source_executed": False,
+        }
+    return {
+        **base,
+        "model_id": MODEL,
+        "condition": condition,
+        "frames": frames,
+        "reference_role": "observer-visible synthetic truth; never an input to update rules",
+        "condition_description": {
+            "homogeneous": "Original balanced rule; uniform private noise.",
+            "diverse_rules": "Three fixed rules; identical private observations to control.",
+            "diverse_quality": "Same three rules; crossed private noise levels, common standardized draws.",
+        }[condition],
+        "limitations": (
+            "Synthetic assumptions, fixed ring and fixed update rules. "
+            "No fitted human behavior, learning of rules, or empirical validation. "
+            "diverse_quality changes average pre-clipping observation variance as well as "
+            "heterogeneity — do not interpret that contrast as pure heterogeneity."
+        ),
+    }
 
 
 def compare(seed: int, actions: list[Action]) -> dict:

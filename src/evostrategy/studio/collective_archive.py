@@ -175,6 +175,20 @@ def overview(r):
             "trial_index":[{"schedule":t["schedule"],"condition":t["condition"],"seed":t["seed"],
                             "status":t["status"],"counterexample":_counterexample(t) if t["status"]=="verified" else None}
                            for t in r["trials"]],
+            "verification_layers": {
+                "recorded_at_capture": (
+                    "Per-trial verification objects written when the protocol originally ran "
+                    "(belief recomputation vs independent reference)."
+                ),
+                "archive_inspection_now": (
+                    "Seal/hash, protocol identity, trial inventory, frame metric consistency, "
+                    "and aggregate summary recomputation while loading — no simulation rerun."
+                ),
+                "still_unverified": (
+                    "Historical authenticity of execution environment; bit-identical RNG across "
+                    "platforms; empirical validity for real human groups."
+                ),
+            },
             "archive_check":"seal, fixed protocol, recorded frame metrics and aggregate consistency checked; no simulation rerun",
             "authenticity":"content integrity only; execution provenance is recorded, not independently authenticated"}
 

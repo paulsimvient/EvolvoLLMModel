@@ -550,6 +550,35 @@ def load_experiment(experiment_id: str) -> dict[str, Any] | None:
                 )
             if "native_iteration" not in g:
                 g["native_iteration"] = None  # legacy index is not a native solver iteration
+        data["load_time_numerical_check"] = {
+            "status": "not_applicable",
+            "note": "Legacy best-only records are not subject to full population recomputation.",
+        }
+        return data
+
+    # Sealed evo_evidence_v1 / v2 records: content hash proves integrity of bytes,
+    # not numerical consistency. Reject resealed but scientifically inconsistent data.
+    live = verify_record(data)
+    recorded = data.get("verification") if isinstance(data.get("verification"), dict) else None
+    data["load_time_numerical_check"] = {
+        "status": live.get("status"),
+        "max_abs_error": live.get("max_abs_error"),
+        "issues": live.get("issues"),
+        "note": (
+            "Independent scalar recomputation performed while loading. "
+            "Distinct from content_sha256 integrity and from any recorded verification claim."
+        ),
+        "recorded_verification_status": (recorded or {}).get("status"),
+    }
+    if live.get("status") == "failed":
+        raise ArtifactError(
+            "numerical inconsistency detected on load despite matching content hash "
+            f"(max_abs_error={live.get('max_abs_error')}; issues={live.get('issues')})"
+        )
+    if recorded and recorded.get("status") == "verified" and live.get("status") != "verified":
+        raise ArtifactError(
+            "recorded verification claim disagrees with load-time recomputation"
+        )
     return data
 
 

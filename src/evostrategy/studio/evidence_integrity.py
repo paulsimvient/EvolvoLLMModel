@@ -132,6 +132,21 @@ def validate_experiment(record: dict[str, Any]) -> None:
     if record.get("evidence_schema") != EVIDENCE_SCHEMA:
         if record.get("evidence_schema") is not None:
             raise ArtifactError("unknown evidence schema")
+        # Prevent silent integrity downgrade: population-bearing records without
+        # evidence_schema must not be treated as legacy best-only artifacts.
+        looks_modern = (
+            record.get("schema_version") == "evo_population_v2"
+            or record.get("terminal_population") is not None
+            or any(
+                isinstance(g, dict) and g.get("population")
+                for g in (record.get("generation_records") or [])
+            )
+        )
+        if looks_modern:
+            raise ArtifactError(
+                "population-bearing experiment missing evidence_schema; "
+                "refusing silent legacy downgrade"
+            )
         return
     required = ("experiment_id", "schema_version", "objective_id", "bounds", "seed",
                 "solver", "dependencies", "provenance", "generation_records", "result",

@@ -77,3 +77,18 @@ class CollectiveDiversityTests(unittest.TestCase):
             actual=study(42,actions,c["condition"])["frames"][-1]
             self.assertEqual(c["frames"][-1]["mean_absolute_error"],actual["mean_absolute_error"])
         self.assertEqual(r,compare(42,actions))
+
+    def test_diverse_conditions_skip_duplicate_v1_simulate(self):
+        """ARCH: non-homogeneous study must not re-execute the full v1 simulator."""
+        from unittest.mock import patch
+        from evostrategy.studio.collective_diversity import study
+        actions = ["discuss", "reveal"]
+        with patch("evostrategy.studio.collective_diversity.simulate") as sim:
+            study(5, actions, "diverse_rules")
+            sim.assert_not_called()
+        with patch("evostrategy.studio.collective_diversity.simulate") as sim:
+            study(5, actions, "diverse_quality")
+            sim.assert_not_called()
+        with patch("evostrategy.studio.collective_diversity.simulate") as sim:
+            study(5, actions, "homogeneous")
+            sim.assert_called_once()
