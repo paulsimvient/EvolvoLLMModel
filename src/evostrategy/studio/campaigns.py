@@ -1,6 +1,5 @@
 """Predeclared campaigns on the standalone scalar mathematical benchmark only."""
 from __future__ import annotations
-import math
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,29 +17,37 @@ CAMPAIGNS = ROOT / "artifacts" / "studio" / "campaigns"
 SCHEMA = "scalar_campaign_v1"
 MAX_TRIALS = 20
 MAX_EVALUATIONS = 24000
+REFERENCE_ID = "fm_sin_cos_quad_v1-grid401-scalar-v1"
+REFERENCE_N = 401
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def create(*, question: str, hypothesis: str, seeds: list[int], maxiter: int, popsize: int) -> dict:
-    if not question.strip() or not hypothesis.strip() or max(len(question), len(hypothesis)) > 1000:
+def _protocol_budget(question, hypothesis, seeds, maxiter, popsize) -> int:
+    if not isinstance(question,str) or not isinstance(hypothesis,str) or not question.strip() or not hypothesis.strip() or max(len(question), len(hypothesis)) > 1000:
         raise ArtifactError("question and hypothesis must contain 1–1000 characters")
-    if not 1 <= len(seeds) <= MAX_TRIALS or any(type(s) is not int or not 0 <= s <= 2**32-1 for s in seeds) or len(set(seeds)) != len(seeds):
+    if not isinstance(seeds,list) or not 1 <= len(seeds) <= MAX_TRIALS or any(type(s) is not int or not 0 <= s <= 2**32-1 for s in seeds) or len(set(seeds)) != len(seeds):
         raise ArtifactError("supply 1–20 distinct uint32 seeds")
     if type(maxiter) is not int or not 1 <= maxiter <= 40 or type(popsize) is not int or not 5 <= popsize <= 15:
         raise ArtifactError("configuration outside campaign bounds")
     budget = (maxiter+1)*2*popsize*len(seeds)
     if budget > MAX_EVALUATIONS:
         raise ArtifactError("campaign exceeds declared evaluation budget")
+    return budget
+
+
+def create(*, question: str, hypothesis: str, seeds: list[int], maxiter: int, popsize: int) -> dict:
+    budget = _protocol_budget(question,hypothesis,seeds,maxiter,popsize)
     cid = uuid.uuid4().hex
     manifest = {"campaign_id": cid, "schema_version": SCHEMA, "question": question.strip(),
                 "hypothesis": hypothesis.strip(), "created_at": now(), "seeds": list(seeds),
                 "objective_id": evo.OBJECTIVE_ID, "objective_formula": evo.OBJECTIVE_FORMULA,
                 "bounds": evo.BOUNDS, "solver": "scipy.optimize.differential_evolution",
                 "config": {"maxiter": maxiter, "popsize": popsize, "polish": False},
-                "evaluation_budget_upper_bound": budget, "provenance": provenance(ROOT),
+                "evaluation_budget_upper_bound": budget, "reference_protocol": REFERENCE_ID,
+                "reference_evaluation_count_if_not_cached": REFERENCE_N**2, "provenance": provenance(ROOT),
                 "outcomes": ["final_objective", "nfev", "termination_success", "population_dispersion", "scalar_verification"],
                 "interpretation": "Descriptive fixed-budget seeded trials on a single mathematical objective; no global-optimality or generalization claim.",
                 "coupled_to_maritime": False, "coupled_to_entity_control": False}
@@ -53,6 +60,16 @@ def _manifest(cid: str) -> dict:
         raise KeyError(cid)
     if m.get("schema_version") != SCHEMA or not m.get("content_sha256"):
         raise ArtifactError("invalid campaign manifest")
+    try:
+        cfg=m["config"]
+        budget=_protocol_budget(m["question"],m["hypothesis"],m["seeds"],cfg["maxiter"],cfg["popsize"])
+        if (set(cfg)!={"maxiter","popsize","polish"} or cfg["polish"] is not False or budget!=m["evaluation_budget_upper_bound"]
+            or m["objective_id"]!=evo.OBJECTIVE_ID or m["objective_formula"]!=evo.OBJECTIVE_FORMULA
+            or m["bounds"]!=[list(b) for b in evo.BOUNDS] or m["solver"]!="scipy.optimize.differential_evolution"
+            or m.get("reference_protocol",REFERENCE_ID)!=REFERENCE_ID):
+            raise ArtifactError("manifest protocol inconsistent")
+    except (KeyError,TypeError) as exc:
+        raise ArtifactError("invalid manifest fields") from exc
     return m
 
 
@@ -72,21 +89,52 @@ def _summary(values: list[float]) -> dict | None:
             "q25": float(q[0]), "q75": float(q[1]), "iqr": float(q[1]-q[0])}
 
 
+def _sealed_child(root: Path,key: str) -> dict | None:
+    record=read_record(root,key,"record_id")
+    if record is not None and not record.get("content_sha256"):
+        raise ArtifactError("unsealed campaign child: "+key)
+    return record
+
+
+def _reference() -> tuple[dict,int]:
+    root=CAMPAIGNS/"references"
+    if root.is_symlink():
+        raise ArtifactError("invalid reference directory")
+    cached=_sealed_child(root,REFERENCE_ID)
+    if cached is not None:
+        return cached,0
+    record={"record_id":REFERENCE_ID,**reference_grid(REFERENCE_N)}
+    try:
+        return atomic_record(root,REFERENCE_ID,record),REFERENCE_N**2
+    except FileExistsError:
+        # Another process published the same deterministic reference.
+        cached=_sealed_child(root,REFERENCE_ID)
+        if cached is None:
+            raise ArtifactError("reference publication failed")
+        return cached,REFERENCE_N**2
+
+
 def inspect(cid: str) -> dict:
     m = _manifest(cid)
     root = _directory(cid)
-    started = read_record(root, "execution", "record_id")
-    finished = read_record(root, "finished", "record_id")
+    started = _sealed_child(root, "execution")
+    finished = _sealed_child(root, "finished")
+    if started and started.get("manifest_sha256")!=m["content_sha256"]:
+        raise ArtifactError("execution claim does not match protocol")
+    if finished and (not started or ("reference_protocol" in m and finished.get("manifest_sha256")!=m["content_sha256"])):
+        raise ArtifactError("finish record does not match protocol")
     rows, histories = [], {}
     for i, seed in enumerate(m["seeds"]):
         key = f"trial-{i}"
         try:
-            row = read_record(root, key, "record_id")
+            row = _sealed_child(root, key)
             if row is None:
                 rows.append({"seed":seed, "status":"missing"})
                 continue
             if row.get("seed") != seed or row.get("manifest_sha256") != m["content_sha256"]:
                 raise ArtifactError("trial does not match manifest")
+            if row.get("status") not in ("completed","failed"):
+                raise ArtifactError("unknown trial status")
             if row["status"] == "completed":
                 record = evo.load_experiment(row["experiment_id"])
                 if record is None:
@@ -99,8 +147,8 @@ def inspect(cid: str) -> dict:
                 checked = verify_record(record)
                 if checked["status"] != "verified":
                     raise ArtifactError("independent scalar verification not complete")
-                for g in record["generation_records"]:
-                    nit, dispersion = g.get("native_iteration"), g.get("population_dispersion")
+                for g in checked["derived_generations"]:
+                    nit, dispersion = g.get("iteration"), g.get("population_dispersion")
                     if nit is not None and dispersion is not None:
                         histories.setdefault(nit, []).append(dispersion)
                 row = {**row, "value":record["result"]["value"], "nfev":record["result"]["nfev"],
@@ -123,6 +171,11 @@ def inspect(cid: str) -> dict:
                           "dispersion_by_native_iteration":[{"iteration":i,**_summary(v)} for i,v in sorted(histories.items())],
                           "uncertainty_note":"IQR describes observed seed variability, not a confidence interval. Later iterations may have fewer trials; no imputation."},
             "reference":finished.get("reference") if finished else None,
+            "computational_accounting":{"solver_budget_upper_bound":m["evaluation_budget_upper_bound"],
+                "verified_solver_evaluations":sum(r["nfev"] for r in good),
+                "reference_evaluations_this_execution":finished.get("reference_evaluations_this_execution",REFERENCE_N**2) if finished else None,
+                "scalar_checks_this_inspection":sum(r["verification"]["recomputed_values_including_final_result"] for r in good),
+                "note":"Distinct counts, not elapsed time; excludes failed-trial effort, derived-statistic recomputation and prior inspections."},
             "limitations":["Only verified completed trials enter numerical summaries; all trial statuses remain visible.",
                            "Preselected seeds do not constitute random sampling from a defined population.",
                            "Finite-grid reference is not proof of global optimality.",
@@ -145,7 +198,8 @@ def execute(cid: str) -> dict:
         except Exception as exc:
             row.update(status="failed", error=f"{type(exc).__name__}: {exc}")
         atomic_record(root,row["record_id"],row)
-    atomic_record(root,"finished",{"record_id":"finished","finished_at":now(),"reference":reference_grid(401)})
+    reference,reference_cost=_reference()
+    atomic_record(root,"finished",{"record_id":"finished","manifest_sha256":m["content_sha256"],"finished_at":now(),"reference":reference,"reference_evaluations_this_execution":reference_cost})
     return inspect(cid)
 
 

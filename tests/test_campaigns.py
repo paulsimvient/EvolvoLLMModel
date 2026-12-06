@@ -33,3 +33,28 @@ class CampaignTests(unittest.TestCase):
         with self.assertRaises(ArtifactError): campaigns.create(question="Q",hypothesis="H",seeds=list(range(20)),maxiter=40,popsize=15)
         self.assertEqual(campaigns._summary([1,2,3,4])["median"],2.5)
         self.assertEqual(campaigns._summary([1,2,3,4])["iqr"],1.5)
+
+    def test_reference_reuse_and_budget(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(campaigns,"CAMPAIGNS",Path(d)/"campaigns"), patch.object(evo,"EVOLUTION_ARTIFACTS",Path(d)/"evolution"):
+            for cost in (160801,0):
+                m=campaigns.create(question="Q",hypothesis="H",seeds=[42],maxiter=1,popsize=5)
+                r=campaigns.execute(m["campaign_id"])
+                self.assertEqual(r["counts"]["completed"],1)
+                self.assertEqual(r["computational_accounting"]["reference_evaluations_this_execution"],cost)
+                self.assertEqual(r["computational_accounting"]["verified_solver_evaluations"],20)
+                self.assertGreater(r["computational_accounting"]["scalar_checks_this_inspection"],0)
+
+    def test_manifest_revalidation_and_unsealed_child(self):
+        from evostrategy.studio.evidence_integrity import atomic_record
+        with tempfile.TemporaryDirectory() as d, patch.object(campaigns,"CAMPAIGNS",Path(d)):
+            m=campaigns.create(question="Q",hypothesis="H",seeds=[42],maxiter=1,popsize=5)
+            cid=m["campaign_id"]
+            atomic_record(Path(d),cid,{**m,"evaluation_budget_upper_bound":1},replace=True)
+            with self.assertRaises(ArtifactError):
+                campaigns.inspect(cid)
+            atomic_record(Path(d),cid,m,replace=True)
+            sub=Path(d)/cid
+            sub.mkdir()
+            (sub/"execution.json").write_text('{"record_id":"execution"}')
+            with self.assertRaises(ArtifactError):
+                campaigns.inspect(cid)

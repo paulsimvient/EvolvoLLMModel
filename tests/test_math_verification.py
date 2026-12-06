@@ -32,3 +32,19 @@ class MathVerificationTests(unittest.TestCase):
             for c in missing["generation_records"][0]["population"]:
                 c["native_iteration"] = None
             self.assertEqual(verify_record(missing)["status"],"partial")
+
+    def test_reject_incomplete_and_wrong_derived_statistics(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(evo,"EVOLUTION_ARTIFACTS",Path(tmp)):
+            r=evo.run_and_record_scipy_evolution(seed=42,maxiter=3,popsize=5)
+            self.assertEqual(verify_record(r)["status"],"verified")
+            for mutate in (
+                lambda a:a["generation_records"][0]["population"].pop(),
+                lambda a:a["generation_records"][0].update(population_dispersion=999),
+                lambda a:a["generation_records"][0].update(median_objective=999),
+                lambda a:a["generation_records"][0].update(nfev=1),
+                lambda a:a.update(candidate_observation_count=1),
+                lambda a:a["terminal_population"].pop(),
+            ):
+                bad=copy.deepcopy(r)
+                mutate(bad)
+                self.assertEqual(verify_record(bad)["status"],"failed")

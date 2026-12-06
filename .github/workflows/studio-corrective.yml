@@ -92,6 +92,15 @@ jobs:
       - name: Playwright smoke (no generated-code execution)
         working-directory: frontend
         run: npx playwright test tests/studio_smoke.spec.ts --reporter=line
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-browser-evidence
+          path: |
+            frontend/test-results/
+            artifacts/studio/*screenshot.png
+          if-no-files-found: warn
       - name: Stop Studio
         if: always()
         run: |
