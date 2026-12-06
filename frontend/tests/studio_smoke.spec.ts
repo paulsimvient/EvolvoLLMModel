@@ -38,23 +38,23 @@ test("world scientific UI: layers, inspector, no primary JSON wall", async ({ pa
   await expect(page.getByTestId("world-inspector").locator("pre.inspector-body")).toHaveCount(0);
   await expect(page.getByTestId("layer-particles")).toBeVisible();
   await expect(page.getByTestId("trails-mode")).toHaveValue("selected");
-  await page.getByTestId("layer-field").locator("input").uncheck();
-  await page.getByTestId("diagnostics-toggle").check();
+  await page.getByRole("checkbox", { name: "Synthetic current field" }).uncheck();
+  await page.getByRole("checkbox", { name: /Show advanced diagnostics/i }).check();
   await expect(page.getByTestId("world-inspector").locator("summary")).toContainText(
     /Advanced diagnostics/i,
   );
 
-  // Navigate workspaces without losing build stamp.
+  // Navigate protocols without losing build stamp.
   await page.getByTestId("nav-evolution").click();
   await expect(page.getByTestId("experiment-narrative")).toContainText(/numerical candidate population/i);
   await page.getByTestId("nav-lineage").click();
-  await expect(page.getByTestId("experiment-narrative")).toContainText(/program artifacts/i);
+  await expect(page.getByText(/program artifacts/i).first()).toBeVisible();
   await page.getByTestId("nav-analysis").click();
   await expect(page.getByTestId("experiment-narrative")).toContainText(/comparable mathematical/i);
   await page.getByTestId("nav-world").click();
 
   const t0 = Date.now();
-  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await page.getByTestId("experiment-header").getByRole("button", { name: "Step", exact: true }).click();
   await expect.poll(async () => Date.now() - t0).toBeLessThan(5000);
   const shot = path.resolve(__dirname, "../../artifacts/studio/increment_7_world_screenshot.png");
   await page.screenshot({ path: shot, fullPage: true });
@@ -106,7 +106,7 @@ test("session step pause reset and competition", async ({ page }) => {
   expect(paused.playing).toBe(false);
   expect(paused.step_index).toBe(mid);
 
-  await page.getByRole("button", { name: /Apply & reset/i }).click();
+  await page.getByTestId("experiment-header").getByRole("button", { name: "Apply & reset", exact: true }).click();
   await expect
     .poll(async () => {
       const body = await (
@@ -133,7 +133,7 @@ test("math discover remains on HOLD", async ({ page }) => {
 
 test("evolution workspace inventory is read-only and run persists", async ({ page }) => {
   await page.goto("http://127.0.0.1:8765/");
-  await page.getByRole("button", { name: "Evolution", exact: true }).click();
+  await page.getByTestId("nav-evolution").click();
   await expect(page.getByRole("heading", { name: "Evolution", exact: true })).toBeVisible();
   await expect(page.getByText(/Inventory is read-only/i)).toBeVisible();
 
@@ -163,7 +163,7 @@ test("evolution generation playback syncs population and candidate inspector", a
   page,
 }) => {
   await page.goto("http://127.0.0.1:8765/");
-  await page.getByRole("button", { name: "Evolution", exact: true }).click();
+  await page.getByTestId("nav-evolution").click();
 
   const runA = await page.request.post("http://127.0.0.1:8765/api/evolution/run", {
     data: { seed: 42, maxiter: 6, popsize: 10, polish: false },
@@ -208,7 +208,7 @@ test("analysis workspace compares recorded experiments", async ({ page }) => {
     data: { seed: 3, maxiter: 3, popsize: 8, polish: false },
   });
   const runBody = await runRes.json();
-  await page.getByRole("button", { name: "Analysis", exact: true }).click();
+  await page.getByTestId("nav-analysis").click();
   await expect(page.getByTestId("analysis-surface-nav")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Numerical experiment comparison", exact: true })).toBeVisible();
   await expect(page.getByText(runBody.experiment_id)).toBeVisible({ timeout: 10000 });
@@ -222,7 +222,7 @@ test("analysis workspace compares recorded experiments", async ({ page }) => {
 
 test("program lineage workspace loads artifacts without execution", async ({ page }) => {
   await page.goto("http://127.0.0.1:8765/");
-  await page.getByRole("button", { name: "Program lineage", exact: true }).click();
+  await page.getByTestId("nav-lineage").click();
   await expect(page.getByRole("heading", { name: "Program lineage", exact: true })).toBeVisible();
   await expect(page.locator(".lineage-workspace .panel.left").getByText(/never executed/i)).toBeVisible();
 
@@ -334,6 +334,35 @@ test("recorded collective validation evidence is read only",async({page})=>{
   await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_13_validation_screenshot.png"),fullPage:true});
 });
 
+test("increment 14 unified lab representation and perspective switching", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("http://127.0.0.1:8765/");
+  await expect(page.getByTestId("lab-shell")).toBeVisible();
+  await expect(page.getByTestId("perspective-nav")).toBeVisible();
+  await expect(page.getByTestId("lab-world-representation")).toBeVisible({ timeout: 15000 });
+  await page.getByTestId("perspective-engineering").click();
+  await expect(page.getByTestId("lab-engineering-representation")).toBeVisible();
+  await expect(page.getByTestId("rep-fits")).toBeVisible();
+  await page.getByTestId("perspective-evidence").click();
+  await expect(page.getByTestId("lab-evidence-representation")).toBeVisible();
+  await expect(page.getByTestId("rep-verification-layers")).toContainText("Verification layers");
+  await expect(page.getByTestId("rep-evidence-graph")).toContainText("Evidence graph");
+  await page.screenshot({
+    path: path.resolve(__dirname, "../../artifacts/studio/increment_14_representation_evidence_screenshot.png"),
+    fullPage: true,
+  });
+  await page.getByTestId("perspective-world").click();
+  await page.screenshot({
+    path: path.resolve(__dirname, "../../artifacts/studio/increment_14_representation_world_screenshot.png"),
+    fullPage: true,
+  });
+  await page.getByTestId("perspective-engineering").click();
+  await page.screenshot({
+    path: path.resolve(__dirname, "../../artifacts/studio/increment_14_representation_engineering_screenshot.png"),
+    fullPage: true,
+  });
+});
+
 test("increment 13 workspace screenshots and analysis surface switching", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("http://127.0.0.1:8765/");
@@ -377,8 +406,7 @@ test("increment 13 workspace screenshots and analysis surface switching", async 
 
 test("stationary instrument benchmark records and exports actual samples",async({page})=>{
   await page.goto("http://127.0.0.1:8765/");
-  await page.getByTestId("nav-analysis").click();
-  await page.getByTestId("analysis-sensing").click();
+  await page.getByTestId("nav-sensing").click();
   await expect(page.getByTestId("sensing-empty")).toBeVisible();
   await page.getByTestId("sensing-run").click();
   await expect(page.getByTestId("sensing-totals")).toContainText("8192");
@@ -429,6 +457,7 @@ test("historical mathematical attempts include missing candidate records",async(
 test("structural IDE opens actual archived code on startup",async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-lineage").click();
   await expect(page.getByTestId("structural-ide")).toBeVisible();
   await expect(page.getByTestId("ide-ancestry-node")).toHaveCount(4);
   await expect(page.getByTestId("structural-comparison")).toBeVisible();
@@ -451,6 +480,7 @@ test("structural IDE opens actual archived code on startup",async({page})=>{
 test("scientific evidence binds snapshot and verifies only a recorded scalar point",async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("http://127.0.0.1:8765/");
+ await page.getByTestId("nav-lineage").click();
  await expect(page.getByTestId("structural-comparison")).toBeVisible();
  const snap=await (await page.request.get("http://127.0.0.1:8765/api/lineage/snapshot?run=openevolve_full_rewrite_run")).json();
  expect(snap.graph.snapshot_id).toBe(snap.inventory.snapshot_id);
@@ -474,6 +504,7 @@ test("scientific evidence binds snapshot and verifies only a recorded scalar poi
 test("structural IDE navigates real source differences and restores focus layout",async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("http://127.0.0.1:8765/");
+ await page.getByTestId("nav-lineage").click();
  await expect(page.getByTestId("structural-comparison")).toBeVisible();
  const all=page.getByTestId("structural-diff-row");
  const count=await all.count();
@@ -519,6 +550,7 @@ test("structural IDE navigates real source differences and restores focus layout
 test("robot laboratory projects 3D geometry and replays snapshot-bound historical records",async({page})=>{
  await page.setViewportSize({width:1440,height:900});
  await page.goto("http://127.0.0.1:8765/");
+ await page.getByTestId("nav-lineage").click();
  await expect(page.getByTestId("robot-lab")).toBeVisible();
  await expect(page.getByTestId("robot-history-record")).toHaveCount(4);
  await expect(page.getByTestId("robot-readout")).toContainText("failed");
