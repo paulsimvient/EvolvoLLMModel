@@ -1,37 +1,67 @@
 import { FRONTEND_BUILD_ID } from "../buildMeta";
-import type { WorkspaceId } from "../App";
+import type { PerspectiveId, ProtocolId } from "../lab/types";
 import { useWorkbench } from "../store/workbenchStore";
 
-const WORKSPACES: { id: WorkspaceId; label: string; question: string }[] = [
+const PERSPECTIVES: { id: PerspectiveId; label: string; testId: string }[] = [
+  { id: "world", label: "Experiment World", testId: "perspective-world" },
+  { id: "engineering", label: "Computational Engineering", testId: "perspective-engineering" },
+  { id: "evidence", label: "Experimental Evidence", testId: "perspective-evidence" },
+];
+
+const PROTOCOLS: { id: ProtocolId; label: string; question: string; testId: string }[] = [
+  {
+    id: "representation",
+    label: "Representation",
+    question: "How does changing computational structure change error under matched parameter counts?",
+    testId: "nav-representation",
+  },
   {
     id: "lineage",
     label: "Program lineage",
     question: "What recorded structural and evaluation changes occurred across program artifacts?",
+    testId: "nav-lineage",
   },
   {
-    id: "world",
+    id: "geographic",
     label: "World",
     question: "How does a documented synthetic current transport passive particles?",
+    testId: "nav-world",
   },
   {
     id: "evolution",
     label: "Evolution",
     question: "How does the observed numerical candidate population change during search?",
+    testId: "nav-evolution",
   },
-  {id:"collective", label:"Agents", question:"How does shared evidence change collective estimates?"},
   {
-    id: "analysis",
-    label: "Analysis",
-    question: "What conclusions are supported by recorded, comparable mathematical experiments?",
+    id: "collective",
+    label: "Agents",
+    question: "How does shared evidence change collective estimates?",
+    testId: "nav-collective",
+  },
+  {
+    id: "sensing",
+    label: "Sensing",
+    question: "How does correlated measurement noise change the accuracy of an arithmetic mean?",
+    testId: "nav-sensing",
   },
 ];
 
+function defaultPerspective(protocol: ProtocolId): PerspectiveId {
+  if (protocol === "geographic" || protocol === "representation") return "world";
+  return "engineering";
+}
+
 export function HeaderBar({
-  workspace,
-  onWorkspace,
+  perspective,
+  onPerspective,
+  protocol,
+  onProtocol,
 }: {
-  workspace: WorkspaceId;
-  onWorkspace: (w: WorkspaceId) => void;
+  perspective: PerspectiveId;
+  onPerspective: (p: PerspectiveId) => void;
+  protocol: ProtocolId;
+  onProtocol: (p: ProtocolId) => void;
 }) {
   const geo = useWorkbench((s) => s.geo);
   const health = useWorkbench((s) => s.health);
@@ -46,26 +76,37 @@ export function HeaderBar({
   const playing = !!geo?.playing;
   const pkgs = health?.packages || {};
   const depsOk = pkgs.numpy?.ok && pkgs.pyproj?.ok;
-  const active = WORKSPACES.find((w) => w.id === workspace);
+  const active = PROTOCOLS.find((p) => p.id === protocol);
+
+  const selectProtocol = (id: ProtocolId) => {
+    onProtocol(id);
+    onPerspective(defaultPerspective(id));
+  };
+
+  // Legacy analysis entry → evidence perspective on SciPy / campaign surfaces.
+  const openAnalysis = () => {
+    onProtocol("evolution");
+    onPerspective("evidence");
+  };
 
   return (
     <header className="header">
       <div className="header-brand">
         <div className="brand-title">EvoStrategy Studio</div>
         <div className="brand-sub">
-          Structural learning laboratory · frontend {FRONTEND_BUILD_ID}
+          Computational learning laboratory · frontend {FRONTEND_BUILD_ID}
         </div>
       </div>
-      <nav className="workspace-nav" aria-label="Workspaces" data-testid="workspace-nav">
-        {WORKSPACES.map((w) => (
+      <nav className="workspace-nav" aria-label="Perspectives" data-testid="perspective-nav">
+        {PERSPECTIVES.map((p) => (
           <button
-            key={w.id}
+            key={p.id}
             type="button"
-            className={workspace === w.id ? "tab active" : "tab"}
-            onClick={() => onWorkspace(w.id)}
-            data-testid={`nav-${w.id}`}
+            className={perspective === p.id ? "tab active" : "tab"}
+            onClick={() => onPerspective(p.id)}
+            data-testid={p.testId}
           >
-            {w.label}
+            {p.label}
           </button>
         ))}
       </nav>
@@ -74,61 +115,78 @@ export function HeaderBar({
           <span className="narrative-label">Active research question</span>
           <strong>{active?.question}</strong>
         </div>
+        <label className="protocol-picker">
+          <span className="narrative-label">Protocol</span>
+          <select
+            data-testid="protocol-select"
+            value={protocol}
+            onChange={(e) => selectProtocol(e.target.value as ProtocolId)}
+          >
+            {PROTOCOLS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <div className="header-meta">
-          {workspace === "world" && (
+          {protocol === "geographic" && perspective === "world" && (
             <>
               <span className="chip mono">{geo?.experiment_id || "no experiment"}</span>
-              <span className={`chip ${mode === "live" ? "live" : "playback"}`}>
-                {mode === "live" ? "LIVE" : "RECORDED"}
+              <span className={`chip ${mode}`}>{mode}</span>
+              <span className={`chip ${depsOk ? "ok" : "warn"}`}>
+                deps {depsOk ? "ok" : "check"}
               </span>
-              <span className="chip mono">
-                t={( ((geo?.sim_time_s ?? 0) / 3600).toFixed(2) )} h · step {geo?.step_index ?? 0}/
-                {geo?.max_steps ?? "—"}
-              </span>
+              <button type="button" className="secondary" onClick={() => void play()} disabled={playing}>
+                Play
+              </button>
+              <button type="button" className="secondary" onClick={() => void pause()}>
+                Pause
+              </button>
+              <button type="button" className="secondary" onClick={() => void step()}>
+                Step
+              </button>
+              <button type="button" className="secondary" onClick={() => void resetGeo()}>
+                Apply & reset
+              </button>
+              <label className="chip">
+                speed
+                <select
+                  value={playbackSpeed}
+                  onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
+                >
+                  {[0.5, 1, 2, 4].map((s) => (
+                    <option key={s} value={s}>
+                      {s}×
+                    </option>
+                  ))}
+                </select>
+              </label>
             </>
           )}
-          {workspace !== "world" && (
-            <span className="chip">Independent experimental clock</span>
-          )}
-          <span className="chip warn">Limitations apply</span>
-          <span className={`chip ${depsOk ? "ok" : "warn"}`}>
-            deps {depsOk ? "ready" : "check"}
-          </span>
         </div>
       </div>
-      {workspace === "world" && (
-        <div className="header-controls">
-          <button type="button" onClick={() => void play()} disabled={playing}>
-            Run
-          </button>
+      <nav className="workspace-nav protocol-nav" aria-label="Protocols" data-testid="protocol-nav">
+        {PROTOCOLS.map((p) => (
           <button
+            key={p.id}
             type="button"
-            className="secondary"
-            onClick={() => void pause()}
-            disabled={!playing}
+            className={protocol === p.id ? "tab active" : "tab"}
+            onClick={() => selectProtocol(p.id)}
+            data-testid={p.testId}
           >
-            Pause
+            {p.label}
           </button>
-          <button type="button" className="secondary" onClick={() => void step()}>
-            Step
-          </button>
-          <button type="button" className="secondary" onClick={() => void resetGeo()}>
-            Reset
-          </button>
-          <label className="speed">
-            Speed
-            <input
-              type="range"
-              min={0.25}
-              max={4}
-              step={0.25}
-              value={playbackSpeed}
-              onChange={(e) => setPlaybackSpeed(Number(e.target.value))}
-            />
-            <span className="mono">{playbackSpeed.toFixed(2)}×</span>
-          </label>
-        </div>
-      )}
+        ))}
+        <button
+          type="button"
+          className={protocol === "evolution" && perspective === "evidence" ? "tab active" : "tab"}
+          onClick={openAnalysis}
+          data-testid="nav-analysis"
+        >
+          Analysis
+        </button>
+      </nav>
     </header>
   );
 }

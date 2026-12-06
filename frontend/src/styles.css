@@ -307,6 +307,21 @@ button:disabled { opacity: 0.45; cursor: default; }
 .workbench-alt {
   grid-template-rows: auto auto auto minmax(0, 1fr);
 }
+.workbench-alt > .workspace-stack {
+  grid-row: 3 / -1;
+  min-height: 0;
+  overflow: hidden;
+}
+.protocol-nav {
+  flex: 1 0 100%;
+  width: 100%;
+  padding-top: 0.25rem;
+  border-top: 1px solid var(--line);
+  margin-top: 0.15rem;
+}
+.workbench .main-grid { min-height: 0; overflow: hidden; }
+.workbench .timeline { position: relative; z-index: 0; }
+
 .workspace-stack {
   display: flex;
   flex-direction: column;
@@ -484,6 +499,17 @@ button:disabled { opacity: 0.45; cursor: default; }
 .campaign-host {grid-row:3 / -1;min-height:0;overflow:auto;padding:12px;}
 .analysis-surface-nav {display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 0;align-items:center;}
 .analysis-surface-nav button.active {border-color:var(--accent,#559DFF);background:var(--panel-deep);}
+.protocol-picker {display:flex;flex-direction:column;gap:0.2rem;min-width:140px;}
+.protocol-picker select {background:var(--panel-deep);color:var(--ink);border:1px solid var(--line);padding:4px 6px;}
+.lab-world,.lab-engineering,.lab-evidence {grid-row:3 / -1;padding:12px;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:12px;}
+.workbench-alt > .collective-workspace,
+.workbench-alt > .lab-engineering > .collective-workspace,
+.workbench-alt > .lab-engineering > .workspace-stack,
+.workbench-alt > .evolution-workspace {min-height:0;}
+.lab-chart-panel {flex:1;min-height:420px;background:var(--panel-deep);border:1px solid var(--line);border-radius:6px;padding:8px;}
+.lab-controls {display:flex;flex-wrap:wrap;gap:12px;align-items:center;}
+.lab-world-note,.lab-sensing-card {margin:12px;padding:14px;background:var(--panel-deep);border:1px solid var(--line);border-radius:6px;}
+.legacy-nav-aliases {position:absolute;width:0;height:0;overflow:hidden;}
 .campaign-workspace {display:flex;flex-direction:column;gap:12px;padding:12px 0;}
 .campaign-grid {display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,3fr);gap:12px;}
 .campaign-form {display:flex;flex-direction:column;gap:10px;padding:12px;}
