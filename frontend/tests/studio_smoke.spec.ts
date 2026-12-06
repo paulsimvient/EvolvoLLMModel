@@ -137,13 +137,21 @@ test("unified discovery exposes native benchmark controls and preserves candidat
     source_sha256:"a".repeat(64),parent_id:id==="b"?"a":null,metrics:{combined_score:id==="a"?0.2:0.3},
     inspection:{metrics:{combined_score:id==="a"?0.2:0.3},comparators:[],
       observations:[{input:[1,0],expected:[0,1],output}],validation:{held_out_passed:0}}});
-  const run={run_id:"sort-oe-fixture",benchmark_id:"sorting",status:"complete",model:"fixture",iterations:2,
+  const run={run_id:"sort-oe-fixture",benchmark_id:"sorting",condition:"evolutionary",status:"complete",model:"fixture",iterations:2,
     discovery:{candidates:[candidate("a",[1,0]),candidate("b",[0,1])],attempts:[],best_candidate_id:"native:b",
-      warnings:[],evaluator_matches_manifest:true,validation_available:true,attempt_ledger_present:false,lineage_coverage:"fixture"}};
-  await page.route("**/api/representation/openevolve/runs?benchmark=sorting",route=>route.fulfill({json:{items:[run],cli_available:true}}));
+      warnings:[],evaluator_matches_manifest:true,validation_available:true,attempt_ledger_present:false,lineage_coverage:"fixture",
+      dispositions:{execution_status:"complete",computational_correctness:"correct",evidence_completeness:"incomplete",
+        evidence_verification_status:"incomplete",scientific_acceptance:"not_accepted",recorded_improvement:{vs_seed:false,vs_known_reference:false}}}};
+  await page.route("**/api/representation/openevolve/runs?**",route=>{
+    if(route.request().url().includes("benchmark=sorting")){
+      return route.fulfill({json:{items:[run],cli_available:true,condition:"evolutionary"}});
+    }
+    return route.fallback();
+  });
   await page.route("**/api/representation/openevolve/runs/sort-oe-fixture",route=>route.fulfill({json:run}));
   await page.goto("http://127.0.0.1:8765/");
   await expect(page.getByTestId("nav-discovery")).toHaveAttribute("aria-current","page");
+  await expect(page.getByTestId("discovery-condition")).toHaveValue("evolutionary");
   await expect(page.getByTestId("discovery-start")).toBeEnabled();
   await expect(page.getByTestId("discovery-candidate")).toHaveValue("native:b");
   await page.getByTestId("discovery-candidate").selectOption("native:a");
