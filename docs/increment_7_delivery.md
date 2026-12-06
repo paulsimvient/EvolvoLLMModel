@@ -2,6 +2,7 @@
 
 **Branch:** `feature/studio-v06-geospatial`  
 **Baseline tip (with Inc 6A/6B):** `c8643512a97e9f98b82280a2976451dd54debb5a`  
+**Increment 7 commit:** `861dfc69b391481b0f7a2cc6d01d8b78ae32aedb`  
 **Preserved:** Increment 6A `5c562c7`, Increment 6B `c864351` (fast-forward reconciled)
 
 ## Objective
