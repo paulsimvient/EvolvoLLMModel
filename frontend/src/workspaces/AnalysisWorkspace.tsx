@@ -13,7 +13,7 @@ export function AnalysisWorkspace() {
     void fetch("/api/evolution/inventory")
       .then((r) => r.json())
       .then(setEvo);
-    void fetch("/api/math/lineage-inventory")
+    void fetch("/api/lineage/inventory")
       .then((r) => r.json())
       .then(setLineage);
   }, []);

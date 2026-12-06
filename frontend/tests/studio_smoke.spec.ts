@@ -141,3 +141,31 @@ test("evolution workspace inventory is read-only and run persists", async ({ pag
   );
   await page.screenshot({ path: shot, fullPage: true });
 });
+
+test("program lineage workspace loads artifacts without execution", async ({ page }) => {
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByRole("button", { name: "Program lineage", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Program lineage", exact: true })).toBeVisible();
+  await expect(page.getByText(/never executed/i)).toBeVisible();
+
+  const inv = await (await page.request.get("http://127.0.0.1:8765/api/lineage/inventory")).json();
+  expect(inv.source_execution).toMatch(/HOLD/i);
+  expect(inv.unique_program_count).toBeGreaterThan(0);
+  expect(String(inv.source_execution)).not.toMatch(/executed programs/i);
+
+  const pid = inv.programs[0].program_id as string;
+  await page.getByRole("button", { name: new RegExp(pid.slice(0, 8)) }).first().click();
+  await expect(page.getByText(/Source \(untrusted text\)/i)).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText(/source_executed": false/i)).toBeVisible();
+
+  const hold = await page.request.post("http://127.0.0.1:8765/api/math/discover", {
+    data: { iterations: 1 },
+  });
+  expect(hold.status()).toBe(403);
+
+  const shot = path.resolve(
+    __dirname,
+    "../../artifacts/studio/increment_4_lineage_screenshot.png",
+  );
+  await page.screenshot({ path: shot, fullPage: true });
+});

@@ -22,7 +22,11 @@ from evostrategy.studio.evolution_experiments import (
     run_and_record_scipy_evolution,
 )
 from evostrategy.studio.evolution_inventory import inventory as evolution_inventory
-from evostrategy.studio.lineage_inventory import inventory as lineage_inventory
+from evostrategy.studio.lineage_inventory import (
+    get_program as lineage_get_program,
+    inventory as lineage_inventory,
+    lineage_graph,
+)
 from evostrategy.studio.math_discovery import (
     MATH_EXECUTION_HOLD,
     MathExecutionHoldError,
@@ -235,9 +239,33 @@ def evolution_objective_grid(n: int = 61) -> dict[str, Any]:
 
 
 @app.get("/api/math/lineage-inventory")
-def math_lineage_inventory() -> dict[str, Any]:
-    """Increment 4 prep: read-only OpenEvolve lineage (source not executed)."""
-    return lineage_inventory()
+def math_lineage_inventory(
+    run: str | None = None, evaluation_status: str | None = None
+) -> dict[str, Any]:
+    """Read-only OpenEvolve lineage inventory (source not executed)."""
+    return lineage_inventory(run_filter=run, eval_filter=evaluation_status)
+
+
+@app.get("/api/lineage/inventory")
+def lineage_inventory_api(
+    run: str | None = None, evaluation_status: str | None = None
+) -> dict[str, Any]:
+    return lineage_inventory(run_filter=run, eval_filter=evaluation_status)
+
+
+@app.get("/api/lineage/graph")
+def lineage_graph_api(
+    run: str | None = None, evaluation_status: str | None = None
+) -> dict[str, Any]:
+    return lineage_graph(run_filter=run, eval_filter=evaluation_status)
+
+
+@app.get("/api/lineage/programs/{program_id}")
+def lineage_program(program_id: str, run: str | None = None) -> dict[str, Any]:
+    data = lineage_get_program(program_id, run=run)
+    if data is None:
+        raise HTTPException(status_code=404, detail="program not found")
+    return data
 
 
 @app.post("/api/sim/run")

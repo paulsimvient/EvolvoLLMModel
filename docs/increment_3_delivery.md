@@ -1,7 +1,8 @@
 # Increment 3 — Evolution Dynamics workspace delivery
 
 **Branch:** `feature/studio-v06-geospatial`  
-**Baseline tip (pre-Inc3):** `da10e339d75cded938a635d3b253b27535dd3b19` (Increment 2B)
+**Baseline tip (pre-Inc3):** `da10e339d75cded938a635d3b253b27535dd3b19` (Increment 2B)  
+**Increment 3 commit:** `0d5e15b1693077dd99384eb678877619b9ed6ae3`
 
 ## Scope delivered
 
