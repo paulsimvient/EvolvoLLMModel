@@ -2,7 +2,8 @@
 
 **Branch:** `feature/studio-v06-geospatial`  
 **Baseline tip:** `25824a25a09db93594377d8530220e3ae3e602d6`  
-**Baseline CI:** 47587814023
+**Baseline CI:** 47587814023  
+**Increment 5 commit:** `cc5bd3b9b13de3715bf9416055ac7018b4ef8923`
 
 ## Scope
 
