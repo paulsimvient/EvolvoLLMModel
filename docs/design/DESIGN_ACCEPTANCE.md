@@ -2,7 +2,9 @@
 
 **Document type:** Architecture acceptance gate (not implementation acceptance).  
 **Governing decision:** [ADR-016](../STRUCTURAL_LEARNING_DESIGN.md).  
-**Review tip:** `4493b3f6ea983b3b4789167d8dd31c810ad49917`.
+**Review tip:** `4493b3f6ea983b3b4789167d8dd31c810ad49917`. Updated inventory review `cccded7de70ecf55e5a1e943726567d5f166d2f8`.
+
+**Next design authority:** [Target architecture](TARGET_ARCHITECTURE.md) contains the architect's proposed decisions for owner review. This historical review's acceptance is not implementation approval.
 
 ## 1. Acceptance criteria for *this* design review
 
@@ -24,7 +26,7 @@
 2. **Treat OpenEvolve lineage + structural inspection + historical evaluation records** as the primary *existing* evidence stack for structural change — still inert under HOLD.  
 3. **Retain** representation / SciPy / collective / sensing / geographic as supporting instruments with permanent non-claims.  
 4. **Isolate** Phase 0 runtime/registry/security until a separate, approved reactivation design exists.  
-5. **Freeze** further presentation/feature increments (U6–U9 and similar) pending answers to ADQ-01…ADQ-07.  
+5. **Freeze** further presentation/feature increments (U6–U9 and similar) pending answers to ADQ-01…ADQ-09.  
 6. **Next milestone after this gate:** evidence-first characterization plan for historical OE structure (design of that study), **not** automatic coding.
 
 ## 3. Findings summary

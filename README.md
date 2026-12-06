@@ -77,4 +77,6 @@ The current platform is restricted to abstract, non-operational research. No rea
 
 ## Next decision
 
+[Agent-centered target architecture](docs/design/TARGET_ARCHITECTURE.md) — architect's proposed conceptual design and nine decision dispositions, pending owner review. No implementation authorized.
+
 Design acceptance, not another feature increment. Review the agent-centered research objective, terminology, evidence requirements, current architecture gaps and scope in [ADR-016](docs/STRUCTURAL_LEARNING_DESIGN.md). No new evolutionary execution, adaptive policy development, simulation integration or execution privilege is authorized.

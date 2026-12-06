@@ -24,7 +24,7 @@
 | DRIFT-15 | `isolation` ↔ `trusted_mpe2` import cycle | Clear eval/isolation boundary | Mutual import via lazy wrapper | `security/isolation.py`, `evaluation/trusted_mpe2.py` | Coupling complicates HOLD-era maintenance | Low | Review facade; no behavior change without approval |
 | DRIFT-16 | `outcomes` / live `registry` callers | Phase 0.1 outcome vocabulary + registry product path | `outcomes` has zero `src/` callers; `registry.store` only tests | `outcomes/__init__.py`, `registry/store.py` | Orphan cores inflate perceived agent stack | Low | Deprecate outcomes as live path; retain registry as HOLD-era contract |
 | DRIFT-17 | App lifespan demo loops | Evidence-first posture under ADR-016 | Lifespan starts geo runner + trusted MPE2 continuous loop regardless of default UI | `studio/app.py`, `sim_control.py` | Demo workbench boot competes with lineage-first intent | Medium | Review eager loops; ADQ-02 related |
-| DRIFT-18 | SensingWorkspace dual mount | One job per surface | Mounted under both Engineering and Evidence perspectives | `ExperimentalEvidence.tsx`, `ComputationalEngineering.tsx` | Duplicate presentation of same protocol | Low | Consolidate mounts when UI work is approved |
+| DRIFT-18 | SensingWorkspace dual mount | One job per surface | Duplicate helper branches remain; App selects one direct sensing surface, Analysis has a separate instance | `ExperimentalEvidence.tsx`, `ComputationalEngineering.tsx` | Residual duplicate paths; simultaneous mounting not established | Low | Review reachability/lifecycle before any cleanup |
 
 ## 2. Unresolved decisions (require explicit approval)
 
@@ -61,3 +61,7 @@ If unanswered → **defer**.
 - Lifting HOLD as a side effect of design docs  
 - CoAgentics modification  
 - Automatic progression to implementation
+
+## 5. Architect's proposed dispositions
+
+See [Target architecture §8](TARGET_ARCHITECTURE.md) for recommended decisions on all nine ADQs. These are design recommendations pending owner approval, not a reopening of HOLD or permission to implement.
