@@ -248,3 +248,10 @@ Amendment: ADR-005 MiniGrid demoted; swarm demonstrator supersedes MiniGrid-firs
 **Trade-offs:** Navigation remount updates Playwright selectors; legacy five-tab muscle memory is replaced by perspective + protocol picker.
 
 **Reconsider if:** A single experiment context cannot express a required protocol without coupling unrelated clocks; or independent verification of the representation protocol fails reproducibility gates.
+
+
+---
+
+## ADR-016: Agent-centered structural learning and design-first gate
+
+The product's motivating question concerns code-based computational policy representations and individual/collective behavior, not a general collection of scientific dashboards. [Governing decision](STRUCTURAL_LEARNING_DESIGN.md) supersedes ADR-015's priority and freezes U6–U9 pending design review. Existing evidence and experimental protocols remain independently scoped. No generated execution, adaptive entity control, military/drone policy development, or operational integration is authorized. This decision changes documentation only.

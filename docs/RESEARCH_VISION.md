@@ -2,15 +2,15 @@
 
 ## Paramount research objective
 
-**Investigate learning through changes to computational program structure, rather than exclusively through changes to neural-network weights.** This is the central hypothesis of EvoStrategy. The original OpenEvolve motivation is the discovery of alternative computational representations, with recorded reward or fitness evidence used to study differences. Reward-guided program evolution is distinct from formal reinforcement learning unless a sequential reward-based learning process is actually demonstrated.
+**Investigate code-based computational policy representations in multi-agent systems, and whether changes to program structure relate to individual and collective behavior.**
 
-The [governing structural-learning design decision](STRUCTURAL_LEARNING_DESIGN.md) establishes this priority. The current system does not execute generated or archived programs; its primary evidence for program evolution is historical. Supporting mathematical experiments and simulation are instruments for scientific understanding, not the central object of research.
+The motivating paradigm is OpenEvolve-style program evolution rather than exclusively numerical weight adjustment. The research subject is the agent and its computational representation; the program archive, numerical benchmarks and visualization are supporting instruments. A model, a policy, an agent's internal state, a source artifact and its evaluation are distinct.
+
+[ADR-016](STRUCTURAL_LEARNING_DESIGN.md) governs the current design-first review. The intended applications include robotics, drones and games, but supported work is bounded noncombat and non-operational computational research. No generated-code execution, adaptive entity control or operational integration is authorized. The current workbench does not establish successful multi-agent structural learning.
 
 ## Purpose
 
-EvoStrategy investigates how computational models represent information, how individual internal states change, how collective behavior emerges under fixed mathematical rules, and how scientific evidence can distinguish numerical behavior from unsupported claims of intelligence.
-
-The research principle is to make computational processes observable, measurable, explainable and reproducible. A visually compelling simulation, a converged numerical search and a successful historical benchmark are not sufficient by themselves to establish scientific validity.
+Make the relationship between computational representation and observed outcomes understandable, while distinguishing changes in state, parameters and program structure. Establish the strength and limitations of available individual and collective evidence rather than treating interface completeness as scientific success.
 
 ## Three kinds of computational change
 

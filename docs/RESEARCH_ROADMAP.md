@@ -7,7 +7,7 @@
 **CI:** [47650453785](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47650453785)  
 **Status:** Increment 13 accepted with limitations. Structural-learning 14A and corrected 14B passed CI; IDE revision e5b9b91 passed build/science but 16/17 browser tests. Increment 14C accepted with specific limitations for read-only historical mathematical evidence (108 scientific tests, 18 browser tests; CI 47663687367). Earlier fixed-rule proposal below remains deferred.
 
-Current development: [14C Scientific Evidence Core](increment_14c_scientific_evidence.md).
+**Current design gate:** [ADR-016 — agent-centered structural learning](STRUCTURAL_LEARNING_DESIGN.md). The latest U5 software baseline is `1d9b911ec79c56f42f718abededef42f27a0d1f0`; CI 47675579474 passed all jobs (112 scientific, 25 browser tests). U6–U9 and all earlier unimplemented feature proposals are deferred pending design acceptance. The records below describe historical work and deferred supporting proposals, not the active implementation sequence.
 
 ## Priority decision (2026-12-06)
 

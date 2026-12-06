@@ -1,10 +1,10 @@
 # EvoStrategy
 
-**Structural computational learning: investigating how changes in the program itself relate to computational capability, rather than learning exclusively through neural-network weight changes.**
+**Agent-centered structural learning:** investigate how changes to code-based computational policy representations relate to individual and collective behavior, rather than treating learning exclusively as numerical weight optimization.
 
-The central research object is the computational program and its evidence. Reward-guided program evolution is the motivating paradigm; ordinary numerical optimization and fixed-model simulation are supporting scientific instruments, not substitutes for structural change. The current implementation supports historical program inspection and independent mathematical experimentation; live generated-code execution remains on HOLD.
+OpenEvolve is the motivating program-evolution paradigm. The current implementation is a supporting research workbench with historical program inspection, fixed-model experiments and independent mathematical evidence; it does not establish the intended multi-agent structural-learning capability. Generated-code execution remains on HOLD.
 
-**Governing design decision:** [Structural computational learning](docs/STRUCTURAL_LEARNING_DESIGN.md). All future increments must be justified against this objective.
+**Governing design decision:** [ADR-016: agent-centered structural learning](docs/STRUCTURAL_LEARNING_DESIGN.md). Design review is the next milestone. U6–U9 and unrelated feature work are deferred; no new implementation is authorized by the design decision.
 
 ## Start here
 
@@ -17,6 +17,8 @@ The central research object is the computational program and its evidence. Rewar
 GitHub displays HTML as source; download the HTML file and open it in a browser to use its interactive charts and navigation. The file is self-contained. No Pages deployment is implied.
 
 ## Current status
+
+**Latest software baseline:** U5 revision [1d9b911](https://github.com/paulsimvient/EvolvoLLMModel/commit/1d9b911ec79c56f42f718abededef42f27a0d1f0), [CI 47675579474](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47675579474), all three jobs passed (112 scientific tests, 25 browser tests). This is not acceptance of multi-agent structural learning. The table below retains the historical Increment 13 acceptance.
 
 **Accept with specific limitations for the documented synthetic research scope** (Increment 13). This is not empirical human-behavior validation, physical oceanographic validation, or authorization to execute generated source.
 
@@ -36,7 +38,7 @@ The numerical reference shares Python RNG semantics with production. Recorded co
 
 ## Studio workspaces
 
-The structural learning laboratory (Program lineage) is the default landing workspace. It presents recorded native ancestry, side-by-side source differences, static syntax outlines and scientific evidence. Other laboratories are secondary and retain independent semantics. The default is the standalone historical mathematical full-rewrite archive; absent evidence is not fabricated. See [interface design](docs/structural_ide_design.md).
+The current U5 Studio opens the fixed mathematical representation experiment in a common shell. The Program archive presents historical ancestry, source differences and static evidence. These are supporting views; neither is the intended agent-centered learning system. See [governing design](docs/STRUCTURAL_LEARNING_DESIGN.md).
 
 | Workspace | Purpose |
 |---|---|
@@ -75,4 +77,4 @@ The current platform is restricted to abstract, non-operational research. No rea
 
 ## Next decision
 
-The next priority is evidence-first analysis of historical OpenEvolve mathematical program structure and recorded evaluation evidence. The earlier fixed-model diversity proposal and further sensing extensions are deferred supporting research. See [the governing design decision](docs/STRUCTURAL_LEARNING_DESIGN.md) and [the versioned research roadmap](docs/RESEARCH_ROADMAP.md). No new evolutionary execution, policy adaptation, simulation engine, primary workspace or execution privilege is authorized.
+Design acceptance, not another feature increment. Review the agent-centered research objective, terminology, evidence requirements, current architecture gaps and scope in [ADR-016](docs/STRUCTURAL_LEARNING_DESIGN.md). No new evolutionary execution, adaptive policy development, simulation integration or execution privilege is authorized.
