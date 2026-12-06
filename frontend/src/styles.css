@@ -1,16 +1,20 @@
 :root {
   --bg: #020913;
-  --panel: #06111d;
-  --ink: #e8eef5;
-  --muted: #8795a4;
-  --line: #243040;
+  --panel: #15212e;
+  --panel-deep: #071522;
+  --ink: #dce8f3;
+  --muted: #9db2c6;
+  --line: #2a3a4a;
   --accent: #559dff;
   --ok: #3ecf8e;
-  --warn: #e9c77a;
-  --live: #69bdb0;
-  --playback: #e9c77a;
-  --land: #293238;
-  --coast: #53616a;
+  --warn: #e9c67e;
+  --live: #428c9f;
+  --playback: #e9c67e;
+  --land: #303b40;
+  --coast: #59686f;
+  --env: #428c9f;
+  --blue: #559dff;
+  --red: #e36b70;
   --sans: "IBM Plex Sans", "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, monospace;
 }
@@ -29,9 +33,80 @@ body {
 .workbench {
   height: 100%;
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   min-height: 0;
 }
+.build-stamp {
+  font-size: 0.65rem;
+  color: var(--muted);
+  padding: 0.15rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-deep);
+}
+.experiment-header {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.experiment-question strong {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+.experiment-narrative {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 90%, black);
+  padding: 0.55rem 1rem 0.7rem;
+}
+.narrative-label {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.65rem;
+  color: var(--muted);
+  margin-bottom: 0.15rem;
+}
+.narrative-q p,
+.narrative-grid p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.narrative-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.55rem;
+}
+@media (max-width: 1100px) {
+  .narrative-grid { grid-template-columns: 1fr 1fr; }
+}
+.sci-section {
+  margin: 0.65rem 0 0.85rem;
+}
+.sci-section h3 {
+  margin: 0 0 0.35rem;
+}
+.sci-dl { margin: 0; }
+.sci-row {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+  gap: 0.35rem 0.55rem;
+  padding: 0.28rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  font-size: 0.78rem;
+}
+.sci-row dt { color: var(--muted); }
+.sci-row dd { margin: 0; color: var(--ink); }
+.sci-row .hint { margin: 0.15rem 0 0; }
+.muted { color: var(--muted); }
+.diagnostics { margin-top: 0.75rem; color: var(--muted); font-size: 0.75rem; }
+.diagnostics summary { cursor: pointer; }
 
 .header {
   display: flex;
@@ -174,6 +249,42 @@ button:disabled { opacity: 0.45; cursor: default; }
   max-width: 90%;
   text-align: center;
 }
+.map-legend {
+  position: absolute;
+  left: 0.65rem;
+  bottom: 2.4rem;
+  z-index: 2;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.68rem;
+  color: var(--muted);
+  max-width: 220px;
+}
+.legend-title {
+  color: var(--ink);
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.62rem;
+}
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.18rem 0;
+}
+.legend-note { margin-top: 0.35rem; color: var(--muted); }
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.swatch.circle { border-radius: 999px; }
 
 .timeline {
   border-top: 1px solid var(--line);
@@ -194,7 +305,20 @@ button:disabled { opacity: 0.45; cursor: default; }
 .timeline-chart { min-height: 0; padding: 0 0.4rem 0.4rem; }
 
 .workbench-alt {
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+.workspace-stack {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.workspace-stack .evolution-workspace,
+.workspace-stack .lineage-workspace,
+.workspace-stack .analysis-workspace-grid {
+  flex: 1;
+  min-height: 0;
 }
 .workspace-nav {
   display: flex;

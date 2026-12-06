@@ -1,5 +1,6 @@
 import ReactECharts from "echarts-for-react";
 import { useEffect, useMemo, useState } from "react";
+import { ExperimentNarrative, SciRow, SciSection } from "../components/SciSection";
 
 type ExperimentSummary = {
   experiment_id: string;
@@ -288,12 +289,20 @@ export function EvolutionWorkspace() {
   }, [pop, populationMissing, gen]);
 
   return (
+    <div className="workspace-stack">
+      <ExperimentNarrative
+        question="How does the observed numerical candidate population change during the mathematical search?"
+        computing="SciPy differential_evolution on the documented scalar objective; populations copied from intermediate_result callbacks."
+        observe="Objective landscape, selected-generation candidates, best/median histories, dispersion, and evaluation counts."
+        supports="Recorded population snapshots, recomputable objectives, and termination status for this numerical laboratory only."
+        unknown="Persistent candidate ancestry; causal links to World tracers; whether convergence equals solution quality (they differ)."
+      />
     <div className="evolution-workspace">
       <aside className="panel left">
         <h2>Evolution</h2>
         <p className="hint">
-          SciPy differential_evolution populations (numerical laboratory). Not OpenEvolve
-          lineage. Not maritime entity control. Inventory is read-only.
+          Numerical SciPy populations only. Inventory is read-only. Convergence ≠ solution quality ≠
+          computational cost.
         </p>
         <div className="btn-row">
           <button type="button" onClick={() => void run()} disabled={running}>
@@ -458,36 +467,40 @@ export function EvolutionWorkspace() {
 
       <aside className="panel right">
         <h2>Inspector</h2>
-        <pre className="inspector-body" data-testid="evo-inspector">
-          {JSON.stringify(
-            selected
-              ? {
-                  selection: "candidate",
-                  selected_generation_native_iteration: gen?.native_iteration,
-                  candidate: selected,
-                  ancestry: "not_invented — SciPy DE provides no persistent parent links",
-                }
-              : record
-                ? {
-                    selection: "generation",
-                    experiment: record.experiment_id,
-                    schema_version: record.schema_version,
-                    legacy_record: record.legacy_record || false,
-                    objective: record.objective_formula,
-                    generation: gen,
-                    characteristics_definitions: record.characteristics?.definitions,
-                    dependencies: record.dependencies,
-                    source_revision: record.source_revision,
-                    population_snapshot_count: record.population_snapshot_count,
-                    candidate_observation_count: record.candidate_observation_count,
-                    coupled_to_maritime: false,
-                  }
-                : { message: "Load or run an experiment." },
-            null,
-            2,
+        <div data-testid="evo-inspector">
+          {selected ? (
+            <SciSection title="Selected candidate">
+              <SciRow label="ID" value={selected.candidate_id} mono />
+              <SciRow label="Generation (nit)" value={String(gen?.native_iteration ?? "—")} mono />
+              <SciRow label="Coordinates" value={`x=${selected.x.toFixed(4)}, y=${selected.y.toFixed(4)}`} mono />
+              <SciRow label="Objective f" value={selected.objective.toFixed(6)} mono />
+              <SciRow label="Ancestry" value="Not invented — SciPy DE provides no persistent parents" />
+            </SciSection>
+          ) : record ? (
+            <>
+              <SciSection title="Selected generation">
+                <SciRow label="Experiment" value={record.experiment_id} mono />
+                <SciRow label="Native iteration" value={String(gen?.native_iteration ?? "—")} mono />
+                <SciRow label="Evaluations (nfev)" value={String(gen?.nfev ?? "—")} mono />
+                <SciRow label="Best f" value={gen?.best_objective?.toFixed?.(6) ?? "—"} mono />
+                <SciRow label="Median f" value={gen?.median_objective?.toFixed?.(6) ?? "—"} mono />
+                <SciRow label="Population dispersion" value={gen?.population_dispersion?.toFixed?.(4) ?? "unavailable"} mono />
+                <SciRow label="Convergence metric" value={gen?.convergence?.toFixed?.(6) ?? "—"} mono />
+                <SciRow label="Population" value={populationMissing ? "Honest empty — not fabricated" : `${pop.length} candidates`} />
+              </SciSection>
+              <SciSection title="Termination">
+                <SciRow label="Success" value={record.termination.success ? "Yes" : "No"} />
+                <SciRow label="Reason" value={record.termination.reason} />
+                <SciRow label="Total nfev" value={String(record.result.nfev)} mono />
+                <SciRow label="Wall time" value={`${record.wall_time_s} s`} mono />
+              </SciSection>
+            </>
+          ) : (
+            <p className="hint">Load or run a recorded numerical experiment.</p>
           )}
-        </pre>
+        </div>
       </aside>
+    </div>
     </div>
   );
 }

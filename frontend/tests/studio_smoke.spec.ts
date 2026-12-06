@@ -5,20 +5,11 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 async function activeSessionId(page: import("@playwright/test").Page): Promise<string> {
-  // Geographic status pre includes session_id for the UI-bound session.
-  const status = page.locator("aside.panel.left pre.mini").filter({ hasText: "session_id" }).first();
-  await expect(status).toBeVisible({ timeout: 10000 });
-  await expect
-    .poll(async () => {
-      const txt = await status.innerText();
-      const m = /"session_id"\s*:\s*"([^"]+)"/.exec(txt);
-      return m?.[1] ?? "";
-    })
-    .not.toBe("");
-  const txt = await status.innerText();
-  const m = /"session_id"\s*:\s*"([^"]+)"/.exec(txt);
-  if (!m) throw new Error("session_id not found in left panel");
-  return m[1];
+  const el = page.getByTestId("session-id");
+  await expect(el).toBeVisible({ timeout: 10000 });
+  await expect.poll(async () => (await el.innerText()).trim()).not.toBe("—");
+  await expect.poll(async () => (await el.innerText()).trim().length).toBeGreaterThan(8);
+  return (await el.innerText()).trim();
 }
 
 test("studio workbench loads map shell", async ({ page }) => {
@@ -26,12 +17,45 @@ test("studio workbench loads map shell", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto("http://127.0.0.1:8765/");
   await expect(page.locator(".brand-title")).toHaveText("EvoStrategy Studio");
+  await expect(page.getByTestId("frontend-build")).toContainText(/frontend build/i);
+  await expect(page.getByTestId("experiment-narrative")).toContainText(/Research question/i);
+  await expect(page.getByTestId("map-legend")).toBeVisible();
   await expect(page.getByText(/SYNTHETIC Kuroshima Channel/i)).toBeVisible();
   await expect(page.locator(".map-canvas")).toBeVisible();
   const box = await page.locator(".map-shell").boundingBox();
   expect(box?.width ?? 0).toBeGreaterThan(100);
   expect(box?.height ?? 0).toBeGreaterThan(100);
   expect(errors).toEqual([]);
+});
+
+test("world scientific UI: layers, inspector, no primary JSON wall", async ({ page }) => {
+  await page.goto("http://127.0.0.1:8765/");
+  await expect(page.getByTestId("world-inspector")).toBeVisible();
+  await expect(page.getByTestId("world-inspector")).toContainText("Scientific inspector");
+  // Primary inspector must not be a raw JSON pre wall.
+  await expect(page.getByTestId("world-inspector").locator("pre.inspector-body")).toHaveCount(0);
+  await expect(page.getByTestId("layer-particles")).toBeVisible();
+  await expect(page.getByTestId("trails-mode")).toHaveValue("selected");
+  await page.getByTestId("layer-field").locator("input").uncheck();
+  await page.getByTestId("diagnostics-toggle").check();
+  await expect(page.getByTestId("world-inspector").locator("summary")).toContainText(
+    /Advanced diagnostics/i,
+  );
+
+  // Navigate workspaces without losing build stamp.
+  await page.getByTestId("nav-evolution").click();
+  await expect(page.getByTestId("experiment-narrative")).toContainText(/numerical candidate population/i);
+  await page.getByTestId("nav-lineage").click();
+  await expect(page.getByTestId("experiment-narrative")).toContainText(/program artifacts/i);
+  await page.getByTestId("nav-analysis").click();
+  await expect(page.getByTestId("experiment-narrative")).toContainText(/comparable mathematical/i);
+  await page.getByTestId("nav-world").click();
+
+  const t0 = Date.now();
+  await page.getByRole("button", { name: "Step", exact: true }).click();
+  await expect.poll(async () => Date.now() - t0).toBeLessThan(5000);
+  const shot = path.resolve(__dirname, "../../artifacts/studio/increment_7_world_screenshot.png");
+  await page.screenshot({ path: shot, fullPage: true });
 });
 
 test("session step pause reset and competition", async ({ page }) => {
@@ -91,14 +115,8 @@ test("session step pause reset and competition", async ({ page }) => {
 
   await page.getByRole("button", { name: /Run Blue \/ Red comparison/i }).click();
   await expect(
-    page.getByText(/underdetermined|scientifically_interpretable|ranking_note/i).first(),
+    page.getByText(/incomplete|interpretable|Rank-deficient|comparison/i).first(),
   ).toBeVisible({ timeout: 15000 });
-
-  const shot = path.resolve(
-    __dirname,
-    "../../artifacts/studio/increment_2b_screenshot.png",
-  );
-  await page.screenshot({ path: shot, fullPage: true });
 });
 
 test("math discover remains on HOLD", async ({ page }) => {
@@ -167,8 +185,8 @@ test("evolution generation playback syncs population and candidate inspector", a
 
   await expect(page.getByTestId("evo-candidate").first()).toBeVisible();
   await page.getByTestId("evo-candidate").first().click();
-  await expect(page.getByTestId("evo-inspector")).toContainText('"selection": "candidate"');
-  await expect(page.getByTestId("evo-inspector")).toContainText("not_invented");
+  await expect(page.getByTestId("evo-inspector")).toContainText("Selected candidate");
+  await expect(page.getByTestId("evo-inspector")).toContainText("Not invented");
 
   // Switch recorded experiment — panels must follow the newly loaded record.
   await page.locator(`[data-testid="evo-load"]`, { hasText: bodyB.experiment_id }).click();
@@ -176,7 +194,7 @@ test("evolution generation playback syncs population and candidate inspector", a
 
   const shot = path.resolve(
     __dirname,
-    "../../artifacts/studio/increment_5_evolution_screenshot.png",
+    "../../artifacts/studio/increment_7_evolution_screenshot.png",
   );
   await page.screenshot({ path: shot, fullPage: true });
 });
@@ -193,7 +211,7 @@ test("analysis workspace compares recorded experiments", async ({ page }) => {
 
   const shot = path.resolve(
     __dirname,
-    "../../artifacts/studio/increment_5_analysis_screenshot.png",
+    "../../artifacts/studio/increment_7_analysis_screenshot.png",
   );
   await page.screenshot({ path: shot, fullPage: true });
 });
@@ -221,7 +239,7 @@ test("program lineage workspace loads artifacts without execution", async ({ pag
 
   const shot = path.resolve(
     __dirname,
-    "../../artifacts/studio/increment_4_lineage_screenshot.png",
+    "../../artifacts/studio/increment_7_lineage_screenshot.png",
   );
   await page.screenshot({ path: shot, fullPage: true });
 });

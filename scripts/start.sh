@@ -13,12 +13,23 @@ if [[ ! -x .venv/bin/uvicorn ]]; then
   uv pip install -e ".[studio,dev]" --python .venv/bin/python
 fi
 
+need_frontend_build=0
 if [[ ! -f frontend/dist/index.html ]]; then
+  need_frontend_build=1
+elif [[ -d frontend/src ]]; then
+  # Rebuild when any frontend source is newer than the compiled index (avoids stale assets).
+  if find frontend/src frontend/index.html frontend/package.json frontend/vite.config.ts \
+      -type f -newer frontend/dist/index.html 2>/dev/null | grep -q .; then
+    echo "Frontend sources newer than dist — rebuilding…"
+    need_frontend_build=1
+  fi
+fi
+if [[ "${need_frontend_build}" -eq 1 ]]; then
   if command -v npm >/dev/null 2>&1; then
     echo "Building frontend…"
     (cd frontend && npm install && npm run build)
   else
-    echo "frontend/dist missing and npm not found" >&2
+    echo "frontend/dist missing or stale and npm not found" >&2
     exit 1
   fi
 fi

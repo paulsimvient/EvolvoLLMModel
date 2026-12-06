@@ -46,9 +46,13 @@ type WorkbenchState = {
   error: string | null;
   loading: boolean;
   pollMs: number;
+  showDiagnostics: boolean;
+  trailsMode: "selected" | "all";
   _geoEpoch: number;
   _selectionEpoch: number;
   setLayer: (k: keyof LayerVisibility, v: boolean) => void;
+  setShowDiagnostics: (v: boolean) => void;
+  setTrailsMode: (v: "selected" | "all") => void;
   setSeed: (n: number) => void;
   setPopulation: (n: number) => void;
   setMaxSteps: (n: number) => void;
@@ -139,17 +143,19 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   selection: { kind: "none" },
   layers: {
     particles: true,
+    // Selective trajectory: on by default but MapWorkbench filters to selected tracer.
     trails: true,
     field: true,
     boundary: true,
     landmask: true,
-    observations: true,
-    predictionsBlue: true,
-    predictionsRed: true,
-    residuals: true,
+    // Competition layers off until a comparison is run / explicitly enabled.
+    observations: false,
+    predictionsBlue: false,
+    predictionsRed: false,
+    residuals: false,
   },
   seed: 42,
-  population: 80,
+  population: 48,
   maxSteps: 600,
   playbackSpeed: 1,
   inspectorTab: "State",
@@ -161,10 +167,14 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   error: null,
   loading: false,
   pollMs: 250,
+  showDiagnostics: false,
+  trailsMode: "selected",
   _geoEpoch: 0,
   _selectionEpoch: 0,
 
   setLayer: (k, v) => set((s) => ({ layers: { ...s.layers, [k]: v } })),
+  setShowDiagnostics: (v) => set({ showDiagnostics: v }),
+  setTrailsMode: (v) => set({ trailsMode: v }),
   setSeed: (n) => set({ seed: n }),
   setPopulation: (n) => set({ population: n }),
   setMaxSteps: (n) => set({ maxSteps: n }),

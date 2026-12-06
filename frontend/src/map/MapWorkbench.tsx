@@ -22,12 +22,32 @@ import {
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
 const DEFAULT_CENTER: [number, number] = [133.2, 34.4];
 
+function filterTrails(
+  trails: FeatureCollection,
+  selectionId: string | null,
+  trailsMode: "selected" | "all",
+): FeatureCollection {
+  if (trailsMode === "all" || !selectionId) {
+    if (trailsMode === "selected" && !selectionId) {
+      return EMPTY;
+    }
+    return trails;
+  }
+  return {
+    type: "FeatureCollection",
+    features: (trails.features || []).filter(
+      (f) => f.properties && f.properties.particle_id === selectionId,
+    ),
+  };
+}
+
 function applyFrame(
   map: MapLibreMap,
   geo: GeoState,
   selectionId: string | null,
   competition: CompetitionResult | null,
   sig: globalThis.Map<string, string>,
+  trailsMode: "selected" | "all" = "selected",
 ) {
   if (!map.isStyleLoaded()) return;
   const step = geo.step_index;
@@ -48,11 +68,16 @@ function applyFrame(
     sig,
   );
   upsertGeoJsonSource(map, "boundary", geo.boundary as FeatureCollection, `boundary-${exp}`, sig);
+  const trailsFiltered = filterTrails(
+    (geo.trails || EMPTY) as FeatureCollection,
+    selectionId,
+    trailsMode,
+  );
   upsertGeoJsonSource(
     map,
     "trails",
-    geo.trails as FeatureCollection,
-    `trails-${exp}-${mode}-${step}`,
+    trailsFiltered,
+    `trails-${exp}-${mode}-${step}-${trailsMode}-${selectionId || "none"}`,
     sig,
   );
   upsertGeoJsonSource(
@@ -133,14 +158,14 @@ function addSimLayers(map: MapLibreMap, sig: globalThis.Map<string, string>) {
           ["get", "speed"],
           0,
           MARITIME.secondaryWater,
-          0.25,
-          "#0a2a3a",
-          0.55,
-          MARITIME.envObs,
-          1.0,
-          "#a8e6dc",
+          0.35,
+          "#0a2836",
+          0.7,
+          MARITIME.envField,
+          1.2,
+          "#2f6f7e",
         ],
-        "fill-opacity": 0.42,
+        "fill-opacity": 0.28,
       },
     });
   }
@@ -196,11 +221,16 @@ function addSimLayers(map: MapLibreMap, sig: globalThis.Map<string, string>) {
       type: "circle",
       source: "particles",
       paint: {
-        "circle-radius": 4.5,
+        "circle-radius": [
+          "case",
+          ["==", ["get", "entity_category"], "passive_tracer"],
+          5,
+          4.5,
+        ],
         "circle-color": MARITIME.particle,
-        "circle-stroke-width": 1,
-        "circle-stroke-color": MARITIME.deepOcean,
-        "circle-opacity": 0.95,
+        "circle-stroke-width": 1.25,
+        "circle-stroke-color": MARITIME.particleStroke,
+        "circle-opacity": 0.92,
       },
     });
   }
@@ -301,11 +331,13 @@ export function MapWorkbench() {
   const geoRef = useRef<GeoState | null>(null);
   const competitionRef = useRef<CompetitionResult | null>(null);
   const selectionRef = useRef<string | null>(null);
+  const trailsModeRef = useRef<"selected" | "all">("selected");
 
   const geo = useWorkbench((s) => s.geo);
   const competition = useWorkbench((s) => s.competition);
   const layers = useWorkbench((s) => s.layers);
   const selection = useWorkbench((s) => s.selection);
+  const trailsMode = useWorkbench((s) => s.trailsMode);
   const selectParticle = useWorkbench((s) => s.selectParticle);
   const selectCompetitionFeature = useWorkbench((s) => s.selectCompetitionFeature);
   const [useCanvas, setUseCanvas] = useState(false);
@@ -313,6 +345,7 @@ export function MapWorkbench() {
   geoRef.current = geo;
   competitionRef.current = competition;
   selectionRef.current = selection.kind === "particle" ? selection.id : null;
+  trailsModeRef.current = trailsMode;
 
   useEffect(() => {
     const node = containerRef.current;
@@ -321,9 +354,11 @@ export function MapWorkbench() {
     const center = DEFAULT_CENTER;
     let cancelled = false;
 
+    // Local dark maritime basemap — demotiles introduce light/peach land that
+    // conflicts with the scientific cartography and obscure the lab domain.
     const map = new MapLibreMap({
       container: node,
-      style: "https://demotiles.maplibre.org/style.json",
+      style: LOCAL_FALLBACK_STYLE as never,
       center,
       zoom: 10.2,
       pitch: 0,
@@ -349,7 +384,14 @@ export function MapWorkbench() {
         setUseCanvas(false);
         const frame = geoRef.current;
         if (frame) {
-          applyFrame(map, frame, selectionRef.current, competitionRef.current, sigRef.current);
+          applyFrame(
+            map,
+            frame,
+            selectionRef.current,
+            competitionRef.current,
+            sigRef.current,
+            trailsModeRef.current,
+          );
           if (frame.study_center) {
             map.jumpTo({
               center: [frame.study_center.lon, frame.study_center.lat],
@@ -363,7 +405,14 @@ export function MapWorkbench() {
             .then((body: GeoState) => {
               if (cancelled) return;
               geoRef.current = body;
-              applyFrame(map, body, selectionRef.current, competitionRef.current, sigRef.current);
+              applyFrame(
+                map,
+                body,
+                selectionRef.current,
+                competitionRef.current,
+                sigRef.current,
+                trailsModeRef.current,
+              );
             })
             .catch(() => undefined);
         }
@@ -459,8 +508,9 @@ export function MapWorkbench() {
       selection.kind === "particle" ? selection.id : null,
       competition,
       sigRef.current,
+      trailsMode,
     );
-  }, [geo, selection, competition]);
+  }, [geo, selection, competition, trailsMode]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -491,9 +541,38 @@ export function MapWorkbench() {
         />
       )}
       <div className="map-banner">
-        SYNTHETIC Kuroshima Channel lab — not measured real-world data · EPSG:4326 /
-        EPSG:32653
+        SYNTHETIC Kuroshima Channel lab — fictional domain · schematic land is presentation-only ·
+        EPSG:4326 / EPSG:32653
         {useCanvas ? " · canvas fallback active" : ""}
+      </div>
+      <div className="map-legend" data-testid="map-legend">
+        <div className="legend-title">Legend</div>
+        <div className="legend-row">
+          <span className="swatch" style={{ background: MARITIME.land }} /> Schematic land (not in
+          numerics)
+        </div>
+        <div className="legend-row">
+          <span className="swatch" style={{ background: MARITIME.envField }} /> Synthetic current
+          field
+        </div>
+        <div className="legend-row">
+          <span className="swatch circle" style={{ background: MARITIME.particle }} /> Passive
+          tracers
+        </div>
+        <div className="legend-row">
+          <span className="swatch circle" style={{ background: MARITIME.selected }} /> Selected
+          tracer
+        </div>
+        <div className="legend-row">
+          <span className="swatch circle" style={{ background: MARITIME.blueTeam }} /> Blue
+          prediction
+        </div>
+        <div className="legend-row">
+          <span className="swatch circle" style={{ background: MARITIME.redTeam }} /> Red prediction
+        </div>
+        <div className="legend-note">
+          Trails: {trailsMode === "selected" ? "selected tracer only" : "all tracers"}
+        </div>
       </div>
     </div>
   );

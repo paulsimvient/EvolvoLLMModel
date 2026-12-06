@@ -1,16 +1,21 @@
+import { SciRow, SciSection } from "../components/SciSection";
 import { useWorkbench } from "../store/workbenchStore";
 
 const LAYER_LABELS: Record<string, string> = {
-  particles: "particles",
-  trails: "tracer trajectories",
-  field: "authoritative field",
-  boundary: "boundary",
-  landmask: "landmask",
-  observations: "measurement locations",
+  particles: "Passive tracers",
+  trails: "Trajectories",
+  field: "Synthetic current field",
+  boundary: "Experimental domain boundary",
+  landmask: "Schematic land (presentation only)",
+  observations: "Measurement locations",
   predictionsBlue: "Blue predictions",
   predictionsRed: "Red predictions",
-  residuals: "prediction residuals",
+  residuals: "Prediction residuals",
 };
+
+function fmt(n: unknown, d = 4): string {
+  return typeof n === "number" && Number.isFinite(n) ? n.toFixed(d) : "—";
+}
 
 export function LeftConfig() {
   const seed = useWorkbench((s) => s.seed);
@@ -20,48 +25,38 @@ export function LeftConfig() {
   const geo = useWorkbench((s) => s.geo);
   const sessionId = useWorkbench((s) => s.sessionId);
   const competition = useWorkbench((s) => s.competition);
-  const mathHistory = useWorkbench((s) => s.mathHistory);
-  const mathJob = useWorkbench((s) => s.mathJob);
-  const evolutionInventory = useWorkbench((s) => s.evolutionInventory);
-  const lineageInventory = useWorkbench((s) => s.lineageInventory);
+  const trailsMode = useWorkbench((s) => s.trailsMode);
+  const showDiagnostics = useWorkbench((s) => s.showDiagnostics);
   const setSeed = useWorkbench((s) => s.setSeed);
   const setPopulation = useWorkbench((s) => s.setPopulation);
   const setMaxSteps = useWorkbench((s) => s.setMaxSteps);
   const setLayer = useWorkbench((s) => s.setLayer);
+  const setTrailsMode = useWorkbench((s) => s.setTrailsMode);
+  const setShowDiagnostics = useWorkbench((s) => s.setShowDiagnostics);
   const resetGeo = useWorkbench((s) => s.resetGeo);
   const runCompetition = useWorkbench((s) => s.runCompetition);
-  const loadMathHistory = useWorkbench((s) => s.loadMathHistory);
-  const startMath = useWorkbench((s) => s.startMath);
-  const runScipy = useWorkbench((s) => s.runScipy);
-  const runOpenSpiel = useWorkbench((s) => s.runOpenSpiel);
-  const loadEvolutionInventory = useWorkbench((s) => s.loadEvolutionInventory);
-  const loadLineageInventory = useWorkbench((s) => s.loadLineageInventory);
 
   return (
-    <aside className="panel left">
-      <h2>Environment</h2>
+    <aside className="panel left" data-testid="world-config">
+      <h2>World experiment</h2>
       <p className="hint">
-        Passive tracer dispersion in the fictional Kuroshima Channel. Synthetic flow only.
-        Independent from OpenEvolve. Not combat simulation.
+        Passive tracers in a documented synthetic estuary current. Not combat. Not controlled by
+        evolved programs.
       </p>
 
       <label className="field">
-        Simulation
+        Scenario
         <select value="kuroshima" disabled>
-          <option value="kuroshima">Fictional Kuroshima Channel lab</option>
+          <option value="kuroshima">Fictional Kuroshima Channel laboratory</option>
         </select>
       </label>
 
       <label className="field">
-        Seed
-        <input
-          type="number"
-          value={seed}
-          onChange={(e) => setSeed(Number(e.target.value))}
-        />
+        Random seed
+        <input type="number" value={seed} onChange={(e) => setSeed(Number(e.target.value))} />
       </label>
       <label className="field">
-        Population
+        Tracer population
         <input
           type="number"
           min={1}
@@ -81,12 +76,12 @@ export function LeftConfig() {
         />
       </label>
       <button type="button" onClick={() => void resetGeo()}>
-        Apply &amp; reset
+        Apply &amp; reset experiment
       </button>
 
       <h3>Map layers</h3>
       {(Object.keys(layers) as (keyof typeof layers)[]).map((k) => (
-        <label key={k} className="check">
+        <label key={k} className="check" data-testid={`layer-${k}`}>
           <input
             type="checkbox"
             checked={layers[k]}
@@ -95,100 +90,72 @@ export function LeftConfig() {
           {LAYER_LABELS[k] ?? k}
         </label>
       ))}
+      <label className="field">
+        Trajectory display
+        <select
+          value={trailsMode}
+          onChange={(e) => setTrailsMode(e.target.value as "selected" | "all")}
+          data-testid="trails-mode"
+        >
+          <option value="selected">Selected tracer only</option>
+          <option value="all">All tracers (dense)</option>
+        </select>
+      </label>
 
-      <h3>Scientific competition</h3>
+      <h3>Environmental prediction comparison</h3>
       <p className="hint">
-        Blue persistence vs Red harmonic — scored by MAE / RMSE / bias / time against synthetic
-        reference. Not combat.
+        Blue persistence vs Red harmonic models forecast synthetic currents. Rank-deficient fits
+        stay marked incomplete — not ordinary winners.
       </p>
       <button type="button" onClick={() => void runCompetition()}>
         Run Blue / Red comparison
       </button>
-      <pre className="mini">
-        {JSON.stringify(
-          competition
-            ? {
-                comparison_status: competition.comparison_status,
-                comparison_note: competition.comparison_note,
-                ranking: competition.ranking,
-                competition_id: competition.competition_id,
-                observation_frame_index: competition.observation_frame_index,
-                ranking_note: competition.ranking_note,
-                teams: competition.teams.map((t) => ({
-                  team: t.team,
-                  model_id: t.model_id,
-                  mae: t.mae,
-                  rmse: t.rmse,
-                  bias_u: t.bias_u,
-                  bias_v: t.bias_v,
-                  wall_time_s: t.wall_time_s,
-                  complete: t.complete,
-                  scientifically_interpretable: t.scientifically_interpretable,
-                  fit: t.fit,
-                })),
-                t_obs_s: competition.t_obs_s,
-                t_forecast_s: competition.t_forecast_s,
-                units: "m/s",
-              }
-            : { status: "no competition run yet — values not invented" },
-          null,
-          2,
-        )}
-      </pre>
+      {competition ? (
+        <SciSection title="Latest comparison">
+          <SciRow label="Status" value={String(competition.comparison_status ?? "recorded")} />
+          <SciRow
+            label="Note"
+            value={String(competition.comparison_note ?? competition.ranking_note ?? "—")}
+          />
+          {(competition.teams || []).map((t) => (
+            <SciRow
+              key={t.team}
+              label={`${t.team} · ${t.model_id}`}
+              value={`MAE ${fmt(t.mae)} · interpretable=${t.scientifically_interpretable ? "yes" : "no"}`}
+              mono
+            />
+          ))}
+        </SciSection>
+      ) : (
+        <p className="hint">No comparison yet — enable prediction layers after running.</p>
+      )}
 
-      <h3>Geographic status</h3>
-      <pre className="mini">
-        {JSON.stringify(
-          {
-            session_id: sessionId,
-            model: geo?.model_id,
-            mode: geo?.mode,
-            playing: geo?.playing,
-            frames: geo?.frame_count,
-            env: geo?.environmental_data,
-            coupled_to_openevolve: geo?.coupled_to_openevolve,
-          },
-          null,
-          2,
-        )}
-      </pre>
+      <SciSection title="Live experiment status">
+        <SciRow
+          label="Session"
+          value={<span data-testid="session-id">{sessionId ?? "—"}</span>}
+          mono
+        />
+        <SciRow label="Mode" value={String(geo?.mode ?? "—")} />
+        <SciRow label="Playing" value={geo?.playing ? "Yes" : "No"} />
+        <SciRow label="Model" value={String(geo?.model_id ?? "—")} mono />
+        <SciRow label="Environmental data" value={String(geo?.environmental_data ?? "SYNTHETIC")} />
+        <SciRow label="Coupled to OpenEvolve" value="No" />
+      </SciSection>
 
-      <h3>Mathematical experiments</h3>
-      <p className="hint">Separate clock — OpenEvolve / SciPy / OpenSpiel. Not linked to particles.</p>
-      <div className="btn-row">
-        <button type="button" className="secondary" onClick={() => void loadMathHistory()}>
-          Load archives
-        </button>
-        <button type="button" className="secondary" onClick={() => void startMath()}>
-          Run OpenEvolve
-        </button>
-        <button type="button" className="secondary" onClick={() => void runScipy()}>
-          SciPy
-        </button>
-        <button type="button" className="secondary" onClick={() => void runOpenSpiel()}>
-          OpenSpiel
-        </button>
-      </div>
-      <div className="btn-row">
-        <button type="button" className="secondary" onClick={() => void loadEvolutionInventory()}>
-          Inc3 evolution inventory
-        </button>
-        <button type="button" className="secondary" onClick={() => void loadLineageInventory()}>
-          Inc4 lineage inventory
-        </button>
-      </div>
-      <pre className="mini">
-        {JSON.stringify(
-          {
-            archives: mathHistory.map((m) => ({ id: m.id, metrics: m.metrics })),
-            job: mathJob,
-            evolution_inventory: evolutionInventory,
-            lineage_inventory: lineageInventory,
-          },
-          null,
-          2,
-        )}
-      </pre>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={showDiagnostics}
+          onChange={(e) => setShowDiagnostics(e.target.checked)}
+          data-testid="diagnostics-toggle"
+        />
+        Show advanced diagnostics (JSON)
+      </label>
+      <p className="hint">
+        Mathematical Evolution, Program lineage, and Analysis live in their own workspaces with
+        independent clocks.
+      </p>
     </aside>
   );
 }

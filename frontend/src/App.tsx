@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { FRONTEND_BUILD_ID, FRONTEND_BUILD_TIME } from "./buildMeta";
+import { ExperimentNarrative } from "./components/SciSection";
 import { MapWorkbench } from "./map/MapWorkbench";
 import { HeaderBar } from "./panels/HeaderBar";
 import { Inspector } from "./panels/Inspector";
@@ -44,9 +46,19 @@ export default function App() {
   return (
     <div className={workspace === "world" ? "workbench" : "workbench workbench-alt"}>
       <HeaderBar workspace={workspace} onWorkspace={setWorkspace} />
+      <div className="build-stamp mono" data-testid="frontend-build">
+        frontend build {FRONTEND_BUILD_ID} · {FRONTEND_BUILD_TIME}
+      </div>
       {error && workspace === "world" && <div className="error-banner">{error}</div>}
       {workspace === "world" && (
         <>
+          <ExperimentNarrative
+            question="How does a documented synthetic environmental current transport passive particles?"
+            computing="Euler–Maruyama advection–diffusion of immutable particle observations in a synthetic tidal + residual field."
+            observe="Live tracer positions, selected trajectories, synthetic current field, and optional Blue/Red prediction layers."
+            supports="Recorded positions, observed field samples, and documented model assumptions for this fictional laboratory."
+            unknown="Real-world estuary transport; effects of presentation-only islands; any link to evolved program control (none)."
+          />
           <div className="main-grid">
             <LeftConfig />
             <MapWorkbench />

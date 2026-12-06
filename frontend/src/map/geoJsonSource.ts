@@ -31,21 +31,25 @@ export function setLayerVisible(map: MapLibreMap, layerId: string, visible: bool
   map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
 }
 
-/** Maritime color tokens (directive §6). */
+/** Maritime color tokens (Increment 7 design system). */
 export const MARITIME = {
   deepOcean: "#020913",
-  secondaryWater: "#06111D",
-  land: "#293238",
-  coastline: "#53616A",
-  labels: "#8795A4",
+  secondaryWater: "#071522",
+  land: "#303B40",
+  coastline: "#59686F",
+  labels: "#9DB2C6",
+  panel: "#15212E",
+  primaryText: "#DCE8F3",
+  envField: "#428C9F",
   blueTeam: "#559DFF",
   redTeam: "#E36B70",
-  selected: "#E9C77A",
-  envObs: "#69BDB0",
-  particle: "#D7E6F5",
+  selected: "#E9C67E",
+  envObs: "#428C9F",
+  particle: "#A8C4D8",
+  particleStroke: "#020913",
 } as const;
 
-/** Guaranteed local dark maritime basemap — no external tiles required. */
+/** Guaranteed local dark maritime basemap — no external peach/light demotiles. */
 export const LOCAL_FALLBACK_STYLE: StyleSpecification = {
   version: 8,
   name: "evostrategy-maritime-local",

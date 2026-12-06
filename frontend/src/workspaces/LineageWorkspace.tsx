@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { ExperimentNarrative } from "../components/SciSection";
 
 type ProgramSummary = {
   program_id: string;
@@ -118,6 +119,14 @@ export function LineageWorkspace() {
   }, [programs]);
 
   return (
+    <div className="workspace-stack">
+      <ExperimentNarrative
+        question="What recorded structural and evaluation changes occurred across historical executable program artifacts?"
+        computing="Nothing — Studio inspects inert archived OpenEvolve JSON/source text under HOLD."
+        observe="Native ancestry, source diffs, structural measurements, evaluation status, and provenance."
+        supports="Checkpoint membership, recorded metrics, and parse-time structure for a single benchmark family at a time."
+        unknown="Independent validation; ranking across incompatible objectives; any execution of archived code."
+      />
     <div className="lineage-workspace">
       <aside className="panel left">
         <h2>Program lineage</h2>
@@ -280,6 +289,7 @@ export function LineageWorkspace() {
           </>
         )}
       </aside>
+    </div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import ReactECharts from "echarts-for-react";
 import { useEffect, useMemo, useState } from "react";
+import { ExperimentNarrative, SciRow, SciSection } from "../components/SciSection";
 
 type ExpSummary = {
   experiment_id: string;
@@ -38,6 +39,9 @@ type Recorded = {
   legacy_record?: boolean;
   legacy_records_note?: string;
   characteristics?: { definitions?: Record<string, string> };
+  verification?: Record<string, unknown>;
+  evidence_schema?: string;
+  content_sha256?: string;
   solver?: { callback_mode?: string; scipy_version?: string };
 };
 
@@ -161,13 +165,20 @@ export function AnalysisWorkspace() {
   }, [lineage]);
 
   return (
+    <div className="workspace-stack">
+      <ExperimentNarrative
+        question="What conclusions are supported by recorded, comparable mathematical experiments?"
+        computing="Independent objective recomputation and integrity checks on sealed numerical artifacts when present (Increment 6)."
+        observe="Experiment selection, objective distributions, computational effort, verification status, and structural program properties."
+        supports="Only conclusions backed by recorded evidence for the selected experiments — no composite cross-track scores."
+        unknown="Campaign aggregates not yet present; maritime–math causal links (none); unavailable features stay explicit."
+      />
     <div className="analysis-workspace-grid">
       <aside className="panel left">
         <h2>Analysis</h2>
         <p className="hint">
-          Scientific comparison of recorded mathematical results. World (maritime), Evolution
-          (SciPy), and Program lineage (OpenEvolve) clocks stay independent — no fabricated control
-          links.
+          Scientific comparison of recorded mathematical results. World, Evolution, and Program
+          lineage clocks stay independent — no fabricated control links.
         </p>
         {error && <div className="error-banner">{error}</div>}
         <h3>Recorded numerical experiments</h3>
@@ -243,41 +254,46 @@ export function AnalysisWorkspace() {
 
       <aside className="panel right">
         <h2>Evidence & limitations</h2>
-        <pre className="inspector-body">
-          {JSON.stringify(
-            {
-              clocks: {
-                maritime: "independent client-paced simulation",
-                numerical_evolution: "independent SciPy generation / nfev clock",
-                program_lineage: "independent OpenEvolve iteration_found axis",
-              },
-              no_entity_control: true,
-              selected_experiment: primary
-                ? {
-                    experiment_id: primary.experiment_id,
-                    schema_version: primary.schema_version,
-                    legacy_record: primary.legacy_record || false,
-                    callback_mode: primary.solver?.callback_mode,
-                    scipy_version: primary.solver?.scipy_version,
-                    definitions: primary.characteristics?.definitions,
-                    limitations: primary.legacy_records_note,
-                    population_snapshot_count: primary.population_snapshot_count,
-                    candidate_observation_count: primary.candidate_observation_count,
-                    termination: primary.termination,
-                  }
-                : null,
-              lineage_provenance: {
-                source_execution: lineage?.source_execution,
-                unique_program_count: lineage?.unique_program_count,
-                observation_count: lineage?.observation_count,
-                note: "Successful recorded evaluation ≠ objective improvement; runs stay separated by benchmark identity.",
-              },
-            },
-            null,
-            2,
-          )}
-        </pre>
+        <SciSection title="Independent clocks">
+          <SciRow label="World" value="Client-paced maritime simulation" />
+          <SciRow label="Evolution" value="SciPy generation / nfev clock" />
+          <SciRow label="Program lineage" value="OpenEvolve iteration_found axis" />
+          <SciRow label="Entity control by programs" value="None" />
+        </SciSection>
+        {primary ? (
+          <SciSection title="Selected numerical evidence">
+            <SciRow label="Experiment" value={primary.experiment_id} mono />
+            <SciRow label="Schema" value={String(primary.schema_version ?? "—")} mono />
+            <SciRow label="Evidence schema" value={String(primary.evidence_schema ?? "unavailable")} mono />
+            <SciRow label="Content hash" value={String(primary.content_sha256 ?? "unavailable")} mono />
+            <SciRow
+              label="Verification"
+              value={
+                primary.verification
+                  ? String(
+                      (primary.verification as { status?: string }).status ??
+                        "recorded verification object present",
+                    )
+                  : "unavailable — feature explicit when missing"
+              }
+            />
+            <SciRow label="Snapshots" value={String(primary.population_snapshot_count ?? "—")} />
+            <SciRow label="Termination" value={String(primary.termination?.reason ?? "—")} />
+            <SciRow label="Limitations" value={String(primary.legacy_records_note ?? "See model assumptions")} />
+          </SciSection>
+        ) : (
+          <p className="hint">Load one or more recorded experiments to inspect evidence.</p>
+        )}
+        <SciSection title="Program archive summary">
+          <SciRow label="Execution" value={String(lineage?.source_execution ?? "HOLD")} />
+          <SciRow label="Unique programs" value={String(lineage?.unique_program_count ?? "—")} />
+          <SciRow
+            label="Note"
+            value="Successful recorded evaluation ≠ objective improvement; do not rank across benchmarks."
+          />
+        </SciSection>
       </aside>
+    </div>
     </div>
   );
 }
