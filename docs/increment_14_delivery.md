@@ -6,7 +6,8 @@
 |------|-------|
 | Branch | `feature/studio-v06-geospatial` |
 | Prior tip (pre this delivery) | `39398d7` (includes structural IDE / robot lab increments) |
-| Final SHA | `5f9541950b68afe1f0d755d2128be5ade5c90b63` |
+| Final SHA | `b97cf3f402467c73311b160130ffd7d5017fff8b` |
+| CI tip | `5f95419` (implementation); docs tip follows |
 | ADR | ADR-015 |
 | HOLD | intact |
 | main / CoAgentics | unchanged |
