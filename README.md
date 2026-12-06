@@ -1,50 +1,70 @@
 # EvoStrategy
 
-Adaptive executable agent intelligence for **abstract multi-agent swarm simulation**.
+**A computational research workbench for investigating computational change, collective behavior and scientific evidence.**
 
-Independent repository. Intended for eventual CoAgentics integration. **CoAgentics is not modified in this project phase.**
+EvoStrategy studies three distinct phenomena: changes in agent state under fixed mathematical rules, numerical evolutionary search, and historical changes in program structure. Its purpose is to make computational observations inspectable, reproducible and scientifically interpretable.
 
-## Status
+## Start here
 
-- Phase 0.1 integration feasibility: **accepted**
-- Evaluation integrity trust boundary: **implemented** (Phase 1A)
-- Phase 1A vertical slice: `artifacts/phase1a/` + `scripts/phase1a_vertical_slice.sh`
-- Design intent (frozen): `docs/design_intent_phase1.md`
-- CoAgentics: unchanged
+- [Research documentation (standalone interactive HTML)](docs/research.html) — research vision, mathematical foundations, system architecture, recorded experiments and acceptance.
+- [Research vision](docs/RESEARCH_VISION.md) — purpose, scope and scientific distinctions.
+- [Research roadmap](docs/RESEARCH_ROADMAP.md) — proposed Increment 14 and subsequent decisions.
+- [Increment 13 delivery](docs/increment_13_delivery.md) and [acceptance matrix](docs/increment_13_acceptance_matrix.md).
+- [Architecture audit](docs/increment_13_architecture_audit.md), [scientific review](docs/increment_13_scientific_review.md), [performance measurements](docs/increment_13_performance.md).
 
-## Frozen demonstration stack
+GitHub displays HTML as source; download the HTML file and open it in a browser to use its interactive charts and navigation. The file is self-contained. No Pages deployment is implied.
 
-- PettingZoo Parallel + **MPE2 `simple_tag`** (primary)
-- OpenEvolve (provisional evolution engine)
-- OpenSpiel (verification only)
-- MAgent2 (deferred scale track)
-- **Colima / Docker** — supported local isolation runtime (Apple Silicon)
+## Current status
 
-## Design principle
+**Accept with specific limitations for the documented synthetic research scope** (Increment 13). This is not empirical human-behavior validation, physical oceanographic validation, or authorization to execute generated source.
 
-Intelligence is a persistent, inspectable computational artifact (executable strategies shared across lightweight agents). See `docs/design_intent_phase1.md`.
+| Verified baseline | Result |
+|---|---|
+| Tested revision | [6ee3850b1121a00592e8c09999eaade0b32eafba](https://github.com/paulsimvient/EvolvoLLMModel/commit/6ee3850b1121a00592e8c09999eaade0b32eafba) |
+| Acceptance documentation revision | d96536f625e2c7fc01135f0307811e2d168c1d7c |
+| CI | [47650453785](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47650453785), all three jobs passed |
+| Scientific / integrity unit tests | 96 passed |
+| Live Chromium tests | 13 passed |
+| Fixed collective validation | 192/192 trials; 29,952 agent states; 160,608 numerical checks |
+| Maximum discrepancy against scalar reference | 2.842170943040401e-14 |
+| Decreased disagreement with increased group error | 69 recorded cases |
+| Generated-code execution | HOLD |
 
-## Scope constraints
+The numerical reference shares Python RNG semantics with production. Recorded content hashes establish integrity, not authenticity or scientific truth. CI verifies software behavior within its tested scope, not model realism.
 
-Abstract, non-operational simulations only. No real-world targeting, weapons, operational planning, or autonomous engagement capabilities.
+## Studio workspaces
 
-## EvoStrategy Studio 0.6
+| Workspace | Purpose |
+|---|---|
+| Agents | Abstract scalar collective estimation; fixed computational models and matched-condition comparisons |
+| World | Independent passive synthetic environmental benchmark |
+| Evolution | Observed SciPy numerical search populations and recorded measurements |
+| Program lineage | Read-only historical OpenEvolve records; archived source stays inert |
+| Analysis | Numerical comparison, sealed mathematical campaigns, recorded collective validation evidence |
 
-Map-centered high-fidelity research workbench (`docs/studio.md`):
+These workspaces have separate experimental semantics and clocks. An entity, its state, a mathematical model, a program artifact and scientific evidence are distinct objects. No evolved or generated program controls geographic entities or operational systems.
 
-- Fictional Kuroshima Channel maritime lab (MapLibre + pyproj) — independent track
-- OpenEvolve / Ollama mathematical discovery — independent track
-- OpenSpiel / SciPy reference analysis
-- Generated-code MPE2 evaluation remains on **HOLD**
-
-**Supported startup:**
+## Supported startup
 
 ```bash
-./scripts/start.sh    # → http://127.0.0.1:8765/
+./scripts/start.sh
+# http://127.0.0.1:8765/
 ```
 
-Increments 0–1 delivery: `docs/increment_0_1_delivery.md`.
+To explicitly reproduce the fixed abstract collective-estimation protocol and generate a local sealed report:
 
-## Docs
+```bash
+PYTHONPATH=src python -m evostrategy.studio.collective_validation
+```
 
-Start at `docs/phase0_1_closure.md` (current review gate), then `docs/design_intent_phase1.md`, then `docs/studio.md`.
+Then open Analysis → Collective validation evidence. Reading a report does not execute a simulation. An empty archive is explicitly displayed.
+
+## Historical context and boundaries
+
+The original architecture and Phase 0/0.1 research history are preserved. See [frozen design intent](docs/design_intent_phase1.md), [Phase 0.1 closure](docs/phase0_1_closure.md), [runtime integrity specification](docs/phase1a_runtime_integrity_spec.md) and [Studio 0.6 history](docs/studio.md). The historical demonstration stack includes PettingZoo/MPE2, OpenEvolve, OpenSpiel and Colima/Docker; its presence does not establish current execution permission. MAgent2 remains deferred.
+
+The current platform is restricted to abstract, non-operational research. No real-world targeting, weapons, operational planning, autonomous engagement, or evolved entity control. Generated-code execution remains on HOLD; no CoAgentics modifications or integration. The review and main branches are preserved.
+
+## Next decision
+
+The proposed next increment is a controlled study of fixed mathematical belief models and information-quality diversity. See [the versioned research roadmap](docs/RESEARCH_ROADMAP.md). It is a research design proposal, not a claim of implemented functionality or completed results. No additional simulation engine, primary workspace or execution privilege is proposed.
