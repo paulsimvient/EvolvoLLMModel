@@ -401,3 +401,19 @@ test("historical mathematical source comparison preserves failed evaluation evid
   await expect(page.locator(".structural-trees")).toBeVisible();
   await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14_structural_diff_screenshot.png"),fullPage:true});
 });
+
+
+test("historical mathematical attempts include missing candidate records",async({page})=>{
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-lineage").click();
+  await expect(page.getByTestId("historical-status")).toHaveText("Log reconciliation: reconciled");
+  await expect(page.getByTestId("historical-totals")).toContainText("5,902");
+  await expect(page.getByTestId("historical-attempt")).toHaveCount(3);
+  await page.getByRole("button",{name:"Inspect recorded source",exact:true}).first().click();
+  await expect(page.getByTestId("structural-comparison")).toBeVisible();
+  await page.getByTestId("historical-run").selectOption("openevolve_diff_run");
+  await expect(page.getByTestId("historical-totals")).toContainText("6,411");
+  await expect(page.getByTestId("historical-attempt").first()).toContainText("No candidate generated");
+  await expect(page.getByRole("button",{name:"Inspect recorded source",exact:true})).toHaveCount(0);
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14b_attempts_screenshot.png"),fullPage:true});
+});

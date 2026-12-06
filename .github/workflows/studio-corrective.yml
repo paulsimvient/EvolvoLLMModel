@@ -41,6 +41,7 @@ jobs:
             tests.test_campaigns \
             tests.test_evolution_experiments \
             tests.test_lineage_inventory \
+            tests.test_historical_attempts \
             -v
 
       - name: Execute fixed collective validation protocol

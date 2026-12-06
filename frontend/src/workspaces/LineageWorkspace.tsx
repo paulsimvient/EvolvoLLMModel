@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExperimentNarrative } from "../components/SciSection";
+import { HistoricalAttempts } from "./HistoricalAttempts";
 
 type ProgramSummary = {
   program_id: string;
@@ -140,6 +141,7 @@ export function LineageWorkspace() {
         supports="Checkpoint membership, recorded metrics, and parse-time structure for a single benchmark family at a time."
         unknown="Independent validation; ranking across incompatible objectives; any execution of archived code."
       />
+    <HistoricalAttempts onSelect={(run,program_id)=>void loadProgram({run,program_id})}/>
     <div className="lineage-workspace">
       <aside className="panel left">
         <h2>Program lineage</h2>

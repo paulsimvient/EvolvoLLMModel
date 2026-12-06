@@ -24,6 +24,7 @@ from evostrategy.studio.evolution_experiments import (
     run_and_record_scipy_evolution,
 )
 from evostrategy.studio.evolution_inventory import inventory as evolution_inventory
+from evostrategy.studio.historical_attempts import historical_attempts
 from evostrategy.studio.lineage_inventory import (
     get_program as lineage_get_program,
     inventory as lineage_inventory,
@@ -280,6 +281,14 @@ def lineage_graph_api(
     run: str | None = None, evaluation_status: str | None = None
 ) -> dict[str, Any]:
     return lineage_graph(run_filter=run, eval_filter=evaluation_status)
+
+
+@app.get("/api/lineage/historical-attempts/{run}")
+def lineage_attempt_history(run: str) -> dict[str, Any]:
+    try:
+        return historical_attempts(run)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.get("/api/lineage/programs/{program_id}")
