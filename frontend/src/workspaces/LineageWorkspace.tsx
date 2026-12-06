@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ExperimentNarrative, SciRow, SciSection } from "../components/SciSection";
 import { HistoricalAttempts } from "./HistoricalAttempts";
 import { RobotLaboratory } from "./RobotLaboratory";
+import { ResearchAssessment } from "../lab/ResearchAssessment";
 
 type Program = {
   program_id:string;run:string;parent_id?:string|null;iteration_found?:number;generation?:number;
@@ -180,6 +181,17 @@ export function LineageWorkspace(){
     {!selected?<p className="hint">No selected program.</p>:<>
       <SciSection title="Program identity"><SciRow label="Program" value={selected.program_id} mono/><SciRow label="Parent" value={selected.parent_id??"Root / no recorded parent"} mono/><SciRow label="Native iteration" value={selected.iteration_found}/><SciRow label="Generation" value={selected.generation}/><SciRow label="Run" value={runName(selected.run)}/></SciSection>
       <SciSection title="Scientific status"><SciRow label="Structure" value={classify[c?.classification||""]||"Comparison unavailable"}/><SciRow label="Parse" value={selected.parse_status}/><SciRow label="Recorded evaluation" value={selected.evaluation_status}/><SciRow label="Performance evidence" value={selected.recorded_objective_improvement?.status}/><SciRow label="Independent scalar check" value={selected.scalar_verification?.status}/><SciRow label="Execution reproduction" value="Not established"/><SciRow label="Source executed" value={selected.source_executed===false?"No": "Unconfirmed"}/></SciSection>
+      <ResearchAssessment testId="lineage-representation-evidence"
+        scope="Historical standalone mathematical program. Inert source and recorded evaluation only."
+        identity={JSON.stringify([selected.run,selected.snapshot_id??null,selected.program_id,selected.code_sha256??null])}
+        facets={[
+          {label:"Program source",status:selected.conflicts?.length?"Conflicting":selected.code_sha256&&typeof selected.code==="string"?"Recorded":"Unavailable",detail:selected.code_sha256??"No source hash recorded"},
+          {label:"Structural comparison",status:selected.conflicts?.length?"Conflicting":c?.status==="available"&&c.classification&&c.classification!=="parse_unavailable"&&c.classification!=="unavailable"?"Recorded":"Unavailable",detail:(classify[c?.classification||""]||c?.reason||"No usable parent comparison")+". Static syntax only."},
+          {label:"Historical outcome",status:selected.conflicts?.length?"Conflicting":selected.evaluation_status&&selected.evaluation_status!=="unknown"&&selected.evaluation_status!=="not_evaluated"?"Recorded":"Unavailable",detail:(selected.evaluation_status||"Unknown")+"; "+(selected.recorded_objective_improvement?.status||"comparison unavailable")},
+          {label:"Reported scalar point",status:selected.scalar_verification?.status==="consistent_with_reported_rounding"?"Independently checked":"Unavailable",detail:(selected.scalar_verification?.status||"No check available")+". Not reproduction of original execution."},
+          {label:"Agent and collective outcome linkage",status:"Unavailable",detail:"No agent or collective trial is bound to this standalone mathematical program."},
+          {label:"Structural learning",status:"Not established",detail:"Source variation and recorded metrics do not establish capability improvement."}
+        ]}/>
       {selected.conflicts&&<p role="alert">Conflicting archive observations: {selected.conflicts.join(", ")}</p>}
       <details><summary>Source (untrusted text)</summary><pre className="source-view">{clean(selected.code||"")||"Unavailable"}</pre></details>
       <details><summary>Raw evidence metadata</summary><pre className="mini">{JSON.stringify({program_id:selected.program_id,run:selected.run,source_executed:selected.source_executed,code_sha256:selected.code_sha256,artifact_sha256:selected.artifact_sha256,structural_analysis:selected.structural_analysis},null,2)}</pre></details>

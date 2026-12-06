@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ResearchAssessment } from "../lab/ResearchAssessment";
 
 type Action = "discuss" | "reveal";
 type Condition = "homogeneous" | "diverse_rules" | "diverse_quality";
@@ -39,6 +40,9 @@ export function CollectiveWorkspace() {
   const frame=game?.frames[view];
   const last=game?.frames[game.frames.length-1];
   const agent=frame?.agents.find(a=>a.id===selected);
+  // Only compare records for this exact trial and agent. No cross-trial joins.
+  const initialAgent=game?.frames[0]?.agents.find(a=>a.id===selected);
+  const initialFrame=game?.frames[0];
   const atTip=!!game && view===game.frames.length-1;
   const canAct=!!game && !game.complete && atTip && !busy;
   async function comparePrefix(){
@@ -95,6 +99,17 @@ export function CollectiveWorkspace() {
       <aside className="panel" data-testid="collective-inspector"><h2>{agent?.id||"Select an agent"}</h2>
       {agent&&<dl className="sci-dl">{[["Fixed model",agent.model],["Private noise sigma",fmt(agent.private_noise_sigma)],["Current estimate",fmt(agent.belief)],["Private observation",fmt(agent.private_observation)],["Previous estimate",fmt(agent.previous_belief)],["Peers",agent.neighbor_ids.join(", ")],["Peer mean before round",fmt(agent.neighbor_mean_before_round)],["Change",fmt(agent.change)],["Absolute error",fmt(agent.absolute_error)]].map(([k,v])=><div className="sci-row" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
       {agent&&<><h3>Observation history</h3><p>{agent.public_observation_history.length?agent.public_observation_history.map(fmt).join(" · "):"No public clues received."}</p><h3>Recorded update</h3>{agent.update?<div data-testid="collective-update"><p className="hint">Public input: {agent.update.public_input_source}</p>{agent.update.terms.map(t=><div className="sci-row" key={t.input}><dt>{t.input} ({Math.round(t.weight*100)}%)</dt><dd>{t.value===null?"—":fmt(t.value)} → {fmt(t.contribution)}</dd></div>)}<p>Sum = {fmt(agent.update.output)}</p></div>:<p className="hint">Initial observation; no update applied.</p>}</>}
+      {agent&&initialAgent&&initialFrame&&<ResearchAssessment testId="collective-representation-evidence"
+        scope="Fixed-rule synthetic estimation. This is a live trial response, not a sealed validation report."
+        identity={JSON.stringify([game.model_id,game.condition,game.seed,game.actions.slice(0,frame.round),frame.round,agent.id])}
+        facets={[
+          {label:"Agent state",status:"Recorded",detail:<span data-testid="agent-state-change">Initial {fmt(initialAgent.belief)} → round {frame.round} {fmt(agent.belief)} (change {fmt(agent.belief-initialAgent.belief)})</span>},
+          {label:"Model identity",status:"Recorded",detail:<span data-testid="agent-model-continuity">{initialAgent.model} → {agent.model}. {initialAgent.model===agent.model?"Same fixed model identity.":"Different recorded model identities; investigate."}</span>},
+          {label:"Source identity / structural change",status:"Unavailable",detail:"This trial does not record a versioned source artifact or program lineage. Fixed rules are not evolved."},
+          {label:"Individual outcome",status:"Recorded",detail:"Absolute error: "+fmt(initialAgent.absolute_error)+" → "+fmt(agent.absolute_error)},
+          {label:"Collective outcome",status:"Recorded",detail:"Group error: "+fmt(initialFrame.group_absolute_error)+" → "+fmt(frame.group_absolute_error)+"; disagreement: "+fmt(initialFrame.disagreement)+" → "+fmt(frame.disagreement)},
+          {label:"Structural learning",status:"Not established",detail:"Changes in estimates under a fixed model do not establish changes in computational structure."}
+        ]}/>}
       <h3>Scientific interpretation</h3><p>Agreement is not necessarily accuracy. Compare the dispersion of beliefs with their error against the synthetic reference.</p>
       <p>Reference quantity: {fmt(game.truth)} (visible to the experiment observer, not supplied to agents).</p><p className="hint">{game.limitations}</p></aside>
     </div>
