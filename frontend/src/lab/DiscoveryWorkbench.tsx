@@ -6,7 +6,7 @@ type Metrics = Record<string,number>;
 type Observation = {input:number[];expected:number[];output:number[];held_out?:boolean};
 type Candidate = {
   candidate_id:string;native_id?:string;attempt?:number;parent_id?:string|null;
-  parent_unavailable?:boolean;source:string;source_sha256:string;metrics:Metrics;
+  metric_check?:string;parent_unavailable?:boolean;source:string;source_sha256:string;metrics:Metrics;
   iteration?:number|null;generation?:number|null;error?:string|null;checkpoints?:string[];
   matching_native_ids?:string[];inspection_error?:string;
   inspection?:{metrics:Metrics;observations:Observation[];comparators?:number[][];validation?:Record<string,number|boolean>};
@@ -15,6 +15,7 @@ type RunSummary = {run_id:string;status:string;benchmark_id:Benchmark;model?:str
 type Run = RunSummary & {discovery_error?:string;discovery?:{
   candidates:Candidate[];attempts:Candidate[];best_candidate_id:string|null;
   warnings:string[];evaluator_matches_manifest:boolean;validation_available:boolean;
+  baseline?:{source:string;source_sha256:string;inspection:{metrics:Metrics;validation?:Record<string,number|boolean>}}|null;
   attempt_ledger_present:boolean;lineage_coverage:string;manifest?:Record<string,unknown>|null;
 }};
 const endpoint="/api/representation/openevolve";
@@ -89,16 +90,17 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   const [model,setModel]=useState("qwen2.5-coder:7b");
   const [starting,setStarting]=useState(false);
   const [cli,setCli]=useState<boolean|null>(null);
+  const [globalActive,setGlobalActive]=useState(false);
   const [refresh,setRefresh]=useState(0);
   const [error,setError]=useState("");
   const maxIterations=benchmark==="sorting"?40:10;
 
   useEffect(()=>{
     const controller=new AbortController();
-    void read<{items:RunSummary[];cli_available:boolean}>(endpoint+"/runs?benchmark="+benchmark,controller.signal)
+    void read<{items:RunSummary[];cli_available:boolean;active_job?:boolean}>(endpoint+"/runs?benchmark="+benchmark,controller.signal)
       .then(body=>{
         if(controller.signal.aborted)return;
-        setRuns(body.items);setCli(body.cli_available);
+        setRuns(body.items);setCli(body.cli_available);setGlobalActive(body.active_job??false);
         setRunId(previous=>previous||body.items[0]?.run_id||"");
       }).catch(e=>{if(!controller.signal.aborted)setError(String(e))});
     return ()=>controller.abort();
@@ -116,6 +118,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         setRun(data);setError("");
         setRuns(previous=>[data,...previous.filter(r=>r.run_id!==data.run_id)]);
         if(isActive(data.status))timer=window.setTimeout(()=>void poll(),1500);
+        else setGlobalActive(false);
       }catch(e){if(!controller.signal.aborted){setError(String(e));timer=window.setTimeout(()=>void poll(),3000)}}
     }
     void poll();
@@ -153,7 +156,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   const parent=native.find(c=>c.native_id===candidate?.parent_id);
   const observations=candidate?.inspection?.observations??[];
   const observation=observations[sample];
-  const busy=starting||runs.some(r=>isActive(r.status));
+  const busy=starting||globalActive||runs.some(r=>isActive(r.status));
   const selected=candidate?.candidate_id??"";
   return <section className="unified-experiment" data-testid="discovery-workbench">
     <header className="unified-experiment-bar">
@@ -180,6 +183,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
     <p className="hint">{benchmark==="sorting"?"Evolve comparator order and topology; correctness precedes comparator count. 128 training cases, followed by 128 held-out binary cases and exhaustive zero-one verification.":"Evolve the arithmetic expression. This is an integration control, not algorithmic general intelligence."}
       {" "}Candidate Python is never executed. General discovery and generated-policy execution remain HOLD.</p>
     {cli===false&&<p role="status">Native OpenEvolve is not available in the server environment.</p>}
+    {globalActive&&!isActive(active?.status??"")&&<p role="status">A native job is active. Select its benchmark and run, or refresh the archive.</p>}
     {error&&<p role="alert" className="error-banner">{error}</p>}
     {active&&<p className="mono" data-testid="discovery-status">{active.status} · {active.model??"model unrecorded"} · {active.iterations??"budget unrecorded"} iterations {active.error??""}</p>}
     {active?.discovery_error&&<p role="alert">{active.discovery_error}</p>}
@@ -206,6 +210,8 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
           <optgroup label="Evaluator invocations">{attempts.map(c=><option key={c.candidate_id} value={c.candidate_id}>{label(c)} · {fmt(c.metrics.combined_score)}{c.error?" · rejected":""}</option>)}</optgroup>
         </select></label>
         <h4>Recorded fitness</h4><MetricTable metrics={candidate.metrics}/>
+        {detail?.baseline&&<><h4>Launch seed (reference)</h4><MetricTable metrics={detail.baseline.inspection.metrics}/>
+          <p className="hint">Seed score compared with the selected candidate; improvement is not proof of held-out correctness.</p></>}
         {candidate.error&&<p role="status">{candidate.error}</p>}
         <h4>Source</h4><pre className="mono" data-testid="discovery-source" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{candidate.source||"Source unavailable"}</pre>
         {perspective==="engineering"&&<section className="validation-card" data-testid="discovery-lineage">
@@ -221,6 +227,9 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
           {candidate.inspection?.validation?<MetricTable metrics={candidate.inspection.validation}/>:<p>Unavailable until a completed, evaluator-matched run.</p>}
           <h4>Recorded source identity</h4><p className="mono" style={{overflowWrap:"anywhere"}}>{candidate.source_sha256}</p>
           <p>Evaluator matches manifest: {String(detail?.evaluator_matches_manifest??false)}</p>
+          <p>Recorded vs recomputed training metrics: {candidate.metric_check??"unavailable"}</p>
+          {candidate.metric_check==="mismatch"&&<p role="alert">Recorded and recomputed metrics disagree; withhold acceptance.</p>}
+          {detail?.baseline?.inspection.validation&&<><h4>Seed post-run validation</h4><MetricTable metrics={detail.baseline.inspection.validation}/></>}
           {candidate.inspection&&<><h4>Recomputed training metrics</h4><MetricTable metrics={candidate.inspection.metrics}/></>}
           <p className="hint">Held-out checks do not participate in fitness. The replay uses the trusted evaluator; it is not an independent implementation or empirical validation.</p>
         </section>}

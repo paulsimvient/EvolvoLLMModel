@@ -140,8 +140,9 @@ def health() -> dict[str, Any]:
         "geographic_estuary": "independent",
         "mathematical_openevolve": "independent",
         "mpe2_trusted": "legacy_available",
-        "representation_structure": "primary_demonstrator",
+        "representation_structure": "positive_control",
         "scalar_expression_openevolve": "allowed_bounded",
+        "sorting_network_openevolve": "allowed_bounded",
         "coupled": False,
     }
     status["lab"] = {
@@ -150,8 +151,8 @@ def health() -> dict[str, Any]:
             "change its ability to understand and solve a problem?"
         ),
         "perspectives": ["world", "engineering", "evidence"],
-        "default_protocol": "representation",
-        "adr": "ADR-015",
+        "default_protocol": "discovery",
+        "adr": "ADR-016 / unified discovery research slice",
     }
     return status
 
@@ -441,7 +442,7 @@ def scalar_oe_runs(benchmark: str = "scalar") -> dict[str, Any]:
 def scalar_oe_run(run_id: str) -> dict[str, Any]:
     data = scalar_openevolve.get_run(run_id)
     if data is None:
-        raise HTTPException(status_code=404, detail="scalar OpenEvolve run not found")
+        raise HTTPException(status_code=404, detail="OpenEvolve run not found")
     return data
 
 

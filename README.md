@@ -36,9 +36,13 @@ GitHub displays HTML as source; download the HTML file and open it in a browser 
 
 The numerical reference shares Python RNG semantics with production. Recorded content hashes establish integrity, not authenticity or scientific truth. CI verifies software behavior within its tested scope, not model realism.
 
+## Unified discovery research branch
+
+This branch contains an unaccepted standalone computational discovery slice. [Scope, method and acceptance criteria](docs/design/UNIFIED_DISCOVERY_SLICE.md). The default Studio workspace is Program discovery: both bounded native OpenEvolve benchmarks use one run/candidate/observation context, with the sorting-network benchmark primary and scalar regression as a positive control. General discovery, arbitrary generated Python and generated policy execution remain HOLD. No agent-control capability or evolutionary improvement is established until actual evidence is reviewed.
+
 ## Studio workspaces
 
-The current U5 Studio opens the fixed mathematical representation experiment in a common shell. The Program archive presents historical ancestry, source differences and static evidence. These are supporting views; neither is the intended agent-centered learning system. See [governing design](docs/STRUCTURAL_LEARNING_DESIGN.md).
+The earlier U5 baseline opened the fixed mathematical representation experiment in a common shell. The Program archive presents historical ancestry, source differences and static evidence. These are supporting views; neither is the intended agent-centered learning system. See [governing design](docs/STRUCTURAL_LEARNING_DESIGN.md).
 
 | Workspace | Purpose |
 |---|---|

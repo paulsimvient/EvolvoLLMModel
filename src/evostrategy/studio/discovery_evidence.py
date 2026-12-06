@@ -33,8 +33,16 @@ def atomic_json(path: Path, data: dict):
 def metrics_only(value):
     if not isinstance(value, dict):
         return {}
-    return {k: v for k, v in value.items()
-            if isinstance(k, str) and type(v) in (int, float) and math.isfinite(v)}
+    result = {}
+    for k, v in value.items():
+        if not isinstance(k, str) or type(v) not in (int, float):
+            continue
+        try:
+            if math.isfinite(v):
+                result[k] = v
+        except OverflowError:
+            continue
+    return result
 
 
 def load_trusted_evaluator(path: Path):
@@ -133,11 +141,25 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
         warnings.append("No evaluator attempt ledger; checkpoints may omit rejected candidates.")
     if not pinned:
         warnings.append("Evaluator hash not pinned or does not match current trusted evaluator; replay withheld.")
+    baseline = None
     if pinned:
         mod = load_trusted_evaluator(evaluator)
+        seed = out / "inputs" / "initial_program.py"
+        if seed.is_file() and file_sha(seed) == manifest.get("initial_sha256"):
+            try:
+                seed_source = seed.read_text(encoding="utf-8")
+                baseline = {"source_sha256": sha(seed_source), "source": seed_source,
+                            "inspection": mod.inspect_source(seed_source, validation=status == "complete")}
+            except (OSError, ValueError, SyntaxError) as exc:
+                warnings.append("Seed inspection failed: " + str(exc))
+        else:
+            warnings.append("Launch seed unavailable or hash mismatch; seed comparison withheld.")
         for rec in list(candidates.values()) + attempts:
             try:
                 rec["inspection"] = mod.inspect_source(rec["source"], validation=status == "complete")
+                actual = rec["inspection"]["metrics"]
+                common = set(rec["metrics"]) & set(actual)
+                rec["metric_check"] = ("matched" if all(math.isclose(rec["metrics"][k], actual[k], rel_tol=1e-9, abs_tol=1e-12) for k in common) else "mismatch") if common else "unavailable"
             except (ValueError, SyntaxError, RecursionError, OverflowError) as exc:
                 rec["inspection_error"] = str(exc)
     for rec in candidates.values():
@@ -146,7 +168,7 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
             rec["parent_unavailable"] = True
     return {"benchmark_id": benchmark, "manifest": manifest, "evaluator_matches_manifest": pinned,
             "candidates": list(candidates.values()), "attempts": attempts,
-            "best_candidate_id": best_candidate_id, "warnings": warnings,
+            "best_candidate_id": best_candidate_id, "warnings": warnings, "baseline": baseline,
             "attempt_ledger_present": ledger.is_file(),
             "lineage_coverage": "native checkpoint records only; missing parents are not inferred",
             "validation_available": pinned and status == "complete"}

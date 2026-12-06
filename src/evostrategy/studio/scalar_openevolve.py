@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import tempfile
 import subprocess
 import sys
 import threading
@@ -58,6 +60,7 @@ class ScalarOeJob:
 
 _jobs: dict[str, ScalarOeJob] = {}
 _lock = threading.Lock()
+_launch_lock = threading.Lock()
 
 
 def _sys_executable() -> str:
@@ -89,16 +92,28 @@ def _run_dirs(benchmark: str = "scalar") -> list[Path]:
     )
 
 
-def _read_best(out: Path) -> tuple[dict[str, Any], str | None]:
-    info_path = out / "best" / "best_program_info.json"
-    src_path = out / "best" / "best_program.py"
-    metrics: dict[str, Any] = {}
-    if info_path.is_file():
-        raw = json.loads(info_path.read_text(encoding="utf-8"))
-        metrics = raw.get("metrics") or raw
-        metrics = {**metrics, "program_id": raw.get("id"), "iteration": raw.get("iteration")}
-    source = src_path.read_text(encoding="utf-8") if src_path.is_file() else None
-    return metrics, source
+def _read_best(out: Path, *, strict: bool = False) -> tuple[dict[str, Any], str | None]:
+    """A live native checkpoint may be temporarily incomplete while being written."""
+    try:
+        info_path = out / "best" / "best_program_info.json"
+        src_path = out / "best" / "best_program.py"
+        if not info_path.is_file() or not src_path.is_file():
+            return {}, None
+        raw = evidence.read_json(info_path)
+        if not isinstance(raw, dict):
+            raise ValueError("invalid best program metadata")
+        metrics = evidence.metrics_only(raw.get("metrics") or raw)
+        metrics.update(program_id=raw.get("id") if isinstance(raw.get("id"), str) else None,
+                       iteration=raw.get("iteration") if type(raw.get("iteration")) is int else None)
+        with src_path.open("rb") as f:
+            payload = f.read(8193)
+        if len(payload) > 8192:
+            raise ValueError("best source exceeds byte limit")
+        return metrics, payload.decode("utf-8")
+    except (OSError, ValueError, TypeError):
+        if strict:
+            raise
+        return {}, None
 
 
 def _independent_review(out: Path, evaluator: Path = EVALUATOR) -> dict[str, Any] | None:
@@ -149,15 +164,15 @@ def summarize_run(path: Path) -> dict[str, Any]:
         iterations = live.iterations
         model = live.model
     else:
-        error = None
-        independent = None
+        error = manifest.get("error") if isinstance(manifest, dict) else None
+        independent = manifest.get("post_run_review") if isinstance(manifest, dict) else None
         log_tail = ""
         log = path / "studio_run.log"
         if log.is_file():
             log_tail = log.read_text(encoding="utf-8")[-4000:]
         iterations = manifest.get("iterations") if isinstance(manifest, dict) else None
         model = manifest.get("model") if isinstance(manifest, dict) else None
-        if independent is None and status == "complete" and (not manifest or manifest.get("evaluator_sha256") == evidence.file_sha(evaluator)):
+        if independent is None and status == "complete" and not manifest:
             try:
                 independent = _independent_review(path, evaluator)
             except Exception as exc:  # noqa: BLE001
@@ -167,6 +182,7 @@ def summarize_run(path: Path) -> dict[str, Any]:
         "kind": "scalar_expression_openevolve" if benchmark == "scalar" else "sorting_network_openevolve",
         "benchmark_id": benchmark,
         "status": status,
+        "completion_basis": "terminal_manifest_or_live_job" if isinstance(manifest, dict) or live else "legacy_best_pointer_unverified",
         "output_dir": str(path),
         "metrics": metrics,
         "best_source": source,
@@ -188,11 +204,14 @@ def inventory(benchmark: str = "scalar") -> dict[str, Any]:
     if benchmark not in BENCHMARKS:
         raise ValueError("unsupported benchmark")
     items = [summarize_run(p) for p in _run_dirs(benchmark)]
+    with _lock:
+        active = any(job.status in ("queued", "running") for job in _jobs.values())
     bench = BENCHMARKS[benchmark][0]
     import importlib.util
     return {
         "kind": "scalar_expression_openevolve_inventory" if benchmark == "scalar" else "sorting_network_openevolve_inventory",
         "items": items,
+        "active_job": active,
         "benchmark": str(bench.relative_to(ROOT)),
         "cli_available": (ROOT / ".venv" / "bin" / "openevolve-run").is_file()
         or importlib.util.find_spec("openevolve") is not None,
@@ -206,7 +225,7 @@ def get_run(run_id: str) -> dict[str, Any] | None:
     if benchmark is None:
         return None
     path = ARTIFACT_ROOT / run_id
-    if not path.is_dir():
+    if not path.is_dir() or path.is_symlink():
         return None
     summary = summarize_run(path)
     try:
@@ -227,52 +246,54 @@ def start_run(*, iterations: int = 5, model: str = DEFAULT_MODEL, benchmark: str
     if not all((bench / name).is_file() for name in ("initial_program.py", "evaluator.py", "config.yaml")):
         raise FileNotFoundError("OpenEvolve benchmark files missing")
 
-    ARTIFACT_ROOT.mkdir(parents=True, exist_ok=True)
-    out = Path(
-        __import__("tempfile").mkdtemp(prefix=prefix, dir=str(ARTIFACT_ROOT))
-    )
-    run_id = out.name
-    if _benchmark_for(run_id) != benchmark:
-        raise RuntimeError(f"unexpected run directory name: {run_id}")
-
-    job = ScalarOeJob(
-        run_id=run_id,
-        status="running",
-        started_at=datetime.now(timezone.utc).isoformat(),
-        output_dir=str(out),
-        iterations=iterations,
-        model=model,
-        benchmark=benchmark,
-        kind="scalar_expression_openevolve" if benchmark == "scalar" else "sorting_network_openevolve",
-    )
-    manifest = {"schema": 1, "run_id": run_id, "benchmark_id": benchmark,
-                "model": model, "iterations": iterations, "status": "running",
-                "started_at": job.started_at,
-                "initial_sha256": evidence.file_sha(bench / "initial_program.py"),
-                "evaluator_sha256": evidence.file_sha(bench / "evaluator.py"),
-                "config_sha256": evidence.file_sha(bench / "config.yaml")}
-    evidence.atomic_json(out / "studio_manifest.json", manifest)
-    with _lock:
-        _jobs[run_id] = job
-
-    thread = threading.Thread(
-        target=_run_job,
-        args=(job, out, iterations, job.model),
-        daemon=True,
-        name=f"scalar-oe-{run_id}",
-    )
-    thread.start()
+    with _launch_lock:
+        with _lock:
+            if any(job.status in ("queued", "running") for job in _jobs.values()):
+                raise ValueError("another native discovery job is active")
+        ARTIFACT_ROOT.mkdir(parents=True, exist_ok=True)
+        out = Path(tempfile.mkdtemp(prefix=prefix, dir=str(ARTIFACT_ROOT)))
+        run_id = out.name
+        inputs = out / "inputs"
+        inputs.mkdir()
+        for name in ("initial_program.py", "evaluator.py", "config.yaml"):
+            shutil.copyfile(bench / name, inputs / name)
+        job = ScalarOeJob(
+            run_id=run_id, status="running",
+            started_at=datetime.now(timezone.utc).isoformat(),
+            output_dir=str(out), iterations=iterations, model=model,
+            benchmark=benchmark,
+            kind="scalar_expression_openevolve" if benchmark == "scalar" else "sorting_network_openevolve",
+        )
+        manifest = {"schema": 1, "run_id": run_id, "benchmark_id": benchmark,
+                    "model": model, "iterations": iterations, "status": "running",
+                    "started_at": job.started_at,
+                    "initial_sha256": evidence.file_sha(inputs / "initial_program.py"),
+                    "evaluator_sha256": evidence.file_sha(inputs / "evaluator.py"),
+                    "config_sha256": evidence.file_sha(inputs / "config.yaml")}
+        evidence.atomic_json(out / "studio_manifest.json", manifest)
+        with _lock:
+            _jobs[run_id] = job
+        thread = threading.Thread(target=_run_job, args=(job, out, iterations, job.model),
+                                  daemon=True, name=f"native-oe-{run_id}")
+        try:
+            thread.start()
+        except RuntimeError as exc:
+            job.error = str(exc)
+            manifest.update(status="failed", error=job.error)
+            evidence.atomic_json(out / "studio_manifest.json", manifest)
+            job.status = "failed"
+            raise
     return get_run(run_id) or summarize_run(out)
 
 
 def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
-    bench = BENCHMARKS[job.benchmark][0]
-    evaluator = bench / "evaluator.py"
+    inputs = out / "inputs"
+    trusted_evaluator = BENCHMARKS[job.benchmark][0] / "evaluator.py"
     cmd = _openevolve_cmd() + [
-        str(bench / "initial_program.py"),
-        str(evaluator),
+        str(inputs / "initial_program.py"),
+        str(inputs / "evaluator.py"),
         "--config",
-        str(bench / "config.yaml"),
+        str(inputs / "config.yaml"),
         "--output",
         str(out),
         "--iterations",
@@ -285,7 +306,14 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
         "INFO",
     ]
     log_path = out / "studio_run.log"
+    terminal = "failed"
+    returncode = None
+    manifest_path = out / "studio_manifest.json"
     try:
+        manifest = evidence.read_json(manifest_path)
+        for name, key in (("initial_program.py", "initial_sha256"), ("evaluator.py", "evaluator_sha256"), ("config.yaml", "config_sha256")):
+            if evidence.file_sha(inputs / name) != manifest[key]:
+                raise ValueError("launch input hash mismatch: " + name)
         env = _oe_env()
         if job.benchmark == "sorting":
             env["EVOSTRATEGY_EVAL_LEDGER"] = str(out / "evaluation_attempts.jsonl")
@@ -302,28 +330,30 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
                 text=True,
                 env=env,
                 check=False,
+                timeout=iterations * 180 + 180,
             )
         job.log_tail = log_path.read_text(encoding="utf-8")[-8000:]
-        metrics, source = _read_best(out)
+        returncode = proc.returncode
+        metrics, source = _read_best(out, strict=proc.returncode == 0)
         job.metrics = metrics
         job.best_source = source
         if proc.returncode != 0:
-            job.status = "failed"
             job.error = f"openevolve-run exited {proc.returncode}"
-        elif not source:
-            job.status = "failed"
-            job.error = "no best_program.py recorded"
+        elif not source or not metrics.get("program_id"):
+            job.error = "no identified native best program recorded"
         else:
-            job.status = "complete"
+            terminal = "complete"
             try:
-                job.independent_review = _independent_review(out, evaluator)
+                if evidence.file_sha(trusted_evaluator) != manifest["evaluator_sha256"]:
+                    raise ValueError("current trusted evaluator differs from launch input")
+                job.independent_review = _independent_review(out, trusted_evaluator)
             except Exception as exc:  # noqa: BLE001
                 job.independent_review = {
                     "status": "review_failed",
                     "error": str(exc),
                 }
     except Exception as exc:  # noqa: BLE001
-        job.status = "failed"
+        terminal = "failed"
         job.error = str(exc)
         try:
             job.log_tail = log_path.read_text(encoding="utf-8")[-8000:]
@@ -331,7 +361,14 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
             pass
     finally:
         job.finished_at = datetime.now(timezone.utc).isoformat()
-        manifest_path = out / "studio_manifest.json"
-        manifest = evidence.read_json(manifest_path)
-        manifest.update(status=job.status, finished_at=job.finished_at, error=job.error)
-        evidence.atomic_json(manifest_path, manifest)
+        try:
+            manifest = evidence.read_json(manifest_path)
+            manifest.update(status=terminal, finished_at=job.finished_at, error=job.error,
+                            returncode=returncode, post_run_review=job.independent_review,
+                            best_source_sha256=evidence.sha(job.best_source) if job.best_source else None)
+            evidence.atomic_json(manifest_path, manifest)
+        except (OSError, ValueError, TypeError) as exc:
+            terminal = "failed"
+            job.error = "terminal manifest could not be recorded: " + str(exc)
+        finally:
+            job.status = terminal

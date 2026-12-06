@@ -2,7 +2,7 @@ name: Studio corrective (feature)
 
 on:
   push:
-    branches: [feature/studio-v06-geospatial]
+    branches: [feature/studio-v06-geospatial, research/unified-openevolve-discovery]
   pull_request:
     branches: [feature/studio-v06-geospatial]
 
@@ -46,6 +46,7 @@ jobs:
             tests.test_representation_experiment \
             tests.test_openevolve_scalar_representation \
             tests.test_scalar_openevolve_studio \
+            tests.test_sorting_network_discovery \
             -v
 
       - name: Execute fixed collective validation protocol
