@@ -7,7 +7,13 @@
 **CI:** [47650453785](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47650453785)  
 **Status:** Increment 13 accepted with limitations. Increment 14 proposed; implementation and results are not claimed.
 
-## Decision rationale
+## Priority decision (2026-12-06)
+
+The [structural computational learning design decision](STRUCTURAL_LEARNING_DESIGN.md) is paramount. Research into actual program-structure changes and their recorded benchmark evidence takes precedence over expanding fixed-rule simulation or instrument demonstrations. The immediate proposed step is read-only scientific characterization of the existing historical OpenEvolve mathematical program archive: actual native identities, source differences, recorded parent relationships, evaluation status and benchmark comparability. Use existing lineage and Analysis surfaces; no execution or new program evolution is authorized. Document evidence gaps before drawing conclusions.
+
+The Increment 14 fixed-rule study below and subsequent numbered milestones are preserved as earlier supporting proposals, now deferred pending a decision based on this primary objective. No numbering or implementation is automatically authorized. R0 remains a distinct supporting benchmark, not the governing research direction.
+
+## Original supporting-study rationale
 
 The existing infrastructure is sufficient for substantive synthetic scientific studies. The next question is scientific attribution, not architecture expansion. The existing diversity study contrasts fixed computational rules and a mixed private-noise condition. That condition changes both heterogeneity and average pre-clipping noise variance (360 versus 324). Consequently its outcome cannot be attributed to heterogeneity alone. Preserve the original v1/v2 studies and historical reports without rewriting them.
 

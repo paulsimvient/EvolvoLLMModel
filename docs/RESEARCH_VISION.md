@@ -1,5 +1,11 @@
 # EvoStrategy — Research vision
 
+## Paramount research objective
+
+**Investigate learning through changes to computational program structure, rather than exclusively through changes to neural-network weights.** This is the central hypothesis of EvoStrategy. The original OpenEvolve motivation is the discovery of alternative computational representations, with recorded reward or fitness evidence used to study differences. Reward-guided program evolution is distinct from formal reinforcement learning unless a sequential reward-based learning process is actually demonstrated.
+
+The [governing structural-learning design decision](STRUCTURAL_LEARNING_DESIGN.md) establishes this priority. The current system does not execute generated or archived programs; its primary evidence for program evolution is historical. Supporting mathematical experiments and simulation are instruments for scientific understanding, not the central object of research.
+
 ## Purpose
 
 EvoStrategy investigates how computational models represent information, how individual internal states change, how collective behavior emerges under fixed mathematical rules, and how scientific evidence can distinguish numerical behavior from unsupported claims of intelligence.

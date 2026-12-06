@@ -1,8 +1,10 @@
 # EvoStrategy
 
-**A computational research workbench for investigating computational change, collective behavior and scientific evidence.**
+**Structural computational learning: investigating how changes in the program itself relate to computational capability, rather than learning exclusively through neural-network weight changes.**
 
-EvoStrategy studies three distinct phenomena: changes in agent state under fixed mathematical rules, numerical evolutionary search, and historical changes in program structure. Its purpose is to make computational observations inspectable, reproducible and scientifically interpretable.
+The central research object is the computational program and its evidence. Reward-guided program evolution is the motivating paradigm; ordinary numerical optimization and fixed-model simulation are supporting scientific instruments, not substitutes for structural change. The current implementation supports historical program inspection and independent mathematical experimentation; live generated-code execution remains on HOLD.
+
+**Governing design decision:** [Structural computational learning](docs/STRUCTURAL_LEARNING_DESIGN.md). All future increments must be justified against this objective.
 
 ## Start here
 
@@ -71,4 +73,4 @@ The current platform is restricted to abstract, non-operational research. No rea
 
 ## Next decision
 
-The proposed next increment is a controlled study of fixed mathematical belief models and information-quality diversity. See [the versioned research roadmap](docs/RESEARCH_ROADMAP.md). It is a research design proposal, not a claim of implemented functionality or completed results. No additional simulation engine, primary workspace or execution privilege is proposed.
+The next priority is evidence-first analysis of historical OpenEvolve mathematical program structure and recorded evaluation evidence. The earlier fixed-model diversity proposal and further sensing extensions are deferred supporting research. See [the governing design decision](docs/STRUCTURAL_LEARNING_DESIGN.md) and [the versioned research roadmap](docs/RESEARCH_ROADMAP.md). No new evolutionary execution, policy adaptation, simulation engine, primary workspace or execution privilege is authorized.
