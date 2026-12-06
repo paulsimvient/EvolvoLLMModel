@@ -50,16 +50,18 @@ export function ScalarOpenEvolvePanel() {
     };
   }, [loadInventory]);
 
+  const selectedId = selected?.run_id;
+  const selectedStatus = selected?.status;
   useEffect(() => {
-    if (!selected || (selected.status !== "running" && selected.status !== "queued")) {
+    if (!selectedId || (selectedStatus !== "running" && selectedStatus !== "queued")) {
       if (pollRef.current != null) {
         window.clearInterval(pollRef.current);
         pollRef.current = null;
       }
       return;
     }
-    pollRef.current = window.setInterval(() => {
-      void loadRun(selected.run_id)
+    const tick = () => {
+      void loadRun(selectedId)
         .then((run) => {
           setSelected(run);
           setRuns((prev) => {
@@ -68,11 +70,13 @@ export function ScalarOpenEvolvePanel() {
           });
         })
         .catch((e) => setError(String(e)));
-    }, 1500);
+    };
+    tick();
+    pollRef.current = window.setInterval(tick, 1500);
     return () => {
       if (pollRef.current != null) window.clearInterval(pollRef.current);
     };
-  }, [selected, loadRun]);
+  }, [selectedId, selectedStatus, loadRun]);
 
   async function startRun() {
     setBusy(true);

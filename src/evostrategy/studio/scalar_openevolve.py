@@ -110,11 +110,16 @@ def _independent_review(out: Path) -> dict[str, Any] | None:
 
 def summarize_run(path: Path) -> dict[str, Any]:
     metrics, source = _read_best(path)
-    status = "complete" if (path / "best" / "best_program.py").is_file() else "incomplete"
+    on_disk_complete = (path / "best" / "best_program.py").is_file()
+    status = "complete" if on_disk_complete else "incomplete"
     with _lock:
         live = _jobs.get(path.name)
     if live is not None:
-        status = live.status
+        # Prefer live status while running, but never hide a finished artifact.
+        if live.status in ("running", "queued") and on_disk_complete:
+            status = "complete"
+        else:
+            status = live.status
         metrics = live.metrics or metrics
         source = live.best_source or source
         error = live.error
