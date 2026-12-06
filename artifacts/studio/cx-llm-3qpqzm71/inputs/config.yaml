@@ -1,0 +1,37 @@
+# Typed computational composition research (P3).
+# Development fixtures only for fitness. Assessment is post-run generalization.
+# Candidate code is data — never executed as a program.
+max_iterations: 5
+checkpoint_interval: 1
+random_seed: 42
+llm:
+  primary_model: "qwen2.5-coder:7b"
+  primary_model_weight: 1.0
+  api_base: "http://127.0.0.1:11434/v1"
+  api_key: "ollama"
+  temperature: 0.7
+  max_tokens: 900
+  timeout: 120
+prompt:
+  system_message: |
+    Improve a typed reversible byte transform composition for development fixtures.
+    Return exactly:
+      def transform():
+          return {"version": 2, "composition": [{"transform": "...", "params": {...}}, ...]}
+    Allowed transforms: identity, delta, rle, nibble_pack, xor_const (mask 0..255),
+    frame (tag 0..255). Composition length 1..6. Types are bytes→bytes.
+    Exact reconstruction of every development fixture is mandatory before efficiency credit.
+    Prefer meaningful computational benefit over rearranging known transforms with identity.
+    Account for frame/nibble header overhead. Do not use assessment fixture knowledge.
+    The evaluator interprets the literal as data; it does not run Python.
+    Keep EVOLVE-BLOCK markers and provide complete revised source.
+database:
+  population_size: 8
+  archive_size: 4
+  num_islands: 2
+evaluator:
+  timeout: 5
+  parallel_evaluations: 1
+  cascade_evaluation: false
+diff_based_evolution: false
+max_code_length: 3072

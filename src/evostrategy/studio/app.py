@@ -97,7 +97,9 @@ from evostrategy.studio import representation_experiment as representation
 from evostrategy.studio import scalar_openevolve
 from evostrategy.studio import comparative_llm_sample
 from evostrategy.studio import comparative_compression_sample
+from evostrategy.studio import comparative_composition_sample
 from evostrategy.studio import comparative_experiment
+from evostrategy.studio import computational_composition
 from evostrategy.studio import computational_knowledge
 from evostrategy.studio import discovery_contracts
 from evostrategy.studio.discovery_contracts import (
@@ -458,14 +460,25 @@ def discovery_catalog() -> dict[str, Any]:
 
 
 @app.get("/api/discovery/methodology")
-def discovery_methodology() -> dict[str, Any]:
+def discovery_methodology(experiment_id: str | None = None) -> dict[str, Any]:
+    if experiment_id == "computational_composition_generalization_v1":
+        return computational_composition.methodology()
     return comparative_experiment.methodology()
 
 
 @app.get("/api/discovery/comparison")
-def discovery_comparison() -> dict[str, Any]:
-    latest = comparative_experiment.latest_comparison()
-    return {"items": [latest] if latest else [], "latest": latest}
+def discovery_comparison(kind: str | None = None) -> dict[str, Any]:
+    if kind == "composition":
+        latest = computational_composition.latest_comparison()
+    else:
+        latest = comparative_experiment.latest_comparison()
+    composition_latest = computational_composition.latest_comparison()
+    return {
+        "items": [latest] if latest else [],
+        "latest": latest,
+        "composition_latest": composition_latest,
+        "sorting_latest": comparative_experiment.latest_comparison(),
+    }
 
 
 @app.get("/api/discovery/knowledge")
@@ -531,7 +544,9 @@ def scalar_oe_runs(benchmark: str = "scalar", condition: str = CONDITION_EVOLUTI
                 return comparative_llm_sample.inventory()
             if benchmark == "compression":
                 return comparative_compression_sample.inventory()
-            raise ValueError("llm_sample is only defined for sorting and compression benchmarks")
+            if benchmark == "composition":
+                return comparative_composition_sample.inventory()
+            raise ValueError("llm_sample is only defined for sorting, compression and composition")
         data = scalar_openevolve.inventory(benchmark)
         data["condition"] = CONDITION_EVOLUTIONARY
         return data
@@ -563,7 +578,9 @@ def scalar_oe_start(body: ScalarOeStartRequest) -> dict[str, Any]:
                 return comparative_llm_sample.start_run(samples=samples, model=body.model)
             if body.benchmark == "compression":
                 return comparative_compression_sample.start_run(samples=samples, model=body.model)
-            raise ValueError("llm_sample is only defined for sorting and compression benchmarks")
+            if body.benchmark == "composition":
+                return comparative_composition_sample.start_run(samples=samples, model=body.model)
+            raise ValueError("llm_sample is only defined for sorting, compression and composition")
         if body.condition not in (CONDITION_EVOLUTIONARY,):
             raise ValueError("unsupported discovery condition")
         return scalar_openevolve.start_run(

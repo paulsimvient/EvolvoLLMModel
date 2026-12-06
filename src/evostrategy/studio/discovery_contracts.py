@@ -12,6 +12,7 @@ from typing import Any
 EXPERIMENT_SORTING = "sorting_network_compactness_v1"
 EXPERIMENT_SCALAR = "scalar_expression_control_v1"
 EXPERIMENT_COMPRESSION = "lossless_reconstruction_efficiency_v1"
+EXPERIMENT_COMPOSITION = "computational_composition_generalization_v1"
 
 CONDITION_SEED_REFERENCE = "seed_reference"
 CONDITION_KNOWN_REFERENCE = "known_reference_19"
@@ -31,13 +32,21 @@ CONDITIONS = RUNNABLE_CONDITIONS | REFERENCE_CONDITIONS
 BENCHMARK_SORTING = "sorting"
 BENCHMARK_SCALAR = "scalar"
 BENCHMARK_COMPRESSION = "compression"
-BENCHMARKS = frozenset({BENCHMARK_SORTING, BENCHMARK_SCALAR, BENCHMARK_COMPRESSION})
+BENCHMARK_COMPOSITION = "composition"
+BENCHMARKS = frozenset({
+    BENCHMARK_SORTING,
+    BENCHMARK_SCALAR,
+    BENCHMARK_COMPRESSION,
+    BENCHMARK_COMPOSITION,
+})
 
 PREFIX_SORT_OE = "sort-oe-"
 PREFIX_SORT_LLM = "sort-llm-"
 PREFIX_SCALAR_OE = "scalar-oe-"
 PREFIX_COMP_OE = "comp-oe-"
 PREFIX_COMP_LLM = "comp-llm-"
+PREFIX_CX_OE = "cx-oe-"
+PREFIX_CX_LLM = "cx-llm-"
 
 LINEAGE_EVOLUTIONARY = "evolutionary_ancestry"
 LINEAGE_INDEPENDENT = "independent_proposal"
@@ -64,6 +73,11 @@ KNOWLEDGE_STATUSES = frozenset({
 ARTIFACT_KIND_SORTING_NETWORK = "sorting_network_codec"
 ARTIFACT_KIND_SCALAR_EXPRESSION = "scalar_expression"
 ARTIFACT_KIND_LOSSLESS_CODEC = "lossless_codec_spec"
+ARTIFACT_KIND_TYPED_COMPOSITION = "typed_byte_composition"
+
+NOVELTY_SYNTACTIC = "syntactic_novelty"
+NOVELTY_STRUCTURAL = "structural_novelty"
+NOVELTY_BEHAVIORAL = "behavioral_difference"
 
 DISPOSITION_FIELDS = (
     "execution_status",
@@ -190,6 +204,50 @@ EXPERIMENT_DEFINITIONS: dict[str, dict[str, Any]] = {
             "Composition and broader generalization belong to P3."
         ),
     },
+    EXPERIMENT_COMPOSITION: {
+        "experiment_id": EXPERIMENT_COMPOSITION,
+        "benchmark_id": BENCHMARK_COMPOSITION,
+        "title": "Computational composition and generalization",
+        "objective": (
+            "Compose typed reversible byte transformations, distinguish redundant "
+            "rearrangements from meaningful computational benefit, and measure "
+            "generalization on withheld assessment corpora."
+        ),
+        "conditions": [
+            {
+                "condition_id": CONDITION_SEED_REFERENCE,
+                "label": "Identity seed composition",
+                "engine": "fixed_reference",
+                "evolutionary_search": False,
+                "runnable": False,
+            },
+            {
+                "condition_id": CONDITION_KNOWN_RLE_REFERENCE,
+                "label": "Known typed composition references",
+                "engine": "hand_authored_reference",
+                "evolutionary_search": False,
+                "runnable": False,
+            },
+            {
+                "condition_id": CONDITION_LLM_SAMPLE,
+                "label": "Independent LLM sampling",
+                "engine": "ollama_chat_sample",
+                "evolutionary_search": False,
+                "runnable": True,
+            },
+            {
+                "condition_id": CONDITION_EVOLUTIONARY,
+                "label": "Native OpenEvolve",
+                "engine": "openevolve",
+                "evolutionary_search": True,
+                "runnable": True,
+            },
+        ],
+        "note": (
+            "Development fixtures inform search; assessment fixtures measure generalization only. "
+            "Syntactic novelty is not computational benefit."
+        ),
+    },
 }
 
 
@@ -223,11 +281,9 @@ def native_program_id(native_id: str | None) -> str | None:
 
 
 def condition_for_run_id(run_id: str) -> str | None:
-    if run_id.startswith(PREFIX_SORT_LLM) or run_id.startswith(PREFIX_COMP_LLM):
+    if run_id.startswith((PREFIX_SORT_LLM, PREFIX_COMP_LLM, PREFIX_CX_LLM)):
         return CONDITION_LLM_SAMPLE
-    if run_id.startswith(
-        (PREFIX_SORT_OE, PREFIX_SCALAR_OE, PREFIX_COMP_OE)
-    ):
+    if run_id.startswith((PREFIX_SORT_OE, PREFIX_SCALAR_OE, PREFIX_COMP_OE, PREFIX_CX_OE)):
         return CONDITION_EVOLUTIONARY
     return None
 
@@ -239,6 +295,8 @@ def benchmark_for_run_id(run_id: str) -> str | None:
         return BENCHMARK_SCALAR
     if run_id.startswith(PREFIX_COMP_OE) or run_id.startswith(PREFIX_COMP_LLM):
         return BENCHMARK_COMPRESSION
+    if run_id.startswith(PREFIX_CX_OE) or run_id.startswith(PREFIX_CX_LLM):
+        return BENCHMARK_COMPOSITION
     return None
 
 
@@ -249,6 +307,8 @@ def experiment_for_benchmark(benchmark_id: str) -> str | None:
         return EXPERIMENT_SCALAR
     if benchmark_id == BENCHMARK_COMPRESSION:
         return EXPERIMENT_COMPRESSION
+    if benchmark_id == BENCHMARK_COMPOSITION:
+        return EXPERIMENT_COMPOSITION
     return None
 
 
@@ -296,6 +356,7 @@ def catalog() -> dict[str, Any]:
         "runnable_conditions": sorted(RUNNABLE_CONDITIONS),
         "reference_conditions": sorted(REFERENCE_CONDITIONS),
         "knowledge_statuses": sorted(KNOWLEDGE_STATUSES),
+        "novelty_kinds": [NOVELTY_SYNTACTIC, NOVELTY_STRUCTURAL, NOVELTY_BEHAVIORAL],
         "identity_kinds": {
             "content_id": "content:<source_sha256>",
             "native_program_id": "native:<native_id>",

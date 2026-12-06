@@ -15,9 +15,12 @@ from evostrategy.studio.discovery_contracts import (
     ARTIFACT_KIND_LOSSLESS_CODEC,
     ARTIFACT_KIND_SCALAR_EXPRESSION,
     ARTIFACT_KIND_SORTING_NETWORK,
+    ARTIFACT_KIND_TYPED_COMPOSITION,
+    BENCHMARK_COMPOSITION,
     BENCHMARK_COMPRESSION,
     BENCHMARK_SCALAR,
     BENCHMARK_SORTING,
+    EXPERIMENT_COMPOSITION,
     EXPERIMENT_COMPRESSION,
     KNOWLEDGE_SCHEMA,
     KNOWLEDGE_STATUS_ACCEPTED,
@@ -34,6 +37,7 @@ from evostrategy.studio.paths import ROOT
 
 KNOWLEDGE_ROOT = ROOT / "artifacts" / "studio" / "computational-knowledge"
 COMP_BENCH = ROOT / "experiments" / "openevolve_lossless_compression"
+CX_BENCH = ROOT / "experiments" / "openevolve_computational_composition"
 
 
 def _load_module(path: Path, name: str):
@@ -68,6 +72,20 @@ def _structural_characteristics(source: str, artifact_kind: str) -> dict[str, An
             spec = runtime.parse_codec_source(source)
             chars["codec_pipeline"] = spec.get("pipeline")
             chars["codec_ops"] = [step.get("op") for step in spec.get("pipeline") or []]
+        except (OSError, ValueError, TypeError, SyntaxError) as exc:
+            chars["parse_error"] = str(exc)
+    if artifact_kind == ARTIFACT_KIND_TYPED_COMPOSITION:
+        try:
+            runtime = _load_module(CX_BENCH / "transform_runtime.py", "ck_transform_runtime")
+            spec = runtime.parse_transform_source(source)
+            chars["composition"] = [
+                {"transform": s.get("transform"), "params": s.get("params")}
+                for s in spec.get("composition") or []
+            ]
+            chars["structural_fingerprint"] = runtime.structural_fingerprint(spec)
+            chars["simplified_fingerprint"] = runtime.structural_fingerprint(
+                runtime.simplify_redundant(spec)
+            )
         except (OSError, ValueError, TypeError, SyntaxError) as exc:
             chars["parse_error"] = str(exc)
     return chars
@@ -213,12 +231,13 @@ def catalog() -> dict[str, Any]:
 
 
 def seed_reference_knowledge() -> list[dict[str, Any]]:
-    """Register fixed reference artifacts for the compression experiment."""
+    """Register fixed reference artifacts for compression and composition experiments."""
+    published = []
+
     initial = (COMP_BENCH / "initial_program.py").read_text(encoding="utf-8")
     ref_mod = _load_module(COMP_BENCH / "reference_codec.py", "ck_reference_codec")
     indep = _load_module(COMP_BENCH / "independent_verify.py", "ck_independent_verify")
     evaluator = _load_module(COMP_BENCH / "evaluator.py", "ck_evaluator")
-    published = []
 
     seed_inspect = evaluator.inspect_source(initial, validation=True)
     seed_indep = indep.verify_source(initial)
@@ -290,6 +309,53 @@ def seed_reference_knowledge() -> list[dict[str, Any]]:
         evolutionary_search=False,
     )
     published.append(persist(rle))
+
+    # P3 typed composition references (reusable validated artifacts).
+    cx_refs = _load_module(CX_BENCH / "reference_transforms.py", "ck_cx_refs")
+    cx_eval = _load_module(CX_BENCH / "evaluator.py", "ck_cx_eval")
+    cx_indep = _load_module(CX_BENCH / "independent_verify.py", "ck_cx_indep")
+    for name, source in cx_refs.REFERENCES.items():
+        inspected = cx_eval.inspect_source(source, validation=True)
+        verified = cx_indep.verify_source(source)
+        published.append(persist(build_record(
+            source=source,
+            artifact_kind=ARTIFACT_KIND_TYPED_COMPOSITION,
+            experiment_id=EXPERIMENT_COMPOSITION,
+            benchmark_id=BENCHMARK_COMPOSITION,
+            scientific_status=KNOWLEDGE_STATUS_REFERENCE,
+            computational_contract={
+                "interface": "def transform(): return {version:2, composition:[...]}",
+                "allowed_transforms": list(
+                    _load_module(CX_BENCH / "transform_runtime.py", "ck_cx_rt").TRANSFORM_CONTRACTS
+                ),
+                "exact_reconstruction_required": True,
+                "typed_composition": True,
+            },
+            validation_evidence={
+                "evaluator": inspected.get("validation"),
+                "independent_verification": verified,
+                "structural_fingerprint": inspected.get("structural_fingerprint"),
+                "agreement": (
+                    "matched"
+                    if bool(inspected["metrics"].get("exact_reconstruction"))
+                    == bool(verified.get("exact_reconstruction"))
+                    else "mismatch"
+                ),
+            },
+            provenance={
+                "origin": "hand_authored_reference",
+                "reference_id": "composition_" + name + "_v1",
+                "evolutionary_discovery": False,
+                "reusable_in_subsequent_research": True,
+            },
+            scientific_limitations=[
+                "Hand-authored composition reference is not an evolutionary discovery.",
+                "Development/assessment partitions are synthetic; not a universal claim.",
+                "Syntactic rearrangement without behavioral change is not computational benefit.",
+            ],
+            evaluation_ref=evaluation_id(kind="reference", identity="composition_" + name),
+            evolutionary_search=False,
+        )))
     return published
 
 
@@ -332,6 +398,39 @@ def ingest_from_run(
             "independent_verification": independent,
             "dispositions": dispositions,
             "agreement": "matched" if exact == indep_ok else "mismatch",
+        }
+    elif benchmark_id == BENCHMARK_COMPOSITION:
+        kind = ARTIFACT_KIND_TYPED_COMPOSITION
+        contract = {
+            "interface": "def transform(): return {version:2, composition:[...]}",
+            "allowed_transforms": ["identity", "delta", "rle", "nibble_pack", "xor_const", "frame"],
+            "exact_reconstruction_required": True,
+            "typed_composition": True,
+            "assessment_partition_excluded_from_fitness": True,
+        }
+        indep = _load_module(CX_BENCH / "independent_verify.py", "ck_cx_indep_ingest")
+        independent = indep.verify_source(source)
+        evaluator = _load_module(CX_BENCH / "evaluator.py", "ck_cx_eval_ingest")
+        inspected = evaluator.inspect_source(source, validation=True)
+        exact = bool(inspected["metrics"].get("exact_reconstruction") == 1.0)
+        indep_ok = bool(independent.get("exact_reconstruction"))
+        accepted = (dispositions or {}).get("scientific_acceptance") == "accepted"
+        status = classify_status(
+            evolutionary_search=evolutionary_search,
+            independent_verified=exact and indep_ok,
+            scientifically_accepted=bool(accepted and exact and indep_ok),
+            is_reference=False,
+        )
+        validation = {
+            "evaluator_metrics": metrics or inspected.get("metrics"),
+            "evaluator_validation": inspected.get("validation"),
+            "assessment": inspected.get("assessment"),
+            "independent_verification": independent,
+            "structural_fingerprint": inspected.get("structural_fingerprint"),
+            "simplified_fingerprint": inspected.get("simplified_fingerprint"),
+            "dispositions": dispositions,
+            "agreement": "matched" if exact == indep_ok else "mismatch",
+            "generalizes_exact": bool(independent.get("generalizes_exact")),
         }
     elif benchmark_id == BENCHMARK_SORTING:
         kind = ARTIFACT_KIND_SORTING_NETWORK

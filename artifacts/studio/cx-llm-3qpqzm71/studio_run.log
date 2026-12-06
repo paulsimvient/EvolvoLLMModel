@@ -1,0 +1,31 @@
+{
+  "condition": "llm_sample",
+  "benchmark": "composition",
+  "model": "qwen2.5-coder:7b",
+  "samples": 2,
+  "model_calls": [
+    {
+      "sample": 1,
+      "elapsed_s": 0.5550737080047838,
+      "eval_count": 28,
+      "prompt_eval_count": 95,
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "inference_options": {
+        "temperature": 0.8
+      },
+      "prompt_sha256": "a7700ce7498d4367eabd0e98a99296fe37855eba6b63db114b701cabf96d4db4"
+    },
+    {
+      "sample": 2,
+      "elapsed_s": 0.581419875001302,
+      "eval_count": 32,
+      "prompt_eval_count": 95,
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "inference_options": {
+        "temperature": 0.8
+      },
+      "prompt_sha256": "a7700ce7498d4367eabd0e98a99296fe37855eba6b63db114b701cabf96d4db4"
+    }
+  ],
+  "note": "independent sampling; not evolutionary search"
+}

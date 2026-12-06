@@ -11,7 +11,7 @@ import {
 } from "./discoveryContracts";
 import type {PerspectiveId} from "./types";
 
-type Benchmark = "sorting" | "scalar" | "compression";
+type Benchmark = "sorting" | "scalar" | "compression" | "composition";
 type Condition = RunnableCondition;
 type KnowledgeItem = {
   knowledge_artifact_id:string;scientific_status?:string;artifact_kind?:string;
@@ -168,7 +168,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   const setDiscoverySelection=useWorkbench(s=>s.setDiscoverySelection);
   const revalidateDiscoverySelection=useWorkbench(s=>s.revalidateDiscoverySelection);
   const benchmark=(discoverySelection.benchmark_id??"sorting") as Benchmark;
-  const supportsConditions=benchmark==="sorting"||benchmark==="compression";
+  const supportsConditions=benchmark==="sorting"||benchmark==="compression"||benchmark==="composition";
   const condition=((supportsConditions?discoverySelection.condition:CONDITION_EVOLUTIONARY)??CONDITION_EVOLUTIONARY) as Condition;
   const runId=discoverySelection.run_id??"";
   const candidateId=discoverySelection.candidate_id??"";
@@ -186,7 +186,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   const [comparison,setComparison]=useState<ComparisonPackage|null>(null);
   const [knowledge,setKnowledge]=useState<KnowledgeItem[]>([]);
   const [knowledgeDetail,setKnowledgeDetail]=useState<Record<string,unknown>|null>(null);
-  const maxIterations=benchmark==="sorting"?40:benchmark==="compression"?20:10;
+  const maxIterations=benchmark==="sorting"?40:(benchmark==="compression"||benchmark==="composition")?20:10;
   const effectiveCondition=supportsConditions?condition:CONDITION_EVOLUTIONARY;
 
   useEffect(()=>{void revalidateDiscoverySelection();},[revalidateDiscoverySelection]);
@@ -206,10 +206,12 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   },[benchmark,effectiveCondition,refresh,runId,setDiscoverySelection]);
 
   useEffect(()=>{
-    void read<{latest:ComparisonPackage|null}>("/api/discovery/comparison")
-      .then(body=>setComparison(body.latest))
+    const kind=benchmark==="composition"?"composition":"sorting";
+    void read<{latest:ComparisonPackage|null;composition_latest?:ComparisonPackage|null}>(
+      "/api/discovery/comparison?kind="+kind)
+      .then(body=>setComparison(benchmark==="composition"?(body.composition_latest??body.latest):body.latest))
       .catch(()=>setComparison(null));
-  },[refresh]);
+  },[refresh,benchmark]);
 
   useEffect(()=>{
     const controller=new AbortController();
@@ -255,7 +257,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
     setDiscoverySelection({run_id:id||null,candidate_id:null,evaluation_id:null,observation_index:0,evidence_seal_id:null});
   }
   function chooseBenchmark(b:Benchmark){
-    chooseRun("");setRuns([]);setCli(null);setIterations(b==="sorting"?20:b==="compression"?5:5);
+    chooseRun("");setRuns([]);setCli(null);setIterations(b==="sorting"?20:5);
     setDiscoverySelection({
       benchmark_id:b,
       experiment_id:experimentForBenchmark(b),
@@ -306,13 +308,14 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   return <section className="unified-experiment" data-testid="discovery-workbench">
     <header className="unified-experiment-bar">
       <div><small>EVOSTRATEGY / NATIVE PROGRAM EVOLUTION</small>
-        <h2>{benchmark==="sorting"?"Discover a compact sorting algorithm":benchmark==="compression"?"Lossless reconstruction efficiency":"Scalar expression positive control"}</h2>
+        <h2>{benchmark==="sorting"?"Discover a compact sorting algorithm":benchmark==="compression"?"Lossless reconstruction efficiency":benchmark==="composition"?"Computational composition and generalization":"Scalar expression positive control"}</h2>
         <span className="mono" data-testid="discovery-run-id">{active?.run_id||runId||"No recorded run selected"}</span></div>
       <div className="lab-controls">
         <label>Research problem <select data-testid="discovery-benchmark" value={benchmark} disabled={starting}
           onChange={e=>chooseBenchmark(e.target.value as Benchmark)}>
           <option value="sorting">Eight-wire sorting network</option>
           <option value="compression">Lossless reconstruction</option>
+          <option value="composition">Typed composition / generalization</option>
           <option value="scalar">Scalar expression (control)</option>
         </select></label>
         {supportsConditions&&<label>Condition <select data-testid="discovery-condition" value={condition} disabled={starting}
@@ -332,7 +335,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         </select></label>
       </div>
     </header>
-    <p className="hint">{benchmark==="sorting"?(effectiveCondition==="llm_sample"?"Independent LLM proposals under the same sorting evaluator and evidence rules. This is not evolutionary search and does not invent lineage.":"Evolutionary OpenEvolve search. Fitness requires exhaustive correctness on all 256 binary inputs before any compactness credit. Binary index partitions are inspection readouts only — not held-out validation datasets."):benchmark==="compression"?(effectiveCondition==="llm_sample"?"Independent LLM codec proposals under the same lossless evaluator. Exact reconstruction is required before efficiency credit.":"Evolutionary OpenEvolve search over bounded codec specifications. Exact reconstruction of synthetic fixtures is mandatory before representation-efficiency credit."):"Evolve the arithmetic expression. This is an integration control, not algorithmic general intelligence."}
+    <p className="hint">{benchmark==="sorting"?(effectiveCondition==="llm_sample"?"Independent LLM proposals under the same sorting evaluator and evidence rules. This is not evolutionary search and does not invent lineage.":"Evolutionary OpenEvolve search. Fitness requires exhaustive correctness on all 256 binary inputs before any compactness credit. Binary index partitions are inspection readouts only — not held-out validation datasets."):benchmark==="compression"?(effectiveCondition==="llm_sample"?"Independent LLM codec proposals under the same lossless evaluator. Exact reconstruction is required before efficiency credit.":"Evolutionary OpenEvolve search over bounded codec specifications. Exact reconstruction of synthetic fixtures is mandatory before representation-efficiency credit."):benchmark==="composition"?(effectiveCondition==="llm_sample"?"Independent LLM typed compositions. Development fixtures only for scoring; assessment measures generalization. Syntactic novelty is not computational benefit.":"Compose typed reversible transforms. Exact reconstruction required; header overhead counted. Assessment corpora are withheld from fitness."):"Evolve the arithmetic expression. This is an integration control, not algorithmic general intelligence."}
       {" "}Candidate Python is never executed as a program. General discovery and generated-policy execution remain HOLD.</p>
     <section className="validation-card" data-testid="discovery-knowledge-catalog">
       <h3>Computational knowledge</h3>

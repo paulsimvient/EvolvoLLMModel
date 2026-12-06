@@ -1,0 +1,2707 @@
+{
+  "budgets": {
+    "evolutionary": {
+      "iterations": 1,
+      "semantics": "native_openevolve_iterations"
+    },
+    "llm_sample": {
+      "samples": 2,
+      "semantics": "independent_sample_count_not_openevolve_iterations"
+    }
+  },
+  "conditions": {
+    "evolutionary": {
+      "dispositions": {
+        "attempt_records_retained": 0,
+        "computational_correctness": "correct",
+        "evidence_completeness": "inconsistent",
+        "evidence_verification_status": "inconsistent",
+        "execution_status": "complete",
+        "independent_verification": {
+          "assessment": {
+            "compression_ratio": 1.0,
+            "details": [
+              {
+                "encoded_bytes": 360,
+                "exact": true,
+                "fixture": "assess_long_runs"
+              },
+              {
+                "encoded_bytes": 400,
+                "exact": true,
+                "fixture": "assess_structured_long"
+              },
+              {
+                "encoded_bytes": 200,
+                "exact": true,
+                "fixture": "assess_delta_shift"
+              },
+              {
+                "encoded_bytes": 182,
+                "exact": true,
+                "fixture": "assess_sparse"
+              },
+              {
+                "encoded_bytes": 184,
+                "exact": true,
+                "fixture": "assess_nibble_long"
+              }
+            ],
+            "encoded_bytes": 1326,
+            "exact_reconstruction": true,
+            "fixtures_passed": 5,
+            "fixtures_total": 5,
+            "original_bytes": 1326
+          },
+          "compression_ratio": 1.0,
+          "development": {
+            "compression_ratio": 1.0,
+            "details": [
+              {
+                "encoded_bytes": 60,
+                "exact": true,
+                "fixture": "dev_short_runs"
+              },
+              {
+                "encoded_bytes": 104,
+                "exact": true,
+                "fixture": "dev_medium_table"
+              },
+              {
+                "encoded_bytes": 96,
+                "exact": true,
+                "fixture": "dev_mixed_delta"
+              },
+              {
+                "encoded_bytes": 80,
+                "exact": true,
+                "fixture": "dev_nibble_runs"
+              }
+            ],
+            "encoded_bytes": 340,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "original_bytes": 340
+          },
+          "encoded_bytes": 340,
+          "evolutionary_discovery": false,
+          "exact_reconstruction": true,
+          "fixtures_passed": 4,
+          "fixtures_total": 4,
+          "generalizes_exact": true,
+          "implementation": "independent_composition_verify_v1",
+          "original_bytes": 340,
+          "status": "verified"
+        },
+        "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+        "reasons": [
+          "attempt_ledger_missing_or_empty",
+          "no_verified_improvement_over_seed",
+          "acceptance_not_inferred_from_native_best_pointer"
+        ],
+        "recorded_improvement": {
+          "best_comparators": null,
+          "best_compression_ratio": 1.0,
+          "generalizes_exact": true,
+          "known_reference_comparators": null,
+          "seed_comparators": null,
+          "seed_compression_ratio": 1.0,
+          "vs_known_reference": false,
+          "vs_seed": false
+        },
+        "reference_comparison": {
+          "best_compression_ratio": 1.0,
+          "generalizes_exact": true,
+          "improved_vs_seed": false,
+          "known_reference_evolutionary_discovery": false,
+          "seed_compression_ratio": 1.0
+        },
+        "scientific_acceptance": "not_accepted"
+      },
+      "error": null,
+      "evolutionary_search": true,
+      "knowledge_artifact_id": "ck-2483c571ce3d883e139e30d547b2c3114a668b2b917c4cd96f3763e4028b164e",
+      "label": "Native OpenEvolve",
+      "meaningful_vs_rle": false,
+      "metrics_development": {
+        "combined_score": 0.625,
+        "compression_ratio": 1.0,
+        "encoded_bytes": 340.0,
+        "exact_reconstruction": 1.0,
+        "fixtures_passed": 4.0,
+        "fixtures_total": 4.0,
+        "header_overhead_bytes": 0.0,
+        "original_bytes": 340.0,
+        "structural_fingerprint": 0.0,
+        "valid_transform": 1.0
+      },
+      "redundant_vs_rle": false,
+      "run_id": "cx-oe-_m_noxoj",
+      "simplified_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+      "status": "complete",
+      "structural_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+      "validation": {
+        "assess_compression_ratio": 1.0,
+        "assess_exact_reconstruction": 1.0,
+        "assess_header_overhead_bytes": 0.0,
+        "dev_compression_ratio": 1.0,
+        "dev_exact_reconstruction": 1.0,
+        "dev_header_overhead_bytes": 0.0,
+        "generalizes_exact": true
+      },
+      "vs_identity": {
+        "behavioral_difference": false,
+        "comparable": true,
+        "development_ratio_a": 1.0,
+        "development_ratio_b": 1.0,
+        "experimentally_equivalent": true,
+        "fingerprints": {
+          "simplified_a": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "simplified_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "source_a": "2483c571ce3d883e139e30d547b2c3114a668b2b917c4cd96f3763e4028b164e",
+          "source_b": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+          "structural_a": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "structural_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        },
+        "meaningful_computational_benefit": false,
+        "meaningful_computational_benefit_candidate": false,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": true,
+        "simplified_structural_novelty": false,
+        "structural_novelty": false,
+        "syntactic_novelty": true
+      },
+      "vs_rle": {
+        "behavioral_difference": true,
+        "comparable": true,
+        "development_ratio_a": 1.0,
+        "development_ratio_b": 1.4912280701754386,
+        "experimentally_equivalent": false,
+        "fingerprints": {
+          "simplified_a": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_a": "2483c571ce3d883e139e30d547b2c3114a668b2b917c4cd96f3763e4028b164e",
+          "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "structural_a": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "meaningful_computational_benefit": false,
+        "meaningful_computational_benefit_candidate": false,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": true,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      }
+    },
+    "known_delta_rle": {
+      "dispositions": null,
+      "error": null,
+      "evolutionary_search": false,
+      "knowledge_artifact_id": null,
+      "label": "Delta then RLE composition",
+      "meaningful_vs_rle": true,
+      "metrics_development": {
+        "combined_score": 0.7168367346938775,
+        "compression_ratio": 1.7346938775510203,
+        "encoded_bytes": 196.0,
+        "exact_reconstruction": 1.0,
+        "fixtures_passed": 4.0,
+        "fixtures_total": 4.0,
+        "header_overhead_bytes": 0.0,
+        "original_bytes": 340.0,
+        "structural_fingerprint": 0.0,
+        "valid_transform": 1.0
+      },
+      "redundant_vs_rle": false,
+      "run_id": null,
+      "simplified_fingerprint": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+      "status": null,
+      "structural_fingerprint": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+      "validation": {
+        "assess_compression_ratio": 7.620689655172414,
+        "assess_exact_reconstruction": 1.0,
+        "assess_header_overhead_bytes": 0.0,
+        "dev_compression_ratio": 1.7346938775510203,
+        "dev_exact_reconstruction": 1.0,
+        "dev_header_overhead_bytes": 0.0,
+        "generalizes_exact": true
+      },
+      "vs_identity": {
+        "behavioral_difference": true,
+        "comparable": true,
+        "development_ratio_a": 1.7346938775510203,
+        "development_ratio_b": 1.0,
+        "experimentally_equivalent": false,
+        "fingerprints": {
+          "simplified_a": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+          "simplified_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "source_a": "261c31ce79a310a62fd5511c98967fdec19a4a807a4f6a0318ca6ddd65c96313",
+          "source_b": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+          "structural_a": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+          "structural_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        },
+        "meaningful_computational_benefit": true,
+        "meaningful_computational_benefit_candidate": true,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": true,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      },
+      "vs_rle": {
+        "behavioral_difference": true,
+        "comparable": true,
+        "development_ratio_a": 1.7346938775510203,
+        "development_ratio_b": 1.4912280701754386,
+        "experimentally_equivalent": false,
+        "fingerprints": {
+          "simplified_a": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+          "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_a": "261c31ce79a310a62fd5511c98967fdec19a4a807a4f6a0318ca6ddd65c96313",
+          "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "structural_a": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+          "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "meaningful_computational_benefit": true,
+        "meaningful_computational_benefit_candidate": true,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": true,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      }
+    },
+    "known_rle": {
+      "dispositions": null,
+      "error": null,
+      "evolutionary_search": false,
+      "knowledge_artifact_id": null,
+      "label": "Known RLE",
+      "meaningful_vs_rle": false,
+      "metrics_development": {
+        "combined_score": 0.6864035087719298,
+        "compression_ratio": 1.4912280701754386,
+        "encoded_bytes": 228.0,
+        "exact_reconstruction": 1.0,
+        "fixtures_passed": 4.0,
+        "fixtures_total": 4.0,
+        "header_overhead_bytes": 0.0,
+        "original_bytes": 340.0,
+        "structural_fingerprint": 0.0,
+        "valid_transform": 1.0
+      },
+      "redundant_vs_rle": false,
+      "run_id": null,
+      "simplified_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+      "status": null,
+      "structural_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+      "validation": {
+        "assess_compression_ratio": 2.1737704918032787,
+        "assess_exact_reconstruction": 1.0,
+        "assess_header_overhead_bytes": 0.0,
+        "dev_compression_ratio": 1.4912280701754386,
+        "dev_exact_reconstruction": 1.0,
+        "dev_header_overhead_bytes": 0.0,
+        "generalizes_exact": true
+      },
+      "vs_identity": {
+        "behavioral_difference": true,
+        "comparable": true,
+        "development_ratio_a": 1.4912280701754386,
+        "development_ratio_b": 1.0,
+        "experimentally_equivalent": false,
+        "fingerprints": {
+          "simplified_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "simplified_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "source_a": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "source_b": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+          "structural_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "structural_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        },
+        "meaningful_computational_benefit": true,
+        "meaningful_computational_benefit_candidate": true,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": true,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      },
+      "vs_rle": {
+        "behavioral_difference": false,
+        "comparable": true,
+        "development_ratio_a": 1.4912280701754386,
+        "development_ratio_b": 1.4912280701754386,
+        "experimentally_equivalent": true,
+        "fingerprints": {
+          "simplified_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_a": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "structural_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "meaningful_computational_benefit": false,
+        "meaningful_computational_benefit_candidate": false,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": false,
+        "structural_novelty": false,
+        "syntactic_novelty": false
+      }
+    },
+    "known_rle_padded": {
+      "dispositions": null,
+      "error": null,
+      "evolutionary_search": false,
+      "knowledge_artifact_id": null,
+      "label": "RLE with identity padding (redundant rearrangement)",
+      "meaningful_vs_rle": false,
+      "metrics_development": {
+        "combined_score": 0.6864035087719298,
+        "compression_ratio": 1.4912280701754386,
+        "encoded_bytes": 228.0,
+        "exact_reconstruction": 1.0,
+        "fixtures_passed": 4.0,
+        "fixtures_total": 4.0,
+        "header_overhead_bytes": 0.0,
+        "original_bytes": 340.0,
+        "structural_fingerprint": 0.0,
+        "valid_transform": 1.0
+      },
+      "redundant_vs_rle": true,
+      "run_id": null,
+      "simplified_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+      "status": null,
+      "structural_fingerprint": "2b16f4aa230843ab1240abc5615ac378672c8be78a4c432343ef48e809a1ce58",
+      "validation": {
+        "assess_compression_ratio": 2.1737704918032787,
+        "assess_exact_reconstruction": 1.0,
+        "assess_header_overhead_bytes": 0.0,
+        "dev_compression_ratio": 1.4912280701754386,
+        "dev_exact_reconstruction": 1.0,
+        "dev_header_overhead_bytes": 0.0,
+        "generalizes_exact": true
+      },
+      "vs_identity": {
+        "behavioral_difference": true,
+        "comparable": true,
+        "development_ratio_a": 1.4912280701754386,
+        "development_ratio_b": 1.0,
+        "experimentally_equivalent": false,
+        "fingerprints": {
+          "simplified_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "simplified_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "source_a": "5cfd1194073e8597c858fc79ccbfaac06ae3cf701be4ca6e6332986d9700e8fc",
+          "source_b": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+          "structural_a": "2b16f4aa230843ab1240abc5615ac378672c8be78a4c432343ef48e809a1ce58",
+          "structural_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        },
+        "meaningful_computational_benefit": true,
+        "meaningful_computational_benefit_candidate": true,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": true,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      },
+      "vs_rle": {
+        "behavioral_difference": false,
+        "comparable": true,
+        "development_ratio_a": 1.4912280701754386,
+        "development_ratio_b": 1.4912280701754386,
+        "experimentally_equivalent": true,
+        "fingerprints": {
+          "simplified_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_a": "5cfd1194073e8597c858fc79ccbfaac06ae3cf701be4ca6e6332986d9700e8fc",
+          "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "structural_a": "2b16f4aa230843ab1240abc5615ac378672c8be78a4c432343ef48e809a1ce58",
+          "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "meaningful_computational_benefit": false,
+        "meaningful_computational_benefit_candidate": false,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": true,
+        "simplified_structural_novelty": false,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      }
+    },
+    "llm_sample": {
+      "dispositions": {
+        "attempt_records_retained": 3,
+        "computational_correctness": "correct",
+        "evidence_completeness": "complete",
+        "evidence_verification_status": "verified",
+        "execution_status": "complete",
+        "independent_verification": {
+          "assessment": {
+            "compression_ratio": 2.1737704918032787,
+            "details": [
+              {
+                "encoded_bytes": 8,
+                "exact": true,
+                "fixture": "assess_long_runs"
+              },
+              {
+                "encoded_bytes": 60,
+                "exact": true,
+                "fixture": "assess_structured_long"
+              },
+              {
+                "encoded_bytes": 400,
+                "exact": true,
+                "fixture": "assess_delta_shift"
+              },
+              {
+                "encoded_bytes": 10,
+                "exact": true,
+                "fixture": "assess_sparse"
+              },
+              {
+                "encoded_bytes": 132,
+                "exact": true,
+                "fixture": "assess_nibble_long"
+              }
+            ],
+            "encoded_bytes": 610,
+            "exact_reconstruction": true,
+            "fixtures_passed": 5,
+            "fixtures_total": 5,
+            "original_bytes": 1326
+          },
+          "compression_ratio": 1.4912280701754386,
+          "development": {
+            "compression_ratio": 1.4912280701754386,
+            "details": [
+              {
+                "encoded_bytes": 6,
+                "exact": true,
+                "fixture": "dev_short_runs"
+              },
+              {
+                "encoded_bytes": 24,
+                "exact": true,
+                "fixture": "dev_medium_table"
+              },
+              {
+                "encoded_bytes": 192,
+                "exact": true,
+                "fixture": "dev_mixed_delta"
+              },
+              {
+                "encoded_bytes": 6,
+                "exact": true,
+                "fixture": "dev_nibble_runs"
+              }
+            ],
+            "encoded_bytes": 228,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "original_bytes": 340
+          },
+          "encoded_bytes": 228,
+          "evolutionary_discovery": false,
+          "exact_reconstruction": true,
+          "fixtures_passed": 4,
+          "fixtures_total": 4,
+          "generalizes_exact": true,
+          "implementation": "independent_composition_verify_v1",
+          "original_bytes": 340,
+          "status": "verified"
+        },
+        "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+        "reasons": [
+          "shorter_correct_network_vs_seed"
+        ],
+        "recorded_improvement": {
+          "best_comparators": null,
+          "best_compression_ratio": 1.4912280701754386,
+          "generalizes_exact": true,
+          "known_reference_comparators": null,
+          "seed_comparators": null,
+          "seed_compression_ratio": 1.0,
+          "vs_known_reference": false,
+          "vs_seed": true
+        },
+        "reference_comparison": {
+          "best_compression_ratio": 1.4912280701754386,
+          "generalizes_exact": true,
+          "improved_vs_seed": true,
+          "known_reference_evolutionary_discovery": false,
+          "seed_compression_ratio": 1.0
+        },
+        "scientific_acceptance": "candidate_improvement_recorded"
+      },
+      "error": null,
+      "evolutionary_search": false,
+      "knowledge_artifact_id": "ck-e55ac9e273a57adaf988605150a5918d6fea8c46c819660252ac015e96f5cd28",
+      "label": "Independent LLM sampling",
+      "meaningful_vs_rle": false,
+      "metrics_development": {
+        "combined_score": 0.6864035087719298,
+        "compression_ratio": 1.4912280701754386,
+        "encoded_bytes": 228.0,
+        "exact_reconstruction": 1.0,
+        "fixtures_passed": 4.0,
+        "fixtures_total": 4.0,
+        "header_overhead_bytes": 0.0,
+        "original_bytes": 340.0,
+        "structural_fingerprint": 0.0,
+        "valid_transform": 1.0
+      },
+      "redundant_vs_rle": true,
+      "run_id": "cx-llm-3qpqzm71",
+      "simplified_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+      "status": "complete",
+      "structural_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+      "validation": {
+        "assess_compression_ratio": 2.1737704918032787,
+        "assess_exact_reconstruction": 1.0,
+        "assess_header_overhead_bytes": 0.0,
+        "dev_compression_ratio": 1.4912280701754386,
+        "dev_exact_reconstruction": 1.0,
+        "dev_header_overhead_bytes": 0.0,
+        "generalizes_exact": true
+      },
+      "vs_identity": {
+        "behavioral_difference": true,
+        "comparable": true,
+        "development_ratio_a": 1.4912280701754386,
+        "development_ratio_b": 1.0,
+        "experimentally_equivalent": false,
+        "fingerprints": {
+          "simplified_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "simplified_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "source_a": "e55ac9e273a57adaf988605150a5918d6fea8c46c819660252ac015e96f5cd28",
+          "source_b": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+          "structural_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "structural_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        },
+        "meaningful_computational_benefit": true,
+        "meaningful_computational_benefit_candidate": true,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": true,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      },
+      "vs_rle": {
+        "behavioral_difference": false,
+        "comparable": true,
+        "development_ratio_a": 1.4912280701754386,
+        "development_ratio_b": 1.4912280701754386,
+        "experimentally_equivalent": true,
+        "fingerprints": {
+          "simplified_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_a": "e55ac9e273a57adaf988605150a5918d6fea8c46c819660252ac015e96f5cd28",
+          "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "structural_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "meaningful_computational_benefit": false,
+        "meaningful_computational_benefit_candidate": false,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": true,
+        "simplified_structural_novelty": false,
+        "structural_novelty": false,
+        "syntactic_novelty": true
+      }
+    },
+    "seed_reference": {
+      "dispositions": null,
+      "error": null,
+      "evolutionary_search": false,
+      "knowledge_artifact_id": null,
+      "label": "Identity seed",
+      "meaningful_vs_rle": false,
+      "metrics_development": {
+        "combined_score": 0.625,
+        "compression_ratio": 1.0,
+        "encoded_bytes": 340.0,
+        "exact_reconstruction": 1.0,
+        "fixtures_passed": 4.0,
+        "fixtures_total": 4.0,
+        "header_overhead_bytes": 0.0,
+        "original_bytes": 340.0,
+        "structural_fingerprint": 0.0,
+        "valid_transform": 1.0
+      },
+      "redundant_vs_rle": false,
+      "run_id": null,
+      "simplified_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+      "status": null,
+      "structural_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+      "validation": {
+        "assess_compression_ratio": 1.0,
+        "assess_exact_reconstruction": 1.0,
+        "assess_header_overhead_bytes": 0.0,
+        "dev_compression_ratio": 1.0,
+        "dev_exact_reconstruction": 1.0,
+        "dev_header_overhead_bytes": 0.0,
+        "generalizes_exact": true
+      },
+      "vs_identity": {
+        "behavioral_difference": false,
+        "comparable": true,
+        "development_ratio_a": 1.0,
+        "development_ratio_b": 1.0,
+        "experimentally_equivalent": true,
+        "fingerprints": {
+          "simplified_a": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "simplified_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "source_a": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+          "source_b": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+          "structural_a": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "structural_b": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        },
+        "meaningful_computational_benefit": false,
+        "meaningful_computational_benefit_candidate": false,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": false,
+        "structural_novelty": false,
+        "syntactic_novelty": false
+      },
+      "vs_rle": {
+        "behavioral_difference": true,
+        "comparable": true,
+        "development_ratio_a": 1.0,
+        "development_ratio_b": 1.4912280701754386,
+        "experimentally_equivalent": false,
+        "fingerprints": {
+          "simplified_a": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_a": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+          "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "structural_a": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "meaningful_computational_benefit": false,
+        "meaningful_computational_benefit_candidate": false,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": true,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      }
+    }
+  },
+  "elapsed_s": 6.064988666010322,
+  "experiment_id": "computational_composition_generalization_v1",
+  "finished_at": "2026-12-06T21:49:59.635024+00:00",
+  "kind": "composition_generalization_snapshot",
+  "knowledge_catalog": {
+    "authority": "evidence_integrity_content_addressed",
+    "counts_by_status": {
+      "evolutionary_discovery": 1,
+      "independently_verified": 3,
+      "proposed_artifact": 0,
+      "reference_knowledge": 7,
+      "scientifically_accepted": 0
+    },
+    "items": [
+      {
+        "artifact_kind": "typed_byte_composition",
+        "benchmark_id": "composition",
+        "content_id": "content:11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+        "content_sha256": "792e5e65c59529e60ba00896c24f2962ca409f97c2c8d523ad36eb3a93fb2383",
+        "evolutionary_search": false,
+        "experiment_id": "computational_composition_generalization_v1",
+        "knowledge_artifact_id": "ck-11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+        "scientific_limitations": [
+          "Hand-authored composition reference is not an evolutionary discovery.",
+          "Development/assessment partitions are synthetic; not a universal claim.",
+          "Syntactic rearrangement without behavioral change is not computational benefit."
+        ],
+        "scientific_status": "reference_knowledge",
+        "source_sha256": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+        "structural_characteristics": {
+          "artifact_kind": "typed_byte_composition",
+          "composition": [
+            {
+              "params": {},
+              "transform": "rle"
+            }
+          ],
+          "line_count": 7,
+          "simplified_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_bytes": 142,
+          "structural_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "evaluator": {
+            "assess_compression_ratio": 2.1737704918032787,
+            "assess_exact_reconstruction": 1.0,
+            "assess_header_overhead_bytes": 0.0,
+            "dev_compression_ratio": 1.4912280701754386,
+            "dev_exact_reconstruction": 1.0,
+            "dev_header_overhead_bytes": 0.0,
+            "generalizes_exact": true
+          },
+          "independent_verification": {
+            "assessment": {
+              "compression_ratio": 2.1737704918032787,
+              "details": [
+                {
+                  "encoded_bytes": 8,
+                  "exact": true,
+                  "fixture": "assess_long_runs"
+                },
+                {
+                  "encoded_bytes": 60,
+                  "exact": true,
+                  "fixture": "assess_structured_long"
+                },
+                {
+                  "encoded_bytes": 400,
+                  "exact": true,
+                  "fixture": "assess_delta_shift"
+                },
+                {
+                  "encoded_bytes": 10,
+                  "exact": true,
+                  "fixture": "assess_sparse"
+                },
+                {
+                  "encoded_bytes": 132,
+                  "exact": true,
+                  "fixture": "assess_nibble_long"
+                }
+              ],
+              "encoded_bytes": 610,
+              "exact_reconstruction": true,
+              "fixtures_passed": 5,
+              "fixtures_total": 5,
+              "original_bytes": 1326
+            },
+            "compression_ratio": 1.4912280701754386,
+            "development": {
+              "compression_ratio": 1.4912280701754386,
+              "details": [
+                {
+                  "encoded_bytes": 6,
+                  "exact": true,
+                  "fixture": "dev_short_runs"
+                },
+                {
+                  "encoded_bytes": 24,
+                  "exact": true,
+                  "fixture": "dev_medium_table"
+                },
+                {
+                  "encoded_bytes": 192,
+                  "exact": true,
+                  "fixture": "dev_mixed_delta"
+                },
+                {
+                  "encoded_bytes": 6,
+                  "exact": true,
+                  "fixture": "dev_nibble_runs"
+                }
+              ],
+              "encoded_bytes": 228,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "original_bytes": 340
+            },
+            "encoded_bytes": 228,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "generalizes_exact": true,
+            "implementation": "independent_composition_verify_v1",
+            "original_bytes": 340,
+            "status": "verified"
+          },
+          "structural_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        }
+      },
+      {
+        "artifact_kind": "typed_byte_composition",
+        "benchmark_id": "composition",
+        "content_id": "content:2483c571ce3d883e139e30d547b2c3114a668b2b917c4cd96f3763e4028b164e",
+        "content_sha256": "0eba1ff2f629a4681a845db87912228af887703c799781148b5d967fc7c56eef",
+        "evolutionary_search": true,
+        "experiment_id": "computational_composition_generalization_v1",
+        "knowledge_artifact_id": "ck-2483c571ce3d883e139e30d547b2c3114a668b2b917c4cd96f3763e4028b164e",
+        "scientific_limitations": [
+          "Persistence establishes integrity of recorded bytes, not authenticity of discovery trajectory.",
+          "Scientific acceptance is never inferred from storage alone."
+        ],
+        "scientific_status": "independently_verified",
+        "source_sha256": "2483c571ce3d883e139e30d547b2c3114a668b2b917c4cd96f3763e4028b164e",
+        "structural_characteristics": {
+          "artifact_kind": "typed_byte_composition",
+          "composition": [
+            {
+              "params": {},
+              "transform": "identity"
+            }
+          ],
+          "line_count": 9,
+          "simplified_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "source_bytes": 187,
+          "structural_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "assessment": {
+            "metrics": {
+              "combined_score": 0.625,
+              "compression_ratio": 1.0,
+              "encoded_bytes": 1326.0,
+              "exact_reconstruction": 1.0,
+              "fixtures_passed": 5.0,
+              "fixtures_total": 5.0,
+              "header_overhead_bytes": 0.0,
+              "original_bytes": 1326.0,
+              "valid_transform": 1.0
+            },
+            "observations": [
+              {
+                "decoded_preview": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "encoded_bytes": 360,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_long_runs",
+                "header_bytes": 0,
+                "input_bytes": 360,
+                "input_preview": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "decoded_preview": [
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5
+                ],
+                "encoded_bytes": 400,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_structured_long",
+                "header_bytes": 0,
+                "input_bytes": 400,
+                "input_preview": [
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5
+                ]
+              },
+              {
+                "decoded_preview": [
+                  0,
+                  2,
+                  4,
+                  6,
+                  8,
+                  10,
+                  12,
+                  14,
+                  16,
+                  18,
+                  20,
+                  22
+                ],
+                "encoded_bytes": 200,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_delta_shift",
+                "header_bytes": 0,
+                "input_bytes": 200,
+                "input_preview": [
+                  0,
+                  2,
+                  4,
+                  6,
+                  8,
+                  10,
+                  12,
+                  14,
+                  16,
+                  18,
+                  20,
+                  22
+                ]
+              },
+              {
+                "decoded_preview": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "encoded_bytes": 182,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_sparse",
+                "header_bytes": 0,
+                "input_bytes": 182,
+                "input_preview": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "decoded_preview": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  11
+                ],
+                "encoded_bytes": 184,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_nibble_long",
+                "header_bytes": 0,
+                "input_bytes": 184,
+                "input_preview": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  11
+                ]
+              }
+            ],
+            "partition": "assessment"
+          },
+          "dispositions": {
+            "attempt_records_retained": 0,
+            "computational_correctness": "correct",
+            "evidence_completeness": "inconsistent",
+            "evidence_verification_status": "inconsistent",
+            "execution_status": "complete",
+            "independent_verification": {
+              "assessment": {
+                "compression_ratio": 1.0,
+                "details": [
+                  {
+                    "encoded_bytes": 360,
+                    "exact": true,
+                    "fixture": "assess_long_runs"
+                  },
+                  {
+                    "encoded_bytes": 400,
+                    "exact": true,
+                    "fixture": "assess_structured_long"
+                  },
+                  {
+                    "encoded_bytes": 200,
+                    "exact": true,
+                    "fixture": "assess_delta_shift"
+                  },
+                  {
+                    "encoded_bytes": 182,
+                    "exact": true,
+                    "fixture": "assess_sparse"
+                  },
+                  {
+                    "encoded_bytes": 184,
+                    "exact": true,
+                    "fixture": "assess_nibble_long"
+                  }
+                ],
+                "encoded_bytes": 1326,
+                "exact_reconstruction": true,
+                "fixtures_passed": 5,
+                "fixtures_total": 5,
+                "original_bytes": 1326
+              },
+              "compression_ratio": 1.0,
+              "development": {
+                "compression_ratio": 1.0,
+                "details": [
+                  {
+                    "encoded_bytes": 60,
+                    "exact": true,
+                    "fixture": "dev_short_runs"
+                  },
+                  {
+                    "encoded_bytes": 104,
+                    "exact": true,
+                    "fixture": "dev_medium_table"
+                  },
+                  {
+                    "encoded_bytes": 96,
+                    "exact": true,
+                    "fixture": "dev_mixed_delta"
+                  },
+                  {
+                    "encoded_bytes": 80,
+                    "exact": true,
+                    "fixture": "dev_nibble_runs"
+                  }
+                ],
+                "encoded_bytes": 340,
+                "exact_reconstruction": true,
+                "fixtures_passed": 4,
+                "fixtures_total": 4,
+                "original_bytes": 340
+              },
+              "encoded_bytes": 340,
+              "evolutionary_discovery": false,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "generalizes_exact": true,
+              "implementation": "independent_composition_verify_v1",
+              "original_bytes": 340,
+              "status": "verified"
+            },
+            "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+            "reasons": [
+              "attempt_ledger_missing_or_empty",
+              "no_verified_improvement_over_seed",
+              "acceptance_not_inferred_from_native_best_pointer"
+            ],
+            "recorded_improvement": {
+              "best_comparators": null,
+              "best_compression_ratio": 1.0,
+              "generalizes_exact": true,
+              "known_reference_comparators": null,
+              "seed_comparators": null,
+              "seed_compression_ratio": 1.0,
+              "vs_known_reference": false,
+              "vs_seed": false
+            },
+            "reference_comparison": {
+              "best_compression_ratio": 1.0,
+              "generalizes_exact": true,
+              "improved_vs_seed": false,
+              "known_reference_evolutionary_discovery": false,
+              "seed_compression_ratio": 1.0
+            },
+            "scientific_acceptance": "not_accepted"
+          },
+          "evaluator_metrics": {
+            "combined_score": 0.625,
+            "compression_ratio": 1.0,
+            "encoded_bytes": 340.0,
+            "exact_reconstruction": 1.0,
+            "fixtures_passed": 4.0,
+            "fixtures_total": 4.0,
+            "header_overhead_bytes": 0.0,
+            "iteration": 0,
+            "original_bytes": 340.0,
+            "program_id": "2cd0bc67-33e5-4567-98cb-3a11f72cf4ab",
+            "structural_fingerprint": 0.0,
+            "valid_transform": 1.0
+          },
+          "evaluator_validation": {
+            "assess_compression_ratio": 1.0,
+            "assess_exact_reconstruction": 1.0,
+            "assess_header_overhead_bytes": 0.0,
+            "dev_compression_ratio": 1.0,
+            "dev_exact_reconstruction": 1.0,
+            "dev_header_overhead_bytes": 0.0,
+            "generalizes_exact": true
+          },
+          "generalizes_exact": true,
+          "independent_verification": {
+            "assessment": {
+              "compression_ratio": 1.0,
+              "details": [
+                {
+                  "encoded_bytes": 360,
+                  "exact": true,
+                  "fixture": "assess_long_runs"
+                },
+                {
+                  "encoded_bytes": 400,
+                  "exact": true,
+                  "fixture": "assess_structured_long"
+                },
+                {
+                  "encoded_bytes": 200,
+                  "exact": true,
+                  "fixture": "assess_delta_shift"
+                },
+                {
+                  "encoded_bytes": 182,
+                  "exact": true,
+                  "fixture": "assess_sparse"
+                },
+                {
+                  "encoded_bytes": 184,
+                  "exact": true,
+                  "fixture": "assess_nibble_long"
+                }
+              ],
+              "encoded_bytes": 1326,
+              "exact_reconstruction": true,
+              "fixtures_passed": 5,
+              "fixtures_total": 5,
+              "original_bytes": 1326
+            },
+            "compression_ratio": 1.0,
+            "development": {
+              "compression_ratio": 1.0,
+              "details": [
+                {
+                  "encoded_bytes": 60,
+                  "exact": true,
+                  "fixture": "dev_short_runs"
+                },
+                {
+                  "encoded_bytes": 104,
+                  "exact": true,
+                  "fixture": "dev_medium_table"
+                },
+                {
+                  "encoded_bytes": 96,
+                  "exact": true,
+                  "fixture": "dev_mixed_delta"
+                },
+                {
+                  "encoded_bytes": 80,
+                  "exact": true,
+                  "fixture": "dev_nibble_runs"
+                }
+              ],
+              "encoded_bytes": 340,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "original_bytes": 340
+            },
+            "encoded_bytes": 340,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "generalizes_exact": true,
+            "implementation": "independent_composition_verify_v1",
+            "original_bytes": 340,
+            "status": "verified"
+          },
+          "simplified_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "structural_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        }
+      },
+      {
+        "artifact_kind": "typed_byte_composition",
+        "benchmark_id": "composition",
+        "content_id": "content:261c31ce79a310a62fd5511c98967fdec19a4a807a4f6a0318ca6ddd65c96313",
+        "content_sha256": "acaa993d0d7ba59bad2207fb109479c746118dd3608734e5162aaaaf786be704",
+        "evolutionary_search": false,
+        "experiment_id": "computational_composition_generalization_v1",
+        "knowledge_artifact_id": "ck-261c31ce79a310a62fd5511c98967fdec19a4a807a4f6a0318ca6ddd65c96313",
+        "scientific_limitations": [
+          "Hand-authored composition reference is not an evolutionary discovery.",
+          "Development/assessment partitions are synthetic; not a universal claim.",
+          "Syntactic rearrangement without behavioral change is not computational benefit."
+        ],
+        "scientific_status": "reference_knowledge",
+        "source_sha256": "261c31ce79a310a62fd5511c98967fdec19a4a807a4f6a0318ca6ddd65c96313",
+        "structural_characteristics": {
+          "artifact_kind": "typed_byte_composition",
+          "composition": [
+            {
+              "params": {},
+              "transform": "delta"
+            },
+            {
+              "params": {},
+              "transform": "rle"
+            }
+          ],
+          "line_count": 8,
+          "simplified_fingerprint": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+          "source_bytes": 192,
+          "structural_fingerprint": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9"
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "evaluator": {
+            "assess_compression_ratio": 7.620689655172414,
+            "assess_exact_reconstruction": 1.0,
+            "assess_header_overhead_bytes": 0.0,
+            "dev_compression_ratio": 1.7346938775510203,
+            "dev_exact_reconstruction": 1.0,
+            "dev_header_overhead_bytes": 0.0,
+            "generalizes_exact": true
+          },
+          "independent_verification": {
+            "assessment": {
+              "compression_ratio": 7.620689655172414,
+              "details": [
+                {
+                  "encoded_bytes": 14,
+                  "exact": true,
+                  "fixture": "assess_long_runs"
+                },
+                {
+                  "encoded_bytes": 120,
+                  "exact": true,
+                  "fixture": "assess_structured_long"
+                },
+                {
+                  "encoded_bytes": 4,
+                  "exact": true,
+                  "fixture": "assess_delta_shift"
+                },
+                {
+                  "encoded_bytes": 12,
+                  "exact": true,
+                  "fixture": "assess_sparse"
+                },
+                {
+                  "encoded_bytes": 24,
+                  "exact": true,
+                  "fixture": "assess_nibble_long"
+                }
+              ],
+              "encoded_bytes": 174,
+              "exact_reconstruction": true,
+              "fixtures_passed": 5,
+              "fixtures_total": 5,
+              "original_bytes": 1326
+            },
+            "compression_ratio": 1.7346938775510203,
+            "development": {
+              "compression_ratio": 1.7346938775510203,
+              "details": [
+                {
+                  "encoded_bytes": 10,
+                  "exact": true,
+                  "fixture": "dev_short_runs"
+                },
+                {
+                  "encoded_bytes": 48,
+                  "exact": true,
+                  "fixture": "dev_medium_table"
+                },
+                {
+                  "encoded_bytes": 128,
+                  "exact": true,
+                  "fixture": "dev_mixed_delta"
+                },
+                {
+                  "encoded_bytes": 10,
+                  "exact": true,
+                  "fixture": "dev_nibble_runs"
+                }
+              ],
+              "encoded_bytes": 196,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "original_bytes": 340
+            },
+            "encoded_bytes": 196,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "generalizes_exact": true,
+            "implementation": "independent_composition_verify_v1",
+            "original_bytes": 340,
+            "status": "verified"
+          },
+          "structural_fingerprint": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9"
+        }
+      },
+      {
+        "artifact_kind": "typed_byte_composition",
+        "benchmark_id": "composition",
+        "content_id": "content:5cfd1194073e8597c858fc79ccbfaac06ae3cf701be4ca6e6332986d9700e8fc",
+        "content_sha256": "62ffe6258abe1120b9a56bd96c6ca29949958262ec33c8dbdc3d58071df7ed3f",
+        "evolutionary_search": false,
+        "experiment_id": "computational_composition_generalization_v1",
+        "knowledge_artifact_id": "ck-5cfd1194073e8597c858fc79ccbfaac06ae3cf701be4ca6e6332986d9700e8fc",
+        "scientific_limitations": [
+          "Hand-authored composition reference is not an evolutionary discovery.",
+          "Development/assessment partitions are synthetic; not a universal claim.",
+          "Syntactic rearrangement without behavioral change is not computational benefit."
+        ],
+        "scientific_status": "reference_knowledge",
+        "source_sha256": "5cfd1194073e8597c858fc79ccbfaac06ae3cf701be4ca6e6332986d9700e8fc",
+        "structural_characteristics": {
+          "artifact_kind": "typed_byte_composition",
+          "composition": [
+            {
+              "params": {},
+              "transform": "identity"
+            },
+            {
+              "params": {},
+              "transform": "rle"
+            },
+            {
+              "params": {},
+              "transform": "identity"
+            }
+          ],
+          "line_count": 9,
+          "simplified_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_bytes": 248,
+          "structural_fingerprint": "2b16f4aa230843ab1240abc5615ac378672c8be78a4c432343ef48e809a1ce58"
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "evaluator": {
+            "assess_compression_ratio": 2.1737704918032787,
+            "assess_exact_reconstruction": 1.0,
+            "assess_header_overhead_bytes": 0.0,
+            "dev_compression_ratio": 1.4912280701754386,
+            "dev_exact_reconstruction": 1.0,
+            "dev_header_overhead_bytes": 0.0,
+            "generalizes_exact": true
+          },
+          "independent_verification": {
+            "assessment": {
+              "compression_ratio": 2.1737704918032787,
+              "details": [
+                {
+                  "encoded_bytes": 8,
+                  "exact": true,
+                  "fixture": "assess_long_runs"
+                },
+                {
+                  "encoded_bytes": 60,
+                  "exact": true,
+                  "fixture": "assess_structured_long"
+                },
+                {
+                  "encoded_bytes": 400,
+                  "exact": true,
+                  "fixture": "assess_delta_shift"
+                },
+                {
+                  "encoded_bytes": 10,
+                  "exact": true,
+                  "fixture": "assess_sparse"
+                },
+                {
+                  "encoded_bytes": 132,
+                  "exact": true,
+                  "fixture": "assess_nibble_long"
+                }
+              ],
+              "encoded_bytes": 610,
+              "exact_reconstruction": true,
+              "fixtures_passed": 5,
+              "fixtures_total": 5,
+              "original_bytes": 1326
+            },
+            "compression_ratio": 1.4912280701754386,
+            "development": {
+              "compression_ratio": 1.4912280701754386,
+              "details": [
+                {
+                  "encoded_bytes": 6,
+                  "exact": true,
+                  "fixture": "dev_short_runs"
+                },
+                {
+                  "encoded_bytes": 24,
+                  "exact": true,
+                  "fixture": "dev_medium_table"
+                },
+                {
+                  "encoded_bytes": 192,
+                  "exact": true,
+                  "fixture": "dev_mixed_delta"
+                },
+                {
+                  "encoded_bytes": 6,
+                  "exact": true,
+                  "fixture": "dev_nibble_runs"
+                }
+              ],
+              "encoded_bytes": 228,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "original_bytes": 340
+            },
+            "encoded_bytes": 228,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "generalizes_exact": true,
+            "implementation": "independent_composition_verify_v1",
+            "original_bytes": 340,
+            "status": "verified"
+          },
+          "structural_fingerprint": "2b16f4aa230843ab1240abc5615ac378672c8be78a4c432343ef48e809a1ce58"
+        }
+      },
+      {
+        "artifact_kind": "typed_byte_composition",
+        "benchmark_id": "composition",
+        "content_id": "content:6b423d67a5459e5570c9ed83b46aa4df6a88c974865dac677b8344d7de7361b8",
+        "content_sha256": "74a10ac5abcb51a4bb41cae1653cadae7cf768119ce29036dfdef5c27255aca6",
+        "evolutionary_search": false,
+        "experiment_id": "computational_composition_generalization_v1",
+        "knowledge_artifact_id": "ck-6b423d67a5459e5570c9ed83b46aa4df6a88c974865dac677b8344d7de7361b8",
+        "scientific_limitations": [
+          "Hand-authored composition reference is not an evolutionary discovery.",
+          "Development/assessment partitions are synthetic; not a universal claim.",
+          "Syntactic rearrangement without behavioral change is not computational benefit."
+        ],
+        "scientific_status": "reference_knowledge",
+        "source_sha256": "6b423d67a5459e5570c9ed83b46aa4df6a88c974865dac677b8344d7de7361b8",
+        "structural_characteristics": {
+          "artifact_kind": "typed_byte_composition",
+          "composition": [
+            {
+              "params": {},
+              "transform": "rle"
+            },
+            {
+              "params": {
+                "tag": 7
+              },
+              "transform": "frame"
+            }
+          ],
+          "line_count": 8,
+          "simplified_fingerprint": "11d8ec3a92c2fb5ae830975321502bd31dc23e51397af11433957f8480ca4e04",
+          "source_bytes": 200,
+          "structural_fingerprint": "11d8ec3a92c2fb5ae830975321502bd31dc23e51397af11433957f8480ca4e04"
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "evaluator": {
+            "assess_compression_ratio": 2.1216,
+            "assess_exact_reconstruction": 1.0,
+            "assess_header_overhead_bytes": 15.0,
+            "dev_compression_ratio": 1.4166666666666667,
+            "dev_exact_reconstruction": 1.0,
+            "dev_header_overhead_bytes": 12.0,
+            "generalizes_exact": true
+          },
+          "independent_verification": {
+            "assessment": {
+              "compression_ratio": 2.1216,
+              "details": [
+                {
+                  "encoded_bytes": 11,
+                  "exact": true,
+                  "fixture": "assess_long_runs"
+                },
+                {
+                  "encoded_bytes": 63,
+                  "exact": true,
+                  "fixture": "assess_structured_long"
+                },
+                {
+                  "encoded_bytes": 403,
+                  "exact": true,
+                  "fixture": "assess_delta_shift"
+                },
+                {
+                  "encoded_bytes": 13,
+                  "exact": true,
+                  "fixture": "assess_sparse"
+                },
+                {
+                  "encoded_bytes": 135,
+                  "exact": true,
+                  "fixture": "assess_nibble_long"
+                }
+              ],
+              "encoded_bytes": 625,
+              "exact_reconstruction": true,
+              "fixtures_passed": 5,
+              "fixtures_total": 5,
+              "original_bytes": 1326
+            },
+            "compression_ratio": 1.4166666666666667,
+            "development": {
+              "compression_ratio": 1.4166666666666667,
+              "details": [
+                {
+                  "encoded_bytes": 9,
+                  "exact": true,
+                  "fixture": "dev_short_runs"
+                },
+                {
+                  "encoded_bytes": 27,
+                  "exact": true,
+                  "fixture": "dev_medium_table"
+                },
+                {
+                  "encoded_bytes": 195,
+                  "exact": true,
+                  "fixture": "dev_mixed_delta"
+                },
+                {
+                  "encoded_bytes": 9,
+                  "exact": true,
+                  "fixture": "dev_nibble_runs"
+                }
+              ],
+              "encoded_bytes": 240,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "original_bytes": 340
+            },
+            "encoded_bytes": 240,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "generalizes_exact": true,
+            "implementation": "independent_composition_verify_v1",
+            "original_bytes": 340,
+            "status": "verified"
+          },
+          "structural_fingerprint": "11d8ec3a92c2fb5ae830975321502bd31dc23e51397af11433957f8480ca4e04"
+        }
+      },
+      {
+        "artifact_kind": "lossless_codec_spec",
+        "benchmark_id": "compression",
+        "content_id": "content:839f4690dcea67c4d2c62cab85e145b6087ce259e0a22743a3ffb68d7c3fea8a",
+        "content_sha256": "b8c5ae8724dab98da869dc4ce577f4d079ee89b620ae88e1379a4f640e650c55",
+        "evolutionary_search": false,
+        "experiment_id": "lossless_reconstruction_efficiency_v1",
+        "knowledge_artifact_id": "ck-839f4690dcea67c4d2c62cab85e145b6087ce259e0a22743a3ffb68d7c3fea8a",
+        "scientific_limitations": [
+          "Hand-authored RLE reference is not an evolutionary discovery.",
+          "Efficiency is fixture-specific; not a universal compressor claim."
+        ],
+        "scientific_status": "reference_knowledge",
+        "source_sha256": "839f4690dcea67c4d2c62cab85e145b6087ce259e0a22743a3ffb68d7c3fea8a",
+        "structural_characteristics": {
+          "artifact_kind": "lossless_codec_spec",
+          "codec_ops": [
+            "rle"
+          ],
+          "codec_pipeline": [
+            {
+              "op": "rle"
+            }
+          ],
+          "line_count": 7,
+          "source_bytes": 114
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "evaluator": {
+            "compression_ratio": 11.575757575757576,
+            "exact_reconstruction": 1.0,
+            "fixtures_passed": 3.0,
+            "fixtures_total": 3.0
+          },
+          "independent_verification": {
+            "compression_ratio": 11.575757575757576,
+            "details": [
+              {
+                "encoded_bytes": 10,
+                "exact": true,
+                "fixture": "repetitive"
+              },
+              {
+                "encoded_bytes": 48,
+                "exact": true,
+                "fixture": "structured"
+              },
+              {
+                "encoded_bytes": 8,
+                "exact": true,
+                "fixture": "nibble"
+              }
+            ],
+            "encoded_bytes": 66,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 3,
+            "fixtures_total": 3,
+            "implementation": "independent_lossless_verify_v1",
+            "original_bytes": 764,
+            "status": "verified"
+          }
+        }
+      },
+      {
+        "artifact_kind": "lossless_codec_spec",
+        "benchmark_id": "compression",
+        "content_id": "content:dcfed89b520897d7f13e603d3ca1f6193796fcdacbdeb5943f3267c37814f883",
+        "content_sha256": "82a5895d42a3c99f5db7cc5d572d88bb70023785e2f8cf82b829ba21a74b2e72",
+        "evolutionary_search": false,
+        "experiment_id": "lossless_reconstruction_efficiency_v1",
+        "knowledge_artifact_id": "ck-dcfed89b520897d7f13e603d3ca1f6193796fcdacbdeb5943f3267c37814f883",
+        "scientific_limitations": [
+          "Identity codec is a baseline, not an efficiency claim.",
+          "Synthetic fixtures only."
+        ],
+        "scientific_status": "reference_knowledge",
+        "source_sha256": "dcfed89b520897d7f13e603d3ca1f6193796fcdacbdeb5943f3267c37814f883",
+        "structural_characteristics": {
+          "artifact_kind": "lossless_codec_spec",
+          "codec_ops": [
+            "identity"
+          ],
+          "codec_pipeline": [
+            {
+              "op": "identity"
+            }
+          ],
+          "line_count": 9,
+          "source_bytes": 159
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "evaluator": {
+            "compression_ratio": 1.0,
+            "exact_reconstruction": 1.0,
+            "fixtures_passed": 3.0,
+            "fixtures_total": 3.0
+          },
+          "independent_verification": {
+            "compression_ratio": 1.0,
+            "details": [
+              {
+                "encoded_bytes": 300,
+                "exact": true,
+                "fixture": "repetitive"
+              },
+              {
+                "encoded_bytes": 256,
+                "exact": true,
+                "fixture": "structured"
+              },
+              {
+                "encoded_bytes": 208,
+                "exact": true,
+                "fixture": "nibble"
+              }
+            ],
+            "encoded_bytes": 764,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 3,
+            "fixtures_total": 3,
+            "implementation": "independent_lossless_verify_v1",
+            "original_bytes": 764,
+            "status": "verified"
+          }
+        }
+      },
+      {
+        "artifact_kind": "typed_byte_composition",
+        "benchmark_id": "composition",
+        "content_id": "content:dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+        "content_sha256": "8a89318467e9e0e495bbe20252fd79d75dc267a0a24d945e0a68ffc081bbe1b1",
+        "evolutionary_search": false,
+        "experiment_id": "computational_composition_generalization_v1",
+        "knowledge_artifact_id": "ck-dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+        "scientific_limitations": [
+          "Hand-authored composition reference is not an evolutionary discovery.",
+          "Development/assessment partitions are synthetic; not a universal claim.",
+          "Syntactic rearrangement without behavioral change is not computational benefit."
+        ],
+        "scientific_status": "reference_knowledge",
+        "source_sha256": "dd332d8f7c79d6ddc989df4c86fb0b1e8b15d90da16c0f7ec66e9f378f7aae61",
+        "structural_characteristics": {
+          "artifact_kind": "typed_byte_composition",
+          "composition": [
+            {
+              "params": {},
+              "transform": "identity"
+            }
+          ],
+          "line_count": 7,
+          "simplified_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a",
+          "source_bytes": 147,
+          "structural_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "evaluator": {
+            "assess_compression_ratio": 1.0,
+            "assess_exact_reconstruction": 1.0,
+            "assess_header_overhead_bytes": 0.0,
+            "dev_compression_ratio": 1.0,
+            "dev_exact_reconstruction": 1.0,
+            "dev_header_overhead_bytes": 0.0,
+            "generalizes_exact": true
+          },
+          "independent_verification": {
+            "assessment": {
+              "compression_ratio": 1.0,
+              "details": [
+                {
+                  "encoded_bytes": 360,
+                  "exact": true,
+                  "fixture": "assess_long_runs"
+                },
+                {
+                  "encoded_bytes": 400,
+                  "exact": true,
+                  "fixture": "assess_structured_long"
+                },
+                {
+                  "encoded_bytes": 200,
+                  "exact": true,
+                  "fixture": "assess_delta_shift"
+                },
+                {
+                  "encoded_bytes": 182,
+                  "exact": true,
+                  "fixture": "assess_sparse"
+                },
+                {
+                  "encoded_bytes": 184,
+                  "exact": true,
+                  "fixture": "assess_nibble_long"
+                }
+              ],
+              "encoded_bytes": 1326,
+              "exact_reconstruction": true,
+              "fixtures_passed": 5,
+              "fixtures_total": 5,
+              "original_bytes": 1326
+            },
+            "compression_ratio": 1.0,
+            "development": {
+              "compression_ratio": 1.0,
+              "details": [
+                {
+                  "encoded_bytes": 60,
+                  "exact": true,
+                  "fixture": "dev_short_runs"
+                },
+                {
+                  "encoded_bytes": 104,
+                  "exact": true,
+                  "fixture": "dev_medium_table"
+                },
+                {
+                  "encoded_bytes": 96,
+                  "exact": true,
+                  "fixture": "dev_mixed_delta"
+                },
+                {
+                  "encoded_bytes": 80,
+                  "exact": true,
+                  "fixture": "dev_nibble_runs"
+                }
+              ],
+              "encoded_bytes": 340,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "original_bytes": 340
+            },
+            "encoded_bytes": 340,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "generalizes_exact": true,
+            "implementation": "independent_composition_verify_v1",
+            "original_bytes": 340,
+            "status": "verified"
+          },
+          "structural_fingerprint": "294b98a63624ede85ee0f921e4c7466dd00b619afbba00de44b51f4b685abc1a"
+        }
+      },
+      {
+        "artifact_kind": "typed_byte_composition",
+        "benchmark_id": "composition",
+        "content_id": "content:e55ac9e273a57adaf988605150a5918d6fea8c46c819660252ac015e96f5cd28",
+        "content_sha256": "986e3c2db369e00607637a1aa3b0c0c832f27038779b46fdb9a69b485fe89bc8",
+        "evolutionary_search": false,
+        "experiment_id": "computational_composition_generalization_v1",
+        "knowledge_artifact_id": "ck-e55ac9e273a57adaf988605150a5918d6fea8c46c819660252ac015e96f5cd28",
+        "scientific_limitations": [
+          "Persistence establishes integrity of recorded bytes, not authenticity of discovery trajectory.",
+          "Scientific acceptance is never inferred from storage alone."
+        ],
+        "scientific_status": "independently_verified",
+        "source_sha256": "e55ac9e273a57adaf988605150a5918d6fea8c46c819660252ac015e96f5cd28",
+        "structural_characteristics": {
+          "artifact_kind": "typed_byte_composition",
+          "composition": [
+            {
+              "params": {},
+              "transform": "rle"
+            }
+          ],
+          "line_count": 2,
+          "simplified_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_bytes": 96,
+          "structural_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "assessment": {
+            "metrics": {
+              "combined_score": 0.7717213114754098,
+              "compression_ratio": 2.1737704918032787,
+              "encoded_bytes": 610.0,
+              "exact_reconstruction": 1.0,
+              "fixtures_passed": 5.0,
+              "fixtures_total": 5.0,
+              "header_overhead_bytes": 0.0,
+              "original_bytes": 1326.0,
+              "valid_transform": 1.0
+            },
+            "observations": [
+              {
+                "decoded_preview": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "encoded_bytes": 8,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_long_runs",
+                "header_bytes": 0,
+                "input_bytes": 360,
+                "input_preview": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "decoded_preview": [
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5
+                ],
+                "encoded_bytes": 60,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_structured_long",
+                "header_bytes": 0,
+                "input_bytes": 400,
+                "input_preview": [
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5,
+                  5
+                ]
+              },
+              {
+                "decoded_preview": [
+                  0,
+                  2,
+                  4,
+                  6,
+                  8,
+                  10,
+                  12,
+                  14,
+                  16,
+                  18,
+                  20,
+                  22
+                ],
+                "encoded_bytes": 400,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_delta_shift",
+                "header_bytes": 0,
+                "input_bytes": 200,
+                "input_preview": [
+                  0,
+                  2,
+                  4,
+                  6,
+                  8,
+                  10,
+                  12,
+                  14,
+                  16,
+                  18,
+                  20,
+                  22
+                ]
+              },
+              {
+                "decoded_preview": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "encoded_bytes": 10,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_sparse",
+                "header_bytes": 0,
+                "input_bytes": 182,
+                "input_preview": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              {
+                "decoded_preview": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  11
+                ],
+                "encoded_bytes": 132,
+                "error": null,
+                "exact": true,
+                "fixture": "assess_nibble_long",
+                "header_bytes": 0,
+                "input_bytes": 184,
+                "input_preview": [
+                  0,
+                  1,
+                  2,
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  11
+                ]
+              }
+            ],
+            "partition": "assessment"
+          },
+          "dispositions": {
+            "attempt_records_retained": 3,
+            "computational_correctness": "correct",
+            "evidence_completeness": "complete",
+            "evidence_verification_status": "verified",
+            "execution_status": "complete",
+            "independent_verification": {
+              "assessment": {
+                "compression_ratio": 2.1737704918032787,
+                "details": [
+                  {
+                    "encoded_bytes": 8,
+                    "exact": true,
+                    "fixture": "assess_long_runs"
+                  },
+                  {
+                    "encoded_bytes": 60,
+                    "exact": true,
+                    "fixture": "assess_structured_long"
+                  },
+                  {
+                    "encoded_bytes": 400,
+                    "exact": true,
+                    "fixture": "assess_delta_shift"
+                  },
+                  {
+                    "encoded_bytes": 10,
+                    "exact": true,
+                    "fixture": "assess_sparse"
+                  },
+                  {
+                    "encoded_bytes": 132,
+                    "exact": true,
+                    "fixture": "assess_nibble_long"
+                  }
+                ],
+                "encoded_bytes": 610,
+                "exact_reconstruction": true,
+                "fixtures_passed": 5,
+                "fixtures_total": 5,
+                "original_bytes": 1326
+              },
+              "compression_ratio": 1.4912280701754386,
+              "development": {
+                "compression_ratio": 1.4912280701754386,
+                "details": [
+                  {
+                    "encoded_bytes": 6,
+                    "exact": true,
+                    "fixture": "dev_short_runs"
+                  },
+                  {
+                    "encoded_bytes": 24,
+                    "exact": true,
+                    "fixture": "dev_medium_table"
+                  },
+                  {
+                    "encoded_bytes": 192,
+                    "exact": true,
+                    "fixture": "dev_mixed_delta"
+                  },
+                  {
+                    "encoded_bytes": 6,
+                    "exact": true,
+                    "fixture": "dev_nibble_runs"
+                  }
+                ],
+                "encoded_bytes": 228,
+                "exact_reconstruction": true,
+                "fixtures_passed": 4,
+                "fixtures_total": 4,
+                "original_bytes": 340
+              },
+              "encoded_bytes": 228,
+              "evolutionary_discovery": false,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "generalizes_exact": true,
+              "implementation": "independent_composition_verify_v1",
+              "original_bytes": 340,
+              "status": "verified"
+            },
+            "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+            "reasons": [
+              "shorter_correct_network_vs_seed"
+            ],
+            "recorded_improvement": {
+              "best_comparators": null,
+              "best_compression_ratio": 1.4912280701754386,
+              "generalizes_exact": true,
+              "known_reference_comparators": null,
+              "seed_comparators": null,
+              "seed_compression_ratio": 1.0,
+              "vs_known_reference": false,
+              "vs_seed": true
+            },
+            "reference_comparison": {
+              "best_compression_ratio": 1.4912280701754386,
+              "generalizes_exact": true,
+              "improved_vs_seed": true,
+              "known_reference_evolutionary_discovery": false,
+              "seed_compression_ratio": 1.0
+            },
+            "scientific_acceptance": "candidate_improvement_recorded"
+          },
+          "evaluator_metrics": {
+            "combined_score": 0.6864035087719298,
+            "compression_ratio": 1.4912280701754386,
+            "encoded_bytes": 228.0,
+            "exact_reconstruction": 1.0,
+            "fixtures_passed": 4.0,
+            "fixtures_total": 4.0,
+            "header_overhead_bytes": 0.0,
+            "original_bytes": 340.0,
+            "program_id": "sample-1",
+            "structural_fingerprint": 0.0,
+            "valid_transform": 1.0
+          },
+          "evaluator_validation": {
+            "assess_compression_ratio": 2.1737704918032787,
+            "assess_exact_reconstruction": 1.0,
+            "assess_header_overhead_bytes": 0.0,
+            "dev_compression_ratio": 1.4912280701754386,
+            "dev_exact_reconstruction": 1.0,
+            "dev_header_overhead_bytes": 0.0,
+            "generalizes_exact": true
+          },
+          "generalizes_exact": true,
+          "independent_verification": {
+            "assessment": {
+              "compression_ratio": 2.1737704918032787,
+              "details": [
+                {
+                  "encoded_bytes": 8,
+                  "exact": true,
+                  "fixture": "assess_long_runs"
+                },
+                {
+                  "encoded_bytes": 60,
+                  "exact": true,
+                  "fixture": "assess_structured_long"
+                },
+                {
+                  "encoded_bytes": 400,
+                  "exact": true,
+                  "fixture": "assess_delta_shift"
+                },
+                {
+                  "encoded_bytes": 10,
+                  "exact": true,
+                  "fixture": "assess_sparse"
+                },
+                {
+                  "encoded_bytes": 132,
+                  "exact": true,
+                  "fixture": "assess_nibble_long"
+                }
+              ],
+              "encoded_bytes": 610,
+              "exact_reconstruction": true,
+              "fixtures_passed": 5,
+              "fixtures_total": 5,
+              "original_bytes": 1326
+            },
+            "compression_ratio": 1.4912280701754386,
+            "development": {
+              "compression_ratio": 1.4912280701754386,
+              "details": [
+                {
+                  "encoded_bytes": 6,
+                  "exact": true,
+                  "fixture": "dev_short_runs"
+                },
+                {
+                  "encoded_bytes": 24,
+                  "exact": true,
+                  "fixture": "dev_medium_table"
+                },
+                {
+                  "encoded_bytes": 192,
+                  "exact": true,
+                  "fixture": "dev_mixed_delta"
+                },
+                {
+                  "encoded_bytes": 6,
+                  "exact": true,
+                  "fixture": "dev_nibble_runs"
+                }
+              ],
+              "encoded_bytes": 228,
+              "exact_reconstruction": true,
+              "fixtures_passed": 4,
+              "fixtures_total": 4,
+              "original_bytes": 340
+            },
+            "encoded_bytes": 228,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 4,
+            "fixtures_total": 4,
+            "generalizes_exact": true,
+            "implementation": "independent_composition_verify_v1",
+            "original_bytes": 340,
+            "status": "verified"
+          },
+          "simplified_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "structural_fingerprint": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        }
+      },
+      {
+        "artifact_kind": "sorting_network_codec",
+        "benchmark_id": "sorting",
+        "content_id": "content:eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+        "content_sha256": "b5d979a17f8f4f4217335c82a83a6553e347343c5e899568a487798c558e7b76",
+        "evolutionary_search": true,
+        "experiment_id": "sorting_network_compactness_v1",
+        "knowledge_artifact_id": "ck-eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+        "scientific_limitations": [
+          "Persistence establishes integrity of recorded bytes, not authenticity of discovery trajectory.",
+          "Scientific acceptance is never inferred from storage alone."
+        ],
+        "scientific_status": "evolutionary_discovery",
+        "source_sha256": "eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+        "structural_characteristics": {
+          "artifact_kind": "sorting_network_codec",
+          "line_count": 13,
+          "source_bytes": 417
+        },
+        "validation_evidence": {
+          "dispositions": {
+            "attempt_records_retained": 2,
+            "computational_correctness": "correct",
+            "evidence_completeness": "complete",
+            "evidence_verification_status": "verified",
+            "execution_status": "complete",
+            "independent_verification": {
+              "comparators": 28,
+              "error": null,
+              "exhaustive_binary_cases": 256,
+              "exhaustive_binary_passed": 256,
+              "implementation": "independent_verify_v1",
+              "integer_cases": 4,
+              "integer_passed": 4,
+              "status": "verified",
+              "zero_one_verified": true
+            },
+            "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+            "reasons": [
+              "no_verified_improvement_over_seed",
+              "acceptance_not_inferred_from_native_best_pointer"
+            ],
+            "recorded_improvement": {
+              "best_comparators": 28,
+              "known_reference_comparators": 19,
+              "seed_comparators": 28,
+              "vs_known_reference": false,
+              "vs_seed": false
+            },
+            "reference_comparison": {
+              "best_comparators": 28,
+              "best_zero_one_verified": true,
+              "improved_compactness": false,
+              "improved_vs_known_reference": false,
+              "improved_vs_seed": false,
+              "known_reference_comparators": 19,
+              "known_reference_construction": "literature_batcher_odd_even_mergesort",
+              "known_reference_evolutionary_discovery": false,
+              "known_reference_id": "batcher_oddeven_n8_s19_v1",
+              "known_reference_zero_one_verified": true,
+              "seed_comparators": 28,
+              "seed_zero_one_verified": true
+            },
+            "scientific_acceptance": "not_accepted"
+          },
+          "evaluator_metrics": {
+            "combined_score": 1.5625,
+            "comparators": 28,
+            "exhaustive_binary_cases": 256,
+            "exhaustive_binary_passed": 256,
+            "exhaustive_correct": 1.0,
+            "held_out_accuracy": 1.0,
+            "held_out_cases": 128,
+            "held_out_passed": 128,
+            "iteration": 0,
+            "program_id": "1e5f3317-9fc0-4fbb-9397-1a96ffb7df70",
+            "train_accuracy": 1.0,
+            "train_cases": 128,
+            "train_passed": 128,
+            "valid_network": 1.0
+          },
+          "independent_review": {
+            "exhaustive_binary_cases": 256,
+            "exhaustive_binary_passed": 256,
+            "held_out_cases": 128,
+            "held_out_passed": 128,
+            "independent_agreement": "matched",
+            "independent_implementation": {
+              "comparators": 28,
+              "error": null,
+              "exhaustive_binary_cases": 256,
+              "exhaustive_binary_passed": 256,
+              "implementation": "independent_verify_v1",
+              "integer_cases": 4,
+              "integer_passed": 4,
+              "status": "verified",
+              "zero_one_verified": true
+            },
+            "inspection_partition_cases": 128,
+            "inspection_partition_passed": 128,
+            "integer_cases": 4,
+            "integer_passed": 4,
+            "status": "reviewed",
+            "zero_one_verified": true
+          }
+        }
+      },
+      {
+        "artifact_kind": "lossless_codec_spec",
+        "benchmark_id": "compression",
+        "content_id": "content:f0b0082f9fd405edc6641938d8e1b0696fdb7c66f028896744027c0919d5a401",
+        "content_sha256": "9b2b23d27e6ad4d70825a37a73770ac7299d8b4a80282061e4263e0f9d11eb75",
+        "evolutionary_search": true,
+        "experiment_id": "lossless_reconstruction_efficiency_v1",
+        "knowledge_artifact_id": "ck-f0b0082f9fd405edc6641938d8e1b0696fdb7c66f028896744027c0919d5a401",
+        "scientific_limitations": [
+          "Persistence establishes integrity of recorded bytes, not authenticity of discovery trajectory.",
+          "Scientific acceptance is never inferred from storage alone."
+        ],
+        "scientific_status": "independently_verified",
+        "source_sha256": "f0b0082f9fd405edc6641938d8e1b0696fdb7c66f028896744027c0919d5a401",
+        "structural_characteristics": {
+          "artifact_kind": "lossless_codec_spec",
+          "codec_ops": [
+            "identity",
+            "rle"
+          ],
+          "codec_pipeline": [
+            {
+              "op": "identity"
+            },
+            {
+              "op": "rle"
+            }
+          ],
+          "line_count": 2,
+          "source_bytes": 88
+        },
+        "validation_evidence": {
+          "agreement": "matched",
+          "dispositions": {
+            "scientific_acceptance": "not_accepted"
+          },
+          "evaluator_metrics": {
+            "combined_score": 1.0,
+            "compression_ratio": 11.575757575757576,
+            "encoded_bytes": 66.0,
+            "exact_reconstruction": 1.0,
+            "fixtures_passed": 3.0,
+            "fixtures_total": 3.0,
+            "original_bytes": 764.0,
+            "valid_codec": 1.0
+          },
+          "evaluator_validation": {
+            "compression_ratio": 11.575757575757576,
+            "exact_reconstruction": 1.0,
+            "fixtures_passed": 3.0,
+            "fixtures_total": 3.0
+          },
+          "independent_verification": {
+            "compression_ratio": 11.575757575757576,
+            "details": [
+              {
+                "encoded_bytes": 10,
+                "exact": true,
+                "fixture": "repetitive"
+              },
+              {
+                "encoded_bytes": 48,
+                "exact": true,
+                "fixture": "structured"
+              },
+              {
+                "encoded_bytes": 8,
+                "exact": true,
+                "fixture": "nibble"
+              }
+            ],
+            "encoded_bytes": 66,
+            "evolutionary_discovery": false,
+            "exact_reconstruction": true,
+            "fixtures_passed": 3,
+            "fixtures_total": 3,
+            "implementation": "independent_lossless_verify_v1",
+            "original_bytes": 764,
+            "status": "verified"
+          }
+        }
+      }
+    ],
+    "kind": "computational_knowledge_catalog",
+    "note": "Artifacts persist independently of discovery runs; acceptance is disposition-gated.",
+    "root": "artifacts/studio/computational-knowledge",
+    "schema": "evo_computational_knowledge_v1"
+  },
+  "methodology": {
+    "computational_contracts": {
+      "delta": {
+        "codomain": "bytes",
+        "domain": "bytes",
+        "note": "Adjacent-byte differences modulo 256.",
+        "overhead_model": "none",
+        "params": {},
+        "reversible": true
+      },
+      "frame": {
+        "codomain": "bytes",
+        "domain": "bytes",
+        "note": "Explicit representation overhead: tag + 16-bit length.",
+        "overhead_model": "frame_header_3",
+        "params": {
+          "tag": {
+            "max": 255,
+            "min": 0,
+            "type": "int"
+          }
+        },
+        "reversible": true
+      },
+      "identity": {
+        "codomain": "bytes",
+        "domain": "bytes",
+        "overhead_model": "none",
+        "params": {},
+        "reversible": true
+      },
+      "nibble_pack": {
+        "codomain": "bytes",
+        "domain": "bytes",
+        "overhead_model": "length_prefix_2",
+        "params": {},
+        "precondition": "alphabet_le_16",
+        "reversible": true
+      },
+      "rle": {
+        "codomain": "bytes",
+        "domain": "bytes",
+        "overhead_model": "pair_per_run",
+        "params": {},
+        "reversible": true
+      },
+      "xor_const": {
+        "codomain": "bytes",
+        "domain": "bytes",
+        "overhead_model": "none",
+        "params": {
+          "mask": {
+            "max": 255,
+            "min": 0,
+            "type": "int"
+          }
+        },
+        "reversible": true
+      }
+    },
+    "conditions": [
+      "seed_reference",
+      "known_reference_rle",
+      "llm_sample",
+      "evolutionary"
+    ],
+    "experiment_id": "computational_composition_generalization_v1",
+    "knowledge_reuse": "Validated typed composition references are persisted in the P2 knowledge catalog and may be selected as comparison baselines in subsequent research.",
+    "non_claims": [
+      "Syntactic novelty or identity-padded rearrangement is not computational benefit.",
+      "A single diagnostic comparison does not establish evolutionary advantage.",
+      "Assessment generalization is synthetic-fixture evidence only."
+    ],
+    "novelty_kinds": [
+      "syntactic_novelty",
+      "structural_novelty",
+      "behavioral_difference"
+    ],
+    "overhead_accounting": [
+      "frame_header_3",
+      "nibble_length_prefix_2",
+      "encoded_bytes includes all headers"
+    ],
+    "partitions": {
+      "assessment": "post-run generalization only; never fitness",
+      "development": "fitness / search only"
+    },
+    "reference_analyses": {
+      "delta_rle_vs_rle": {
+        "behavioral_difference": true,
+        "comparable": true,
+        "development_ratio_a": 1.7346938775510203,
+        "development_ratio_b": 1.4912280701754386,
+        "experimentally_equivalent": false,
+        "fingerprints": {
+          "simplified_a": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+          "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_a": "261c31ce79a310a62fd5511c98967fdec19a4a807a4f6a0318ca6ddd65c96313",
+          "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "structural_a": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+          "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "meaningful_computational_benefit": true,
+        "meaningful_computational_benefit_candidate": true,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": false,
+        "simplified_structural_novelty": true,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      },
+      "rle_padded_vs_rle": {
+        "behavioral_difference": false,
+        "comparable": true,
+        "development_ratio_a": 1.4912280701754386,
+        "development_ratio_b": 1.4912280701754386,
+        "experimentally_equivalent": true,
+        "fingerprints": {
+          "simplified_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+          "source_a": "5cfd1194073e8597c858fc79ccbfaac06ae3cf701be4ca6e6332986d9700e8fc",
+          "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+          "structural_a": "2b16f4aa230843ab1240abc5615ac378672c8be78a4c432343ef48e809a1ce58",
+          "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+        },
+        "meaningful_computational_benefit": false,
+        "meaningful_computational_benefit_candidate": false,
+        "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+        "redundant_rearrangement": true,
+        "simplified_structural_novelty": false,
+        "structural_novelty": true,
+        "syntactic_novelty": true
+      }
+    }
+  },
+  "model": "qwen2.5-coder:7b",
+  "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "reference_contrast": {
+    "delta_rle_vs_rle": {
+      "behavioral_difference": true,
+      "comparable": true,
+      "development_ratio_a": 1.7346938775510203,
+      "development_ratio_b": 1.4912280701754386,
+      "experimentally_equivalent": false,
+      "fingerprints": {
+        "simplified_a": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+        "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+        "source_a": "261c31ce79a310a62fd5511c98967fdec19a4a807a4f6a0318ca6ddd65c96313",
+        "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+        "structural_a": "4c01238ba67c2b8a91ae5375ecf2781eb438d5ee29b26a8cde5da5ac319ebff9",
+        "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+      },
+      "meaningful_computational_benefit": true,
+      "meaningful_computational_benefit_candidate": true,
+      "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+      "redundant_rearrangement": false,
+      "simplified_structural_novelty": true,
+      "structural_novelty": true,
+      "syntactic_novelty": true
+    },
+    "interpretation": "Identity-padded RLE is experimentally equivalent to RLE (redundant rearrangement). Delta\u2218RLE is structurally distinct; any efficiency claim requires exact reconstruction and measured ratios on development and assessment partitions.",
+    "padded_vs_rle": {
+      "behavioral_difference": false,
+      "comparable": true,
+      "development_ratio_a": 1.4912280701754386,
+      "development_ratio_b": 1.4912280701754386,
+      "experimentally_equivalent": true,
+      "fingerprints": {
+        "simplified_a": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+        "simplified_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77",
+        "source_a": "5cfd1194073e8597c858fc79ccbfaac06ae3cf701be4ca6e6332986d9700e8fc",
+        "source_b": "11531b52f311b2a69627013be8a08926ebf9c6203fcd2f327edc37cef03acd92",
+        "structural_a": "2b16f4aa230843ab1240abc5615ac378672c8be78a4c432343ef48e809a1ce58",
+        "structural_b": "b73a4d1614a8c0af30805255e2251692c3f292583583ee968997e0a9f3849f77"
+      },
+      "meaningful_computational_benefit": false,
+      "meaningful_computational_benefit_candidate": false,
+      "note": "Meaningful benefit requires exact reconstruction on both sides, a strictly better development compression ratio, and non-redundant structural or behavioral change. Syntactic novelty alone is insufficient.",
+      "redundant_rearrangement": true,
+      "simplified_structural_novelty": false,
+      "structural_novelty": true,
+      "syntactic_novelty": true
+    }
+  },
+  "scientific_assessment": {
+    "evolutionary_advantage_claimed": false,
+    "note": "Diagnostic comparison only. Meaningful compositional benefit is distinguished from redundant rearrangement. No scientific acceptance is inferred from persistence alone."
+  },
+  "started_at": "2026-12-06T21:49:53.569954+00:00"
+}

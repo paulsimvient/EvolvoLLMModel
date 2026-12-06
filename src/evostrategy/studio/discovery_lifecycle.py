@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 from evostrategy.studio import discovery_evidence as evidence
 from evostrategy.studio.discovery_contracts import (
+    BENCHMARK_COMPOSITION,
     BENCHMARK_COMPRESSION,
     BENCHMARK_SCALAR,
     BENCHMARK_SORTING,
@@ -23,6 +24,8 @@ from evostrategy.studio.discovery_contracts import (
     CONDITION_LLM_SAMPLE,
     PREFIX_COMP_LLM,
     PREFIX_COMP_OE,
+    PREFIX_CX_LLM,
+    PREFIX_CX_OE,
     PREFIX_SCALAR_OE,
     PREFIX_SORT_LLM,
     PREFIX_SORT_OE,
@@ -35,6 +38,7 @@ ARTIFACT_ROOT = ROOT / "artifacts" / "studio"
 SORT_BENCH = ROOT / "experiments" / "openevolve_sorting_network"
 SCALAR_BENCH = ROOT / "experiments" / "openevolve_scalar_representation"
 COMP_BENCH = ROOT / "experiments" / "openevolve_lossless_compression"
+CX_BENCH = ROOT / "experiments" / "openevolve_computational_composition"
 DEFAULT_MODEL = "qwen2.5-coder:7b"
 
 _RUN_PATTERNS = {
@@ -43,6 +47,8 @@ _RUN_PATTERNS = {
     PREFIX_SCALAR_OE: re.compile(r"^scalar-oe-[A-Za-z0-9_-]+$"),
     PREFIX_COMP_OE: re.compile(r"^comp-oe-[A-Za-z0-9_-]+$"),
     PREFIX_COMP_LLM: re.compile(r"^comp-llm-[A-Za-z0-9_-]+$"),
+    PREFIX_CX_OE: re.compile(r"^cx-oe-[A-Za-z0-9_-]+$"),
+    PREFIX_CX_LLM: re.compile(r"^cx-llm-[A-Za-z0-9_-]+$"),
 }
 
 _COMPANION_FILES = {
@@ -51,6 +57,13 @@ _COMPANION_FILES = {
         "codec_runtime.py",
         "independent_verify.py",
         "reference_codec.py",
+    ),
+    BENCHMARK_COMPOSITION: (
+        "datasets.py",
+        "transform_runtime.py",
+        "independent_verify.py",
+        "composition_analysis.py",
+        "reference_transforms.py",
     ),
 }
 
@@ -62,6 +75,8 @@ def bench_dir(benchmark: str) -> Path:
         return SCALAR_BENCH
     if benchmark == BENCHMARK_COMPRESSION:
         return COMP_BENCH
+    if benchmark == BENCHMARK_COMPOSITION:
+        return CX_BENCH
     raise ValueError("unknown benchmark")
 
 _jobs: dict[str, "DiscoveryJob"] = {}
@@ -155,10 +170,14 @@ def prepare_run_directory(
             kind = "sorting_network_llm_sample"
         elif condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPRESSION:
             kind = "lossless_compression_llm_sample"
+        elif condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPOSITION:
+            kind = "computational_composition_llm_sample"
         elif condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_SORTING:
             kind = "sorting_network_openevolve"
         elif condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_COMPRESSION:
             kind = "lossless_compression_openevolve"
+        elif condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_COMPOSITION:
+            kind = "computational_composition_openevolve"
         else:
             kind = "scalar_expression_openevolve"
         job = DiscoveryJob(
@@ -386,10 +405,14 @@ def summarize_path(path: Path) -> dict[str, Any]:
             if condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_SORTING
             else "lossless_compression_llm_sample"
             if condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPRESSION
+            else "computational_composition_llm_sample"
+            if condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPOSITION
             else "sorting_network_openevolve"
             if condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_SORTING
             else "lossless_compression_openevolve"
             if condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_COMPRESSION
+            else "computational_composition_openevolve"
+            if condition == CONDITION_EVOLUTIONARY and benchmark == BENCHMARK_COMPOSITION
             else "scalar_expression_openevolve"
         ),
         "arbitrary_python_execution": False,
@@ -429,8 +452,14 @@ def inventory(*, benchmark: str, condition: str) -> dict[str, Any]:
     elif condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPRESSION:
         kind = "lossless_compression_llm_sample_inventory"
         authority = "allowed_bounded_discovery"
+    elif condition == CONDITION_LLM_SAMPLE and benchmark == BENCHMARK_COMPOSITION:
+        kind = "computational_composition_llm_sample_inventory"
+        authority = "allowed_bounded_discovery"
     elif benchmark == BENCHMARK_COMPRESSION:
         kind = "lossless_compression_openevolve_inventory"
+        authority = "allowed_bounded_discovery"
+    elif benchmark == BENCHMARK_COMPOSITION:
+        kind = "computational_composition_openevolve_inventory"
         authority = "allowed_bounded_discovery"
     else:
         kind = "discovery_inventory"

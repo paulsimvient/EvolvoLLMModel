@@ -3,6 +3,7 @@
 export const EXPERIMENT_SORTING = "sorting_network_compactness_v1";
 export const EXPERIMENT_SCALAR = "scalar_expression_control_v1";
 export const EXPERIMENT_COMPRESSION = "lossless_reconstruction_efficiency_v1";
+export const EXPERIMENT_COMPOSITION = "computational_composition_generalization_v1";
 
 export const CONDITION_SEED_REFERENCE = "seed_reference";
 export const CONDITION_KNOWN_REFERENCE = "known_reference_19";
@@ -21,7 +22,7 @@ export type RunnableCondition = typeof CONDITION_LLM_SAMPLE | typeof CONDITION_E
 
 export type DiscoverySelection = {
   experiment_id: string | null;
-  benchmark_id: "sorting" | "scalar" | "compression" | null;
+  benchmark_id: "sorting" | "scalar" | "compression" | "composition" | null;
   condition: DiscoveryCondition | null;
   run_id: string | null;
   candidate_id: string | null;
@@ -70,6 +71,7 @@ export function isRunnable(condition: DiscoveryCondition | null): condition is R
 }
 
 export function experimentForBenchmark(benchmark: DiscoverySelection["benchmark_id"]): string {
+  if (benchmark === "composition") return EXPERIMENT_COMPOSITION;
   if (benchmark === "compression") return EXPERIMENT_COMPRESSION;
   if (benchmark === "scalar") return EXPERIMENT_SCALAR;
   return EXPERIMENT_SORTING;

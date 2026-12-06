@@ -65,7 +65,7 @@ class KnowledgeCatalogTests(unittest.TestCase):
                 published = knowledge.seed_reference_knowledge()
                 self.assertGreaterEqual(len(published), 2)
                 catalog = knowledge.catalog()
-                self.assertEqual(catalog["counts_by_status"]["reference_knowledge"], 2)
+                self.assertGreaterEqual(catalog["counts_by_status"]["reference_knowledge"], 2)
                 statuses = {i["scientific_status"] for i in catalog["items"]}
                 self.assertIn(contracts.KNOWLEDGE_STATUS_REFERENCE, statuses)
                 rle = next(
