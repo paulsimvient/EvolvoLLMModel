@@ -1,6 +1,7 @@
 import ReactECharts from "echarts-for-react";
 import { CampaignWorkspace } from "./CampaignWorkspace";
 import { ValidationWorkspace } from "./ValidationWorkspace";
+import { SensingWorkspace } from "./SensingWorkspace";
 import { useEffect, useMemo, useState } from "react";
 import { ExperimentNarrative, SciRow, SciSection } from "../components/SciSection";
 
@@ -53,7 +54,7 @@ type Recorded = {
  * Maritime / numerical / OpenEvolve clocks remain independent.
  */
 export function AnalysisWorkspace() {
-  type AnalysisSurface = "comparison" | "campaigns" | "validation";
+  type AnalysisSurface = "comparison" | "campaigns" | "validation" | "sensing";
   const [surface, setSurface] = useState<AnalysisSurface>("comparison");
   const [items, setItems] = useState<ExpSummary[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -182,7 +183,9 @@ export function AnalysisWorkspace() {
         <button type="button" className={surface==="comparison"?"active":"secondary"} data-testid="analysis-comparison-tab" onClick={()=>setSurface("comparison")}>Numerical comparison</button>
         <button type="button" className={surface==="campaigns"?"active":"secondary"} data-testid="analysis-campaigns" onClick={()=>setSurface("campaigns")}>Scientific campaigns</button>
         <button type="button" className={surface==="validation"?"active":"secondary"} data-testid="analysis-validation" onClick={()=>setSurface("validation")}>Collective validation evidence</button>
+        <button type="button" className={surface==="sensing"?"active":"secondary"} data-testid="analysis-sensing" onClick={()=>setSurface("sensing")}>Instrument benchmark</button>
       </nav>
+      {surface==="sensing" && <div className="campaign-host"><SensingWorkspace /></div>}
       {surface==="campaigns" && <div className="campaign-host" data-testid="analysis-campaigns-panel"><CampaignWorkspace /></div>}
       {surface==="validation" && <div className="campaign-host" data-testid="analysis-validation-panel"><ValidationWorkspace /></div>}
       {surface==="comparison" && (

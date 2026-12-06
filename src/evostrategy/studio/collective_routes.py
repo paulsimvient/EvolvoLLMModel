@@ -2,6 +2,7 @@
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from evostrategy.studio import collective_archive
+from evostrategy.studio.sensing_benchmark import record_protocol
 from evostrategy.studio.evidence_integrity import ArtifactError, canonical_bytes
 from pydantic import BaseModel, Field
 from typing import Literal
@@ -76,3 +77,9 @@ def validation_trial(report_id: str,schedule: str,condition: str,seed: int) -> d
 def validation_download(report_id: str) -> Response:
     return Response(canonical_bytes(_report(report_id)),media_type="application/json",
                     headers={"Content-Disposition":f'attachment; filename="{report_id}.json"'})
+
+
+@router.post("/sensing-benchmark")
+def sensing_benchmark() -> dict:
+    """Explicit fixed offline measurement experiment; never actuates hardware."""
+    return record_protocol()

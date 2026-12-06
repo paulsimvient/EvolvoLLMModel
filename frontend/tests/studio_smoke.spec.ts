@@ -368,3 +368,21 @@ test("increment 13 workspace screenshots and analysis surface switching", async 
   await page.getByTestId("nav-world").click();
   await shot("world_narrow");
 });
+
+
+test("stationary instrument benchmark records and exports actual samples",async({page})=>{
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-analysis").click();
+  await page.getByTestId("analysis-sensing").click();
+  await expect(page.getByTestId("sensing-empty")).toBeVisible();
+  await page.getByTestId("sensing-run").click();
+  await expect(page.getByTestId("sensing-totals")).toContainText("8192");
+  await expect(page.getByTestId("sensing-totals")).toContainText("verified");
+  await expect(page.getByTestId("sensing-channel")).toHaveCount(8);
+  await page.getByTestId("sensing-sample").fill("15");
+  await expect(page.getByTestId("sensing-frame")).toContainText("Sample 15");
+  const d=page.waitForEvent("download");
+  await page.getByTestId("sensing-export").click();
+  expect((await d).suggestedFilename()).toMatch(/^sensing-.*\.json$/);
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/sensing_benchmark_screenshot.png"),fullPage:true});
+});

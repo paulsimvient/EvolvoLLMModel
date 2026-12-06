@@ -65,6 +65,10 @@ The original architecture and Phase 0/0.1 research history are preserved. See [f
 
 The current platform is restricted to abstract, non-operational research. No real-world targeting, weapons, operational planning, autonomous engagement, or evolved entity control. Generated-code execution remains on HOLD; no CoAgentics modifications or integration. The review and main branches are preserved.
 
+## Robotics-relevant sensing feasibility
+
+[Stationary instrument benchmark](docs/robotics_sensing_r0.md) is a bounded offline synthetic measurement experiment in Analysis, not robot control or a robotics runtime. It explores common-mode measurement error without motion, actuation, geographic coupling or generated source.
+
 ## Next decision
 
 The proposed next increment is a controlled study of fixed mathematical belief models and information-quality diversity. See [the versioned research roadmap](docs/RESEARCH_ROADMAP.md). It is a research design proposal, not a claim of implemented functionality or completed results. No additional simulation engine, primary workspace or execution privilege is proposed.

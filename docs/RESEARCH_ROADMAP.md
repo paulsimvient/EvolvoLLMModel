@@ -44,6 +44,10 @@ Report each condition's individual absolute error, group absolute error and disa
 4. Present the recorded descriptive results in the existing Analysis surface only if compatible with its current archive contracts. Archive reads must remain read-only. Do not add geographic coupling, evolved entity control, or a mechanism for automatically selecting actions or rules.
 5. Report exact commit, code diff, actual trial counts, discrepancy tolerance, failures, CI run and browser evidence if UI changed. All applicable CI jobs must pass; independent mathematical acceptance is distinct from CI. Withhold acceptance if matching, completeness or numerical consistency fails.
 
+## Bounded sensing feasibility (R0)
+
+See [stationary instrument benchmark](robotics_sensing_r0.md). This separately scoped offline synthetic measurement experiment investigates shared sensor error in a stationary laboratory setting, without motion, coordination policies, actuation or hardware. It does not replace or start Increment 14. Acceptance requires recorded evidence and review.
+
 ## Subsequent milestones (proposed, gated)
 
 | Milestone | Research objective | Prerequisite |
