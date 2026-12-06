@@ -4,7 +4,6 @@ import { useWorkbench } from "../store/workbenchStore";
 
 export function Timeline() {
   const geo = useWorkbench((s) => s.geo);
-  const mathJob = useWorkbench((s) => s.mathJob);
   const competition = useWorkbench((s) => s.competition);
   const bottomHeight = useWorkbench((s) => s.bottomHeight);
   const setBottomHeight = useWorkbench((s) => s.setBottomHeight);
@@ -89,7 +88,7 @@ export function Timeline() {
       textStyle: { color: "#8b9aab", fontFamily: "IBM Plex Sans" },
       grid: { left: 40, right: 16, top: 28, bottom: 28 },
       title: {
-        text: "Independent clocks — geographic frames ≠ OpenEvolve generations",
+        text: "Particle field speed |v| (m/s) at current geographic frame",
         left: 8,
         top: 4,
         textStyle: { color: "#8b9aab", fontSize: 11, fontWeight: 500 },
@@ -119,17 +118,10 @@ export function Timeline() {
     [speedSeries],
   );
 
-  const metrics =
-    mathJob && typeof mathJob === "object" && "metrics" in mathJob
-      ? (mathJob.metrics as Record<string, number>)
-      : mathJob && typeof mathJob === "object" && "combined_score" in mathJob
-        ? (mathJob as Record<string, number>)
-        : null;
-
   const chartOption = competition?.error_timeline?.length ? errorOption : speedOption;
 
   return (
-    <section className="timeline" style={{ height: bottomHeight }}>
+    <section className="timeline" style={{ height: bottomHeight }} data-testid="geo-timeline">
       <div
         className="timeline-resize"
         onMouseDown={(e) => {
@@ -148,7 +140,7 @@ export function Timeline() {
         }}
       />
       <div className="timeline-tracks">
-        <div className="track">
+        <div className="track" data-testid="geo-frame-track">
           <div className="track-label">Geographic frames</div>
           <input
             type="range"
@@ -156,18 +148,11 @@ export function Timeline() {
             max={Math.max(0, (geo?.frame_count ?? 1) - 1)}
             value={geo?.step_index ?? 0}
             onChange={(e) => void seek(Number(e.target.value))}
+            data-testid="geo-frame-seek"
           />
           <span className="mono">
             {geo?.step_index ?? 0}/{Math.max(0, (geo?.frame_count ?? 1) - 1)} · mean |v|{" "}
             {meanSpeed.toFixed(3)} m/s
-          </span>
-        </div>
-        <div className="track">
-          <div className="track-label">OpenEvolve / math</div>
-          <span className="mono">
-            {metrics
-              ? `combined=${Number(metrics.combined_score ?? metrics.value ?? 0).toFixed(4)}`
-              : "no active math evaluation on this clock"}
           </span>
         </div>
       </div>

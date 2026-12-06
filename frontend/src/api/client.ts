@@ -120,13 +120,6 @@ export type Health = {
   execution_policy?: Record<string, string>;
 };
 
-export type MathHistItem = {
-  id: string;
-  path: string;
-  metrics: Record<string, number>;
-  best_program: string;
-};
-
 export const api = {
   health: () => req<Health>("/api/health"),
   geoState: () => req<GeoState>("/api/geo/state"),
@@ -198,20 +191,4 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body ?? { n_obs: 24, forecast_horizon_s: 1800, obs_seed: 0 }),
     }),
-  mathHistorical: () => req<{ items: MathHistItem[] }>("/api/math/historical"),
-  mathDiscover: (iterations: number, model: string) =>
-    req<{ job_id: string; status: string }>("/api/math/discover", {
-      method: "POST",
-      body: JSON.stringify({ iterations, model }),
-    }),
-  mathJob: (id: string) => req<Record<string, unknown>>(`/api/math/jobs/${id}`),
-  scipyBaseline: () =>
-    req<Record<string, unknown>>("/api/math/scipy-baseline", { method: "POST", body: "{}" }),
-  openspiel: (iterations = 50) =>
-    req<Record<string, unknown>>("/api/verify/openspiel", {
-      method: "POST",
-      body: JSON.stringify({ iterations }),
-    }),
-  evolutionInventory: () => req<Record<string, unknown>>("/api/math/evolution-inventory"),
-  lineageInventory: () => req<Record<string, unknown>>("/api/math/lineage-inventory"),
 };

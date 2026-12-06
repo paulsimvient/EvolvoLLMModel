@@ -24,15 +24,13 @@ export default function App() {
   const refreshHealth = useWorkbench((s) => s.refreshHealth);
   const refreshGeo = useWorkbench((s) => s.refreshGeo);
   const ensureSession = useWorkbench((s) => s.ensureSession);
-  const loadMathHistory = useWorkbench((s) => s.loadMathHistory);
   const pollMs = useWorkbench((s) => s.pollMs);
   const error = useWorkbench((s) => s.error);
   const play = useWorkbench((s) => s.play);
 
   useEffect(() => {
     void refreshHealth();
-    void loadMathHistory();
-  }, [refreshHealth, loadMathHistory]);
+  }, [refreshHealth]);
 
   useEffect(() => {
     if (protocol !== "geographic" || perspective !== "world") return;

@@ -4,15 +4,13 @@ import {
   type CompetitionResult,
   type GeoState,
   type Health,
-  type MathHistItem,
 } from "../api/client";
 
 export type Selection =
   | { kind: "none" }
   | { kind: "particle"; id: string; detail?: Record<string, unknown> }
   | { kind: "measurement"; detail?: Record<string, unknown> }
-  | { kind: "prediction"; detail?: Record<string, unknown> }
-  | { kind: "math_program"; id: string; detail?: Record<string, unknown> };
+  | { kind: "prediction"; detail?: Record<string, unknown> };
 
 export type LayerVisibility = {
   particles: boolean;
@@ -38,10 +36,6 @@ type WorkbenchState = {
   maxSteps: number;
   playbackSpeed: number;
   inspectorTab: string;
-  mathHistory: MathHistItem[];
-  mathJob: Record<string, unknown> | null;
-  evolutionInventory: Record<string, unknown> | null;
-  lineageInventory: Record<string, unknown> | null;
   bottomHeight: number;
   error: string | null;
   loading: boolean;
@@ -73,12 +67,6 @@ type WorkbenchState = {
   step: () => Promise<void>;
   seek: (frame: number) => Promise<void>;
   runCompetition: () => Promise<void>;
-  loadMathHistory: () => Promise<void>;
-  startMath: () => Promise<void>;
-  runScipy: () => Promise<void>;
-  runOpenSpiel: () => Promise<void>;
-  loadEvolutionInventory: () => Promise<void>;
-  loadLineageInventory: () => Promise<void>;
 };
 
 function stripSession(geo: GeoState & { session_id?: string }): GeoState {
@@ -159,10 +147,6 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   maxSteps: 600,
   playbackSpeed: 1,
   inspectorTab: "State",
-  mathHistory: [],
-  mathJob: null,
-  evolutionInventory: null,
-  lineageInventory: null,
   bottomHeight: 220,
   error: null,
   loading: false,
@@ -371,46 +355,6 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
         obs_seed: 0,
       });
       set({ competition, error: null, inspectorTab: "Competition" });
-    } catch (e) {
-      set({ error: String(e) });
-    }
-  },
-
-  loadMathHistory: async () => {
-    const r = await api.mathHistorical();
-    set({ mathHistory: r.items });
-  },
-
-  startMath: async () => {
-    try {
-      const started = await api.mathDiscover(2, "qwen2.5-coder:7b");
-      set({ mathJob: started, error: null });
-    } catch (e) {
-      set({
-        mathJob: {
-          status: "denied",
-          hold: true,
-          message: String(e),
-        },
-        error: String(e),
-      });
-    }
-  },
-
-  runScipy: async () => set({ mathJob: await api.scipyBaseline() }),
-  runOpenSpiel: async () => set({ mathJob: await api.openspiel(50) }),
-
-  loadEvolutionInventory: async () => {
-    try {
-      set({ evolutionInventory: await api.evolutionInventory(), error: null });
-    } catch (e) {
-      set({ error: String(e) });
-    }
-  },
-
-  loadLineageInventory: async () => {
-    try {
-      set({ lineageInventory: await api.lineageInventory(), error: null });
     } catch (e) {
       set({ error: String(e) });
     }

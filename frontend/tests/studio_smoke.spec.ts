@@ -131,6 +131,39 @@ test("math discover remains on HOLD", async ({ page }) => {
   expect(body.detail?.hold).toBe(true);
 });
 
+test("E1: no obsolete discovery boot request; geo timeline is geographic-only", async ({ page }) => {
+  const mathHistoricalHits: string[] = [];
+  const discoverHits: string[] = [];
+  page.on("request", (req) => {
+    const url = req.url();
+    if (url.includes("/api/math/historical")) mathHistoricalHits.push(url);
+    if (url.includes("/api/math/discover")) discoverHits.push(url);
+  });
+
+  await page.goto("http://127.0.0.1:8765/");
+  await expect(page.locator(".brand-title")).toHaveText("EvoStrategy Studio");
+  await page.waitForTimeout(800);
+  expect(mathHistoricalHits).toEqual([]);
+  expect(discoverHits).toEqual([]);
+
+  const health = await (await page.request.get("http://127.0.0.1:8765/api/health")).json();
+  expect(health.execution_policy?.math_discovery_openevolve).toBe("HOLD");
+  expect(health.execution_policy?.generated_mpe2_eval).toBe("HOLD");
+
+  await page.getByTestId("nav-world").click();
+  const timeline = page.getByTestId("geo-timeline");
+  await expect(timeline).toBeVisible({ timeout: 15000 });
+  await expect(timeline.getByTestId("geo-frame-track")).toBeVisible();
+  await expect(timeline.getByTestId("geo-frame-seek")).toBeVisible();
+  await expect(timeline.getByText("OpenEvolve / math")).toHaveCount(0);
+  await expect(timeline.getByText(/no active math evaluation/i)).toHaveCount(0);
+
+  await page.getByTestId("nav-lineage").click();
+  await expect(page.getByText(/program artifacts/i).first()).toBeVisible();
+  await page.getByTestId("nav-evolution").click();
+  await expect(page.getByRole("heading", { name: "Evolution", exact: true })).toBeVisible();
+});
+
 test("evolution workspace inventory is read-only and run persists", async ({ page }) => {
   await page.goto("http://127.0.0.1:8765/");
   await page.getByTestId("nav-evolution").click();
