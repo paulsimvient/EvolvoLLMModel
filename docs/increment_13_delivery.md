@@ -6,6 +6,7 @@
 |------|-------|
 | Branch | `feature/studio-v06-geospatial` |
 | Initial SHA | `98258f2c3e6ac306ff085885aea0c28fb5ed0803` |
+| Final SHA | `6ee3850b1121a00592e8c09999eaade0b32eafba` |
 | Protected main | `baecd00a2e20a49d84a936de4d5f53adf1c8501f` (unchanged) |
 | CoAgentics | unchanged |
 | Generated-code HOLD | intact (`/api/math/discover` → 403) |
@@ -79,6 +80,16 @@ Under `artifacts/studio/`:
 5. Interrupted campaigns are not auto-resumed.  
 6. Frontend bundle remains large; archive payloads are full sealed reports.  
 7. Cross-environment bit-identical floats are not required beyond declared tolerances.  
-8. CI three-job green status must be confirmed on the final pushed SHA.
+8. CI three-job green status confirmed for `6ee3850` (see below); documentation tip may trail by one commit.
+
+## CI
+
+| Job | Result |
+|-----|--------|
+| scientific-unit | success |
+| frontend-build | success |
+| playwright-live | success |
+
+Run: https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47650453785
 
 Do **not** automatically proceed to Increment 14.

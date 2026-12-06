@@ -29,7 +29,7 @@
 | A13-21 | Cross-platform bit-identical RNG | collective | Not claimed | NOT APPLICABLE | scientific review | — | Same-language RNG only | NOT APPLICABLE |
 | A13-22 | Empirical human-group validity | collective | Out of scope | NOT APPLICABLE | limitations | — | Synthetic only | NOT APPLICABLE |
 | A13-23 | Browser request race exhaustive matrix | frontend | Targeted AbortController patterns exist | PARTIAL | code review | — | Not every race instrumented | PARTIAL |
-| A13-24 | CI three jobs green after push | workflows | GitHub Actions | pending push | delivery | final SHA | Required for closeout | NOT TESTED |
+| A13-24 | CI three jobs green after push | workflows | GitHub Actions | PASS (all three jobs) | [run 47650453785](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47650453785) | `6ee3850` | CI≠scientific acceptance | PASS |
 
 ## Acceptance decision (engineering)
 
