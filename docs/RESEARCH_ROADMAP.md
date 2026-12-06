@@ -5,7 +5,9 @@
 **Accepted code baseline:** `6ee3850b1121a00592e8c09999eaade0b32eafba`  
 **Acceptance documentation:** `d96536f625e2c7fc01135f0307811e2d168c1d7c`  
 **CI:** [47650453785](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47650453785)  
-**Status:** Increment 13 accepted with limitations. Increment 14 proposed; implementation and results are not claimed.
+**Status:** Increment 13 accepted with limitations. Structural-learning 14A and corrected 14B passed CI; IDE revision e5b9b91 passed build/science but 16/17 browser tests. Increment 14C implemented pending CI and independent acceptance. Earlier fixed-rule proposal below remains deferred.
+
+Current development: [14C Scientific Evidence Core](increment_14c_scientific_evidence.md).
 
 ## Priority decision (2026-12-06)
 

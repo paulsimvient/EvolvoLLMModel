@@ -446,3 +446,26 @@ test("structural IDE opens actual archived code on startup",async({page})=>{
   await expect(page.getByTestId("lineage-inspector")).toBeVisible();
   await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14_ide_narrow_screenshot.png"),fullPage:true});
 });
+
+
+test("scientific evidence binds snapshot and verifies only a recorded scalar point",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("http://127.0.0.1:8765/");
+ await expect(page.getByTestId("structural-comparison")).toBeVisible();
+ const snap=await (await page.request.get("http://127.0.0.1:8765/api/lineage/snapshot?run=openevolve_full_rewrite_run")).json();
+ expect(snap.graph.snapshot_id).toBe(snap.inventory.snapshot_id);
+ await expect(page.getByTestId("archive-snapshot")).toContainText(snap.inventory.snapshot_id.slice(0,12));
+ const root=snap.inventory.programs.find((p:{parent_id:string|null})=>p.parent_id===null);
+ const stale=await page.request.get("http://127.0.0.1:8765/api/lineage/programs/"+root.program_id+"?run=openevolve_full_rewrite_run&snapshot_scope=openevolve_full_rewrite_run&snapshot_id="+"0".repeat(64));
+ expect(stale.status()).toBe(409);
+ await page.locator(".evo-list button").filter({hasText:root.program_id.slice(0,8)}).click();
+ await expect(page.getByTestId("scalar-evidence")).toContainText("consistent_with_reported_rounding");
+ await expect(page.getByTestId("scalar-evidence")).toContainText("-1.4571648974");
+ await page.getByTestId("ide-evidence-provenance").click();
+ await expect(page.getByTestId("evaluator-provenance")).toContainText("qwen2.5-coder:7b");
+ for(const width of [980,600]){
+  await page.setViewportSize({width,height:800});
+  await expect(page.getByTestId("lineage-inspector")).toBeVisible();
+ }
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14c_evidence_screenshot.png"),fullPage:true});
+});

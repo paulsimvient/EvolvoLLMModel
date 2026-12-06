@@ -6,6 +6,7 @@ No candidate code execution, new generation, training or control integration.
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -118,6 +119,31 @@ def parse_log(text: str) -> dict[str, Any]:
             "completion_observed":completion_observed,"issues":issues}
 
 
+def _metric_issues(text: str, metrics: Any) -> list[str]:
+    if not isinstance(metrics, dict):
+        return ["checkpoint metrics absent"]
+    # The archived logs print four-decimal numeric fields; error is the final
+    # free-text field. Compare every recorded key, not the success flag alone.
+    numeric, sep, diagnostic = text.partition(", error=")
+    fields = {}
+    for item in numeric.split(", "):
+        m = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)=(-?\d+\.\d{4})", item)
+        if not m or m.group(1) in fields:
+            return ["unrecognized or duplicate logged metric"]
+        fields[m.group(1)] = float(m.group(2))
+    expected = {k for k in metrics if k != "error"}
+    issues = []
+    if set(fields) != expected:
+        issues.append("logged metric keys differ from checkpoint")
+    for k,v in fields.items():
+        actual = metrics.get(k)
+        if type(actual) not in (int,float) or not math.isfinite(actual) or abs(v-actual)>0.00005+1e-12:
+            issues.append("logged metric differs: "+k)
+    if (diagnostic if sep else None) != metrics.get("error"):
+        issues.append("recorded diagnostic differs")
+    return issues
+
+
 def reconcile(parsed: dict, programs: list[dict]) -> dict:
     issues=list(parsed["issues"])
     by_id={p["program_id"]:p for p in programs}
@@ -128,6 +154,7 @@ def reconcile(parsed: dict, programs: list[dict]) -> dict:
             issues.append("baseline checkpoint absent or ambiguous")
         else:
             linked.add(p["program_id"])
+            issues.extend("baseline: "+x for x in _metric_issues(baseline["recorded_metrics_text"],p.get("metrics")))
     for a in parsed["attempts"]:
         a["checkpoint_status"]="not_applicable"
         a["recorded_evaluation_status"]=None
@@ -147,16 +174,9 @@ def reconcile(parsed: dict, programs: list[dict]) -> dict:
         a["checkpoint_status"]="matched_identity"
         a["recorded_evaluation_status"]=p.get("evaluation_status")
         a["evaluation_diagnostic"]=p.get("evaluation_diagnostic")
-        # Compare only the explicitly rounded success field and recorded error
-        # against checkpoint metadata; combined-score comparability is not assumed.
-        m=p.get("metrics")
-        text=a["recorded_metrics_text"] or ""
-        success=re.search(r"(?:^|, )runs_successfully=([0-9.]+)(?:,|$)",text)
-        if not isinstance(m,dict) or success is None or type(m.get("runs_successfully")) not in (int,float) or abs(float(success.group(1))-m["runs_successfully"])>0.00005:
-            issues.append(f"evaluation success field not reconciled at iteration {a['iteration']}")
-            a["checkpoint_status"]="conflict"
-        if isinstance(m,dict) and m.get("error") is not None and not text.endswith("error="+str(m["error"])):
-            issues.append(f"recorded diagnostic differs at iteration {a['iteration']}")
+        differences = _metric_issues(a["recorded_metrics_text"] or "", p.get("metrics"))
+        if differences:
+            issues.extend(f"iteration {a['iteration']}: {x}" for x in differences)
             a["checkpoint_status"]="conflict"
     unlinked=sorted(set(by_id)-linked)
     if unlinked:
@@ -184,15 +204,21 @@ def historical_attempts(run: str) -> dict:
                 "attempts":[],"issues":[str(exc)],"log_path":str(rel)}
     inv=inventory(run_filter=run)
     result=reconcile(parsed,inv["programs"])
+    log_sha=hashlib.sha256(raw).hexdigest()
+    sources=inv["evaluator_provenance"].get(run,{}).get("sources",[])
+    if not sources or sources[0].get("sha256")!=log_sha:
+        result["issues"].append("log changed during evidence scan")
+        result["status"]="incomplete_or_conflicting"
     if inv["malformed_artifacts"]:
         result["issues"].append("malformed checkpoint observations")
         result["status"]="incomplete_or_conflicting"
     return {"run":run,"protocol":"historical_math_attempts_v1","source_executed":False,
+            "snapshot_id":inv["snapshot_id"],
             "log_path":str(rel),"log_sha256":hashlib.sha256(raw).hexdigest(),
             "scope":"historical log and checkpoint metadata reconciliation only",
             "limitations":["No program source executed; no historical execution authenticity established.",
                            "Reported iteration duration includes unspecified work; not isolated LLM or evaluator latency.",
                            "Generation failures do not have candidate source or an evaluation score.",
-                           "Checkpoint match establishes identity and selected metadata consistency, not full evaluator equivalence.",
+                           "Checkpoint match establishes identity and rounded logged metric consistency, not evaluator equivalence.",
                            "Token counts are historical reported usage, not independently measured or a cost estimate."],
             **result}

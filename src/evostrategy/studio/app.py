@@ -28,7 +28,7 @@ from evostrategy.studio.historical_attempts import historical_attempts
 from evostrategy.studio.lineage_inventory import (
     get_program as lineage_get_program,
     inventory as lineage_inventory,
-    lineage_graph,
+    lineage_graph, graph_from_inventory, SnapshotChanged,
 )
 from evostrategy.studio.math_discovery import (
     MATH_EXECUTION_HOLD,
@@ -276,6 +276,12 @@ def lineage_inventory_api(
     return lineage_inventory(run_filter=run, eval_filter=evaluation_status)
 
 
+@app.get("/api/lineage/snapshot")
+def lineage_snapshot(run: str | None = None, evaluation_status: str | None = None) -> dict[str, Any]:
+    inv = lineage_inventory(run_filter=run, eval_filter=evaluation_status)
+    return {"inventory": inv, "graph": graph_from_inventory(inv)}
+
+
 @app.get("/api/lineage/graph")
 def lineage_graph_api(
     run: str | None = None, evaluation_status: str | None = None
@@ -292,8 +298,11 @@ def lineage_attempt_history(run: str) -> dict[str, Any]:
 
 
 @app.get("/api/lineage/programs/{program_id}")
-def lineage_program(program_id: str, run: str | None = None) -> dict[str, Any]:
-    data = lineage_get_program(program_id, run=run)
+def lineage_program(program_id: str, run: str | None = None, snapshot_id: str | None = None, snapshot_scope: str | None = None) -> dict[str, Any]:
+    try:
+        data = lineage_get_program(program_id, run=run, snapshot_id=snapshot_id, snapshot_scope=snapshot_scope)
+    except SnapshotChanged as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if data is None:
         raise HTTPException(status_code=404, detail="program not found")
     return data

@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 from evostrategy.studio.structural_diff import compare_source
+from evostrategy.studio.historical_math_evidence import bounded_bytes, strict_json, provenance_inventory, scalar_check, MATH_LOGS
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,11 @@ EVAL_UNKNOWN = "unknown"
 EVAL_NOT_EVALUATED = "not_evaluated"
 
 
-def inventory(*, run_filter: str | None = None, eval_filter: str | None = None) -> dict[str, Any]:
+class SnapshotChanged(ValueError):
+    """Requested observed archive content no longer matches."""
+
+
+def inventory(*, run_filter: str | None = None, eval_filter: str | None = None, _captured: dict | None = None) -> dict[str, Any]:
     """Scan native OpenEvolve checkpoints; dedupe program identities; report conflicts."""
     observations: list[dict[str, Any]] = []
     best_pointers: list[dict[str, Any]] = []
@@ -42,7 +47,7 @@ def inventory(*, run_filter: str | None = None, eval_filter: str | None = None) 
         if run_filter and run.name != run_filter:
             continue
         for prog in sorted(run.glob("checkpoints/checkpoint_*/programs/*.json")):
-            rec = _safe_program_observation(run, prog)
+            rec = _safe_program_observation(run, prog, _captured=_captured)
             if rec.get("malformed"):
                 malformed.append(rec)
             else:
@@ -77,7 +82,16 @@ def inventory(*, run_filter: str | None = None, eval_filter: str | None = None) 
     if eval_filter:
         programs = [p for p in programs if p.get("evaluation_status") == eval_filter]
 
+    provenance = {r.name: provenance_inventory(r.name) for r in RUNS if r.name in MATH_LOGS and r.is_dir() and (not run_filter or r.name == run_filter)}
+    # Bind the unfiltered observed scope, including every observation and known
+    # provenance file. No assertion of an atomic filesystem transaction.
+    manifest = {"run_filter": run_filter or "", "observations": [(o["run"], o["checkpoint"], o["program_id"], o["artifact_sha256"]) for o in observations], "malformed": malformed, "best_pointers": best_pointers, "provenance": provenance}
+    snapshot_id = hashlib.sha256(json.dumps(manifest, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
     return {
+        "snapshot_id": snapshot_id,
+        "snapshot_scope": run_filter or "",
+        "snapshot_semantics": "content identity of observed scan, not an atomic filesystem transaction or authenticity proof",
+        "evaluator_provenance": provenance,
         "workspace": "Program lineage",
         "read_only": True,
         "source_execution": "HOLD — program source is not executed, imported, or compiled for execution",
@@ -114,10 +128,14 @@ def inventory(*, run_filter: str | None = None, eval_filter: str | None = None) 
     }
 
 
-def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | None:
-    """Load a deduplicated program record including source text (untrusted) and analysis."""
-    inv = inventory(run_filter=run)
-    matches = [p for p in inv["programs"] if p.get("program_id") == program_id]
+def get_program(program_id: str, *, run: str | None = None, snapshot_id: str | None = None, snapshot_scope: str | None = None) -> dict[str, Any] | None:
+    """Read detail from the same captured bytes as the observed inventory."""
+    captured: dict = {}
+    scope = (snapshot_scope or None) if snapshot_id is not None else run
+    inv = inventory(run_filter=scope, _captured=captured)
+    if snapshot_id is not None and inv["snapshot_id"] != snapshot_id:
+        raise SnapshotChanged("Archive changed; refresh evidence before selecting a program.")
+    matches = [p for p in inv["programs"] if p.get("program_id") == program_id and (run is None or p.get("run") == run)]
     if len(matches)!=1:
         return None
     match=matches[0]
@@ -126,23 +144,11 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
     source_path = match.get("canonical_source_path")
     code = ""
     raw: dict[str, Any] = {}
-    if source_path and Path(source_path).is_file():
-        try:
-            payload=Path(source_path).read_bytes()
-            if hashlib.sha256(payload).hexdigest()!=match["artifact_sha256"]:
-                return {**match,"load_error":"artifact changed since inventory","source_executed":False}
-            raw = json.loads(payload)
-            if not isinstance(raw, dict):
-                raw = {"_non_object": True}
-            if raw.get("id") != program_id:
-                return {**match,"load_error":"native program identity mismatch","source_executed":False}
-            code = raw.get("code") if isinstance(raw.get("code"), str) else ""
-        except (OSError, json.JSONDecodeError) as e:
-            return {
-                **match,
-                "load_error": str(e),
-                "source_executed": False,
-            }
+    if source_path:
+        raw = captured.get(source_path, {})
+        if raw.get("id") != program_id:
+            return {**match, "load_error": "captured source unavailable or mismatched", "snapshot_id": inv["snapshot_id"], "source_executed": False}
+        code = raw.get("code") if isinstance(raw.get("code"), str) else ""
     structural = structural_analysis(code)
     parent_id = match.get("parent_id")
     parent_code = None
@@ -154,17 +160,14 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
         if parent and (parent.get("conflicts") or match.get("conflicts")):
             parent_diff={"error":"conflicting archive observations; comparison withheld"}
         elif parent and parent.get("canonical_source_path"):
-            try:
-                payload=Path(parent["canonical_source_path"]).read_bytes()
-                if hashlib.sha256(payload).hexdigest()!=parent["artifact_sha256"]:
-                    raise ValueError("parent artifact changed since inventory")
-                pdata = json.loads(payload)
-                parent_code = pdata.get("code") if isinstance(pdata.get("code"), str) else ""
-                parent_diff = _unified_diff_summary(parent_code or "", code)
-                if match.get("run") in ("openevolve_full_rewrite_run","openevolve_diff_run"):
-                    structural_comparison=compare_source(parent_code,code)
-            except (OSError, ValueError):
-                parent_diff = {"error": "parent source unreadable"}
+            pdata = captured.get(parent["canonical_source_path"], {})
+            if pdata.get("id") != parent_id or not isinstance(pdata.get("code"), str) or not isinstance(raw.get("code"), str):
+                parent_diff = {"error": "captured parent or child source unavailable"}
+            else:
+                parent_code = pdata["code"]
+                parent_diff = _unified_diff_summary(parent_code, code)
+                if match.get("run") in MATH_LOGS:
+                    structural_comparison = compare_source(parent_code, code)
         else:
             parent_diff = {"error": "missing_parent", "parent_id": parent_id}
 
@@ -189,6 +192,10 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
     run_name = match.get("run")
     return {
         **match,
+        "snapshot_id": inv["snapshot_id"],
+        "snapshot_scope": inv["snapshot_scope"],
+        "evaluator_provenance": inv["evaluator_provenance"].get(run_name, {"status":"outside_standalone_mathematical_scope"}),
+        "scalar_verification": scalar_check(raw, run_name, conflicting=bool(match.get("conflicts"))),
         "code": code,
         "code_rendering": "text_escaped_by_client — server returns raw string as JSON text; do not eval",
         "source_generation": {
@@ -242,6 +249,10 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
 def lineage_graph(*, run_filter: str | None = None, eval_filter: str | None = None) -> dict[str, Any]:
     """Nodes on the native iteration axis with recorded parent edges only."""
     inv = inventory(run_filter=run_filter, eval_filter=eval_filter)
+    return graph_from_inventory(inv)
+
+
+def graph_from_inventory(inv: dict[str, Any]) -> dict[str, Any]:
     nodes = []
     edges = []
     ids = {(p["run"],p["program_id"]) for p in inv["programs"]}
@@ -269,6 +280,7 @@ def lineage_graph(*, run_filter: str | None = None, eval_filter: str | None = No
                 }
             )
     return {
+        "snapshot_id": inv["snapshot_id"],
         "kind": "openevolve_program_lineage_graph",
         "source_executed": False,
         "nodes": nodes,
@@ -341,11 +353,14 @@ def structural_analysis(code: str) -> dict[str, Any]:
     }
     if not code:
         return out
+    if len(code)>100_000:
+        out["parse_status"]="source_limit"
+        return out
     try:
         tree = ast.parse(code)
-    except SyntaxError as e:
+    except (SyntaxError, ValueError, RecursionError, OverflowError) as e:
         out["parse_status"] = "parse_error"
-        out["parse_error"] = f"{e.msg} (line {e.lineno})"
+        out["parse_error"] = str(e)
         return out
 
     funcs = 0
@@ -439,10 +454,11 @@ def classify_evaluation(metrics: Any) -> dict[str, Any]:
     }
 
 
-def _safe_program_observation(run: Path, path: Path) -> dict[str, Any]:
+def _safe_program_observation(run: Path, path: Path, *, _captured: dict | None = None) -> dict[str, Any]:
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
+        payload = bounded_bytes(path, run)
+        raw = strict_json(payload)
+    except (OSError, ValueError, UnicodeError, RecursionError) as e:
         return {
             "malformed": True,
             "run": run.name,
@@ -477,6 +493,8 @@ def _safe_program_observation(run: Path, path: Path) -> dict[str, Any]:
     if parent is not None and not isinstance(parent, str):
         parent = str(parent)
 
+    if _captured is not None:
+        _captured[str(path)] = raw
     return {
         "kind": "program_observation",
         "malformed": False,
@@ -496,9 +514,10 @@ def _safe_program_observation(run: Path, path: Path) -> dict[str, Any]:
         "diversity": raw.get("diversity"),
         "language": raw.get("language"),
         "changes_description": raw.get("changes_description") or None,
+        "point_artifact_sha256": hashlib.sha256(raw["artifacts_json"].encode()).hexdigest() if isinstance(raw.get("artifacts_json"), str) else None,
         "code_sha256": hashlib.sha256(code_s.encode("utf-8")).hexdigest() if code_s else None,
         "code_length": len(code_s),
-        "artifact_sha256": _sha256_file(path),
+        "artifact_sha256": hashlib.sha256(payload).hexdigest(),
         "source_path": str(path),
         "source_executed": False,
         "structural_preview": structural_analysis(code_s),
@@ -512,8 +531,6 @@ def _dedupe_program(pid: str, obs_list: list[dict[str, Any]]) -> dict[str, Any]:
         vals = set()
         for o in obs_list:
             v = o.get(key)
-            if v is None:
-                continue
             vals.add(json.dumps(v, sort_keys=True, default=str))
         return vals
 
@@ -524,6 +541,7 @@ def _dedupe_program(pid: str, obs_list: list[dict[str, Any]]) -> dict[str, Any]:
         "generation",
         "evaluation_status",
         "metrics",
+        "point_artifact_sha256",
         "complexity",
         "diversity",
     ):
@@ -581,8 +599,9 @@ def _missing_parent_refs(programs: list[dict[str, Any]]) -> list[dict[str, Any]]
 
 def _best_pointer(run: Path, path: Path) -> dict[str, Any]:
     try:
-        info = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as e:
+        payload = bounded_bytes(path, run)
+        info = strict_json(payload)
+    except (OSError, ValueError, UnicodeError, RecursionError) as e:
         return {
             "kind": "best_pointer",
             "run": run.name,
@@ -596,7 +615,7 @@ def _best_pointer(run: Path, path: Path) -> dict[str, Any]:
         "run": run.name,
         "path": str(path),
         "info": info if isinstance(info, dict) else {"_non_object": True, "value": info},
-        "artifact_sha256": _sha256_file(path),
+        "artifact_sha256": hashlib.sha256(payload).hexdigest(),
         "source_executed": False,
     }
 
@@ -604,6 +623,8 @@ def _best_pointer(run: Path, path: Path) -> dict[str, Any]:
 def _unified_diff_summary(a: str, b: str) -> dict[str, Any]:
     import difflib
 
+    if len(a)>100_000 or len(b)>100_000 or max(len(a.splitlines()),len(b.splitlines()))>4000:
+        return {"error":"source exceeds bounded diff limits"}
     lines = list(
         difflib.unified_diff(
             a.splitlines(),
