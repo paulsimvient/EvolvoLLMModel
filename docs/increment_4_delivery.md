@@ -1,7 +1,8 @@
 # Increment 4 — OpenEvolve program lineage delivery
 
 **Branch:** `feature/studio-v06-geospatial`  
-**Prerequisite Increment 3 commit:** `0d5e15b1693077dd99384eb678877619b9ed6ae3`
+**Prerequisite Increment 3 commit:** `0d5e15b1693077dd99384eb678877619b9ed6ae3`  
+**Increment 4 commit:** `f843983828e45564e671aa862f58c58ea8483eb6`
 
 ## Scope delivered
 
