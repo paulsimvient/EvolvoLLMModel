@@ -36,6 +36,8 @@ The numerical reference shares Python RNG semantics with production. Recorded co
 
 ## Studio workspaces
 
+The structural learning laboratory (Program lineage) is the default landing workspace. It presents recorded native ancestry, side-by-side source differences, static syntax outlines and scientific evidence. Other laboratories are secondary and retain independent semantics. The default is the standalone historical mathematical full-rewrite archive; absent evidence is not fabricated. See [interface design](docs/structural_ide_design.md).
+
 | Workspace | Purpose |
 |---|---|
 | Agents | Abstract scalar collective estimation; fixed computational models and matched-condition comparisons |

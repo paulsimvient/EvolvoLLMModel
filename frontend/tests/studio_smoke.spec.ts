@@ -226,15 +226,17 @@ test("program lineage workspace loads artifacts without execution", async ({ pag
   await expect(page.getByRole("heading", { name: "Program lineage", exact: true })).toBeVisible();
   await expect(page.locator(".lineage-workspace .panel.left").getByText(/never executed/i)).toBeVisible();
 
-  const inv = await (await page.request.get("http://127.0.0.1:8765/api/lineage/inventory")).json();
+  const inv = await (await page.request.get("http://127.0.0.1:8765/api/lineage/inventory?run=openevolve_full_rewrite_run")).json();
   expect(inv.source_execution).toMatch(/HOLD/i);
   expect(inv.unique_program_count).toBeGreaterThan(0);
   expect(String(inv.source_execution)).not.toMatch(/executed programs/i);
 
   const pid = inv.programs[0].program_id as string;
   await page.getByRole("button", { name: new RegExp(pid.slice(0, 8)) }).first().click();
-  await expect(page.getByText(/Source \(untrusted text\)/i)).toBeVisible({ timeout: 10000 });
-  await expect(page.getByText(/source_executed": false/i)).toBeVisible();
+  await expect(page.getByTestId("lineage-inspector").getByText("Source (untrusted text)",{exact:true})).toBeVisible({ timeout: 10000 });
+  await expect(page.getByTestId("lineage-inspector")).toContainText("Source executed");
+  const detail=await (await page.request.get("http://127.0.0.1:8765/api/lineage/programs/"+pid+"?run=openevolve_full_rewrite_run")).json();
+  expect(detail.source_executed).toBe(false);
 
   const hold = await page.request.post("http://127.0.0.1:8765/api/math/discover", {
     data: { iterations: 1 },
@@ -250,6 +252,7 @@ test("program lineage workspace loads artifacts without execution", async ({ pag
 
 test("collective game decisions and read-only replay",async({page})=>{
   await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-collective").click();
   await expect(page.getByTestId("collective-round")).toHaveText("0 / 12");
   await page.getByTestId("collective-discuss").click();
   await expect(page.getByTestId("collective-round")).toHaveText("1 / 12");
@@ -290,6 +293,7 @@ test("scientific campaign seal execute inspect and export",async({page})=>{
 
 test("collective diversity models explain actual recorded updates",async({page})=>{
   await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-collective").click();
   await expect(page.getByTestId("collective-round")).toHaveText("0 / 12");
   await page.getByTestId("collective-condition").selectOption("diverse_rules");
   await page.getByRole("button",{name:"New experiment",exact:true}).click();
@@ -339,6 +343,7 @@ test("increment 13 workspace screenshots and analysis surface switching", async 
       fullPage: true,
     });
 
+  await page.getByTestId("nav-collective").click();
   await expect(page.getByTestId("collective-workspace")).toBeVisible();
   await shot("agents");
 
@@ -418,4 +423,26 @@ test("historical mathematical attempts include missing candidate records",async(
   await expect(page.getByTestId("historical-attempt").first()).toContainText("No candidate generated");
   await expect(page.getByRole("button",{name:"Inspect recorded source",exact:true})).toHaveCount(0);
   await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14b_attempts_screenshot.png"),fullPage:true});
+});
+
+
+test("structural IDE opens actual archived code on startup",async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto("http://127.0.0.1:8765/");
+  await expect(page.getByTestId("structural-ide")).toBeVisible();
+  await expect(page.getByTestId("ide-ancestry-node")).toHaveCount(4);
+  await expect(page.getByTestId("structural-comparison")).toBeVisible();
+  await expect(page.getByTestId("structural-performance")).toContainText("not_comparable");
+  await expect(page.getByTestId("ide-evidence")).toContainText("failed");
+  await page.getByTestId("lineage-ast-tab").click();
+  await expect(page.getByTestId("ide-ast").locator(".structural-trees")).toBeVisible();
+  await page.getByTestId("lineage-source-tab").click();
+  await page.getByLabel("Changes only").check();
+  await expect(page.getByTestId("structural-diff-row").first()).toBeVisible();
+  await page.getByTestId("ide-evidence-provenance").click();
+  await expect(page.getByTestId("ide-evidence")).toContainText("Source SHA-256");
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14_ide_desktop_screenshot.png"),fullPage:true});
+  await page.setViewportSize({width:980,height:800});
+  await expect(page.getByTestId("lineage-inspector")).toBeVisible();
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14_ide_narrow_screenshot.png"),fullPage:true});
 });

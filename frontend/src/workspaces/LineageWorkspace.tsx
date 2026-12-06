@@ -1,328 +1,144 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ExperimentNarrative } from "../components/SciSection";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ExperimentNarrative, SciRow, SciSection } from "../components/SciSection";
 import { HistoricalAttempts } from "./HistoricalAttempts";
 
-type ProgramSummary = {
-  program_id: string;
-  run?: string;
-  parent_id?: string | null;
-  iteration_found?: number;
-  evaluation_status?: string;
-  checkpoint_membership?: Array<{ checkpoint: string }>;
-  code_sha256?: string;
-  conflicts?: string[] | null;
-  failed_evaluation?: boolean;
+type Program = {
+  program_id:string;run:string;parent_id?:string|null;iteration_found?:number;generation?:number;
+  evaluation_status?:string;checkpoint_membership?:{checkpoint:string;artifact_sha256:string}[];
+  code_sha256?:string;conflicts?:string[]|null;failed_evaluation?:boolean;metrics?:Record<string,unknown>;
 };
+type Outline={nodes:{depth:number;label:string;line:number|null}[];truncated:boolean};
+type Comparison={status:string;classification?:string;note?:string;reason?:string;rows?:{kind:string;parent_line:number|null;child_line:number|null;parent_text:string|null;child_text:string|null}[];rows_truncated?:boolean;parent_outline?:Outline;child_outline?:Outline;node_type_changes?:{node_type:string;parent_count:number;child_count:number}[]};
+type Detail=Program&{code?:string;load_error?:string;parse_status?:string;artifact_sha256?:string;source_executed?:boolean;structural_comparison?:Comparison|null;parent_source_diff?:{diff?:string;error?:string};recorded_objective_improvement?:{status:string;evidence?:string;note?:string};independent_validation_status?:{status:string;note?:string};evaluation_history?:{checkpoint?:string;evaluation_status?:string;metrics?:Record<string,unknown>;diagnostic?:unknown}[];structural_analysis?:Record<string,unknown>};
+type Edge={run?:string;parent_id:string;child_id:string;relationship:string;parent_present:boolean};
+type Graph={edges:Edge[];missing_parents:{run?:string;program_id:string;parent_id:string}[]};
+type Inventory={programs:Program[];available_runs:string[];unique_program_count:number;observation_count:number;repeated_checkpoint_membership_count:number;conflicts:unknown[];malformed_artifacts:unknown[];source_execution:string};
+const key=(p:Program)=>p.run+"/"+p.program_id;
+const DEFAULT_RUN="openevolve_full_rewrite_run";
+const classify:Record<string,string>={identical_source:"Identical source",same_parsed_ast:"Same parsed AST (text differs)",numeric_literal_only_ast_difference:"Numeric literal differences only",other_ast_difference:"Other syntactic structure changes",parse_unavailable:"AST parse unavailable"};
+const runName=(s:string)=>s==="openevolve_full_rewrite_run"?"Mathematics · full rewrite":s==="openevolve_diff_run"?"Mathematics · diff-based":s;
+const display=(v:unknown)=>v==null?"Unavailable":typeof v==="object"?JSON.stringify(v):String(v);
+const clean=(s:string)=>s.replace(/\u0000/g,"");
 
-type ProgramDetail = ProgramSummary & {
-  code?: string;
-  structural_analysis?: Record<string, unknown>;
-  parent_source_diff?: { diff?: string; identical?: boolean; error?: string };
-  structural_comparison?: { status:string; classification?:string; note?:string; reason?:string; rows?: {kind:string;parent_line:number|null;child_line:number|null;parent_text:string|null;child_text:string|null}[];rows_truncated?:boolean;parent_outline?:Outline;child_outline?:Outline;node_type_changes?:{node_type:string;parent_count:number;child_count:number}[] };
-  recorded_objective_improvement?: {status:string;evidence?:string;note?:string};
-  load_error?:string;
-  descendants?: string[];
-  evaluation_history?: unknown[];
-  artifact_sha256?: string;
-  complexity?: number;
-  diversity?: number;
-  structural_vs_native_note?: string;
-  source_executed?: boolean;
-  native_openevolve_complexity?: number;
-  native_openevolve_diversity?: number;
-};
-
-type Outline = {nodes:{depth:number;label:string;line:number|null}[];truncated:boolean};
-const identity=(p:ProgramSummary)=>String(p.run)+" / "+p.program_id;
-const classifications:Record<string,string>={identical_source:"Identical source",same_parsed_ast:"Same parsed AST (text differs)",numeric_literal_only_ast_difference:"Numeric literal differences only",other_ast_difference:"Other syntactic structure changes",parse_unavailable:"AST parse unavailable"};
-
-type Graph = {
-  nodes: Array<{
-    program_id: string;
-    iteration_found?: number;
-    evaluation_status?: string;
-    run?: string;
-  }>;
-  edges: Array<{
-    run?: string;
-    parent_id: string;
-    child_id: string;
-    relationship: string;
-    parent_present: boolean;
-  }>;
-  missing_parents: Array<{ program_id: string; parent_id: string;run?:string }>;
-};
-
-function escapeText(s: string): string {
-  // Render as text content via React (no HTML injection). Still escape for <pre> clarity.
-  return s.replace(/\u0000/g, "");
+function Ancestry({programs,graph,selected,onSelect}:{programs:Program[];graph:Graph|null;selected:Detail|null;onSelect:(p:Program)=>void}){
+ const lanes=useMemo(()=>{
+  const runs=[...new Set(programs.map(p=>p.run))];
+  return runs.map(run=>{
+    const members=programs.filter(p=>p.run===run);
+    const its=[...new Set(members.map(p=>p.iteration_found??-1))].sort((a,b)=>a-b);
+    const pos=new Map<string,{x:number;y:number;p:Program}>();
+    let maxRows=1;
+    its.forEach((it,i)=>{const group=members.filter(p=>(p.iteration_found??-1)===it);maxRows=Math.max(maxRows,group.length);group.forEach((p,j)=>pos.set(p.program_id,{x:100+i*164,y:44+j*45,p}));});
+    return {run,its,pos,width:Math.max(420,its.length*164+60),height:58+maxRows*45};
+  });
+ },[programs]);
+ return <div className="ide-ancestry" data-testid="ide-ancestry">
+  <div className="ide-section-title"><strong>Recorded ancestry</strong><span>Native iteration · select a program · no inferred links</span></div>
+  {!lanes.length&&<p className="hint">No matching archived programs.</p>}
+  {lanes.map(l=><div className="ide-lane" key={l.run}><small>{runName(l.run)}</small>
+   <svg viewBox={"0 0 "+l.width+" "+l.height} width={l.width} height={l.height} aria-label={"Recorded ancestry for "+l.run}>
+    {l.its.map((it,i)=><text key={it} x={100+i*164} y={13} textAnchor="middle" className="ide-graph-label">Iteration {it===-1?"unknown":it}</text>)}
+    {(graph?.edges||[]).filter(e=>e.run===l.run&&e.relationship==="recorded").map(e=>{const a=l.pos.get(e.parent_id),b=l.pos.get(e.child_id);if(!a||!b)return null;return <path key={e.parent_id+"/"+e.child_id} d={"M"+(a.x+57)+" "+a.y+" C"+(a.x+85)+" "+a.y+" "+(b.x-85)+" "+b.y+" "+(b.x-57)+" "+b.y} className="ide-graph-edge"/>;})}
+    {[...l.pos.values()].map(({p,x,y})=>{const active=selected&&key(selected)===key(p);const status=p.evaluation_status||"unknown";const edge=graph?.edges.find(e=>e.run===p.run&&e.child_id===p.program_id);return <g key={key(p)} role="button" tabIndex={0} aria-label={"Inspect "+p.program_id+" "+status} aria-pressed={!!active} onClick={()=>onSelect(p)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSelect(p);}}} data-testid="ide-ancestry-node" className={"ide-graph-node "+status+(active?" selected":"")}>
+     <rect x={x-57} y={y-16} width="114" height="33" rx="4"/>
+     <text x={x} y={y-2} textAnchor="middle">{p.program_id.slice(0,8)}</text><text x={x} y={y+10} textAnchor="middle" className="ide-graph-status">{edge?.relationship==="missing_parent"?"missing parent":edge?.relationship==="parent_filtered"?"parent filtered":status}</text>
+    </g>;})}
+   </svg>
+  </div>)}
+ </div>;
 }
 
-export function LineageWorkspace() {
-  const [programs, setPrograms] = useState<ProgramSummary[]>([]);
-  const [graph, setGraph] = useState<Graph | null>(null);
-  const [selected, setSelected] = useState<ProgramDetail | null>(null);
-  const [runFilter, setRunFilter] = useState("");
-  const [evalFilter, setEvalFilter] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [meta, setMeta] = useState<Record<string, unknown> | null>(null);
-  const [availableRuns,setAvailableRuns]=useState<string[]>([]);
-  const [centerView,setCenterView]=useState<"source"|"attempts">("source");
-  const listRequest=useRef<AbortController|null>(null);
-  const detailRequest=useRef<AbortController|null>(null);
+function SourceComparison({d}:{d:Detail}){
+ const c=d.structural_comparison;
+ const [changedOnly,setChangedOnly]=useState(false);
+ useEffect(()=>setChangedOnly(false),[d.run,d.program_id]);
+ if(d.load_error)return <p role="alert">{d.load_error}</p>;
+ if(!c)return <><h3>Source (untrusted text)</h3>{d.parent_source_diff?.error&&<p className="hint">{d.parent_source_diff.error}</p>}{d.parent_source_diff?.diff?<pre className="source-view">{clean(d.parent_source_diff.diff)}</pre>:<pre className="source-view">{clean(d.code||"")||"Source unavailable"}</pre>}</>;
+ const rows=c.rows||[];
+ return <section className="structural-diff ide-code" data-testid="structural-comparison">
+  <div className="ide-section-title"><strong>Recorded parent / child source changes</strong><span>{rows.filter(r=>r.kind!=="equal").length} changed display rows{c.rows_truncated?" (bounded)":""}</span></div>
+  <div className="ide-diff-toolbar"><span data-testid="structural-classification">{classify[c.classification||""]||c.reason||"Comparison unavailable"}</span><label><input type="checkbox" checked={changedOnly} onChange={e=>setChangedOnly(e.target.checked)}/> Changes only</label></div>
+  <div className="structural-diff-scroll"><table><colgroup><col className="ide-ln"/><col/><col className="ide-ln"/><col/></colgroup><thead><tr><th colSpan={2}>Parent · {d.parent_id?.slice(0,8)||"—"}</th><th colSpan={2}>Child · {d.program_id.slice(0,8)}</th></tr></thead><tbody>{rows.filter(r=>!changedOnly||r.kind!=="equal").map((r,i)=><tr key={i} data-testid="structural-diff-row"><td className="line-number">{r.parent_line??""}</td><td className={r.kind==="equal"||r.parent_text===null?"":"structural-removed"}><code>{r.parent_text??""}</code></td><td className="line-number">{r.child_line??""}</td><td className={r.kind==="equal"||r.child_text===null?"":"structural-added"}><code>{r.child_text??""}</code></td></tr>)}</tbody></table></div>
+  {!rows.length&&<p className="hint">No comparison rows available.</p>}
+  {c.rows_truncated&&<p className="hint">Comparison truncated; see archived source in inspector.</p>}
+  <p data-testid="structural-performance" className="hint">Performance evidence: {d.recorded_objective_improvement?.status||"unknown"}. {d.recorded_objective_improvement?.note}</p>
+  <p className="hint">{c.note}</p>
+  {c.parent_outline&&c.child_outline&&<details><summary>Static syntax trees (bounded outline)</summary><Trees comparison={c}/></details>}
+ </section>;
+}
+function Trees({comparison:c}:{comparison:Comparison}){
+ return <div className="structural-trees">{[c.parent_outline,c.child_outline].map((o,i)=><div key={i}><h4>{i===0?"Parent":"Child"}</h4>{o?.nodes.map((n,j)=><div className="mono" key={j} style={{paddingLeft:Math.min(n.depth,16)*8}}>{n.label} {n.line==null?"":"· L"+n.line}</div>)}{o?.truncated&&<p>Outline truncated</p>}</div>)}</div>;
+}
 
-  const refresh = async () => {
-    listRequest.current?.abort();detailRequest.current?.abort();
-    const c=new AbortController();listRequest.current=c;
-    setSelected(null);setError(null);
-    const q = new URLSearchParams();
-    if (runFilter) q.set("run", runFilter);
-    if (evalFilter) q.set("evaluation_status", evalFilter);
-    const qs = q.toString() ? `?${q}` : "";
-    try {
-      const [invR, graphR] = await Promise.all([
-        fetch(`/api/lineage/inventory${qs}`,{signal:c.signal}),
-        fetch(`/api/lineage/graph${qs}`,{signal:c.signal}),
-      ]);
-      if(!invR.ok||!graphR.ok)throw new Error("Archive request failed");
-      const inv = await invR.json();
-      const g = await graphR.json();
-      if(c.signal.aborted)return;
-      setAvailableRuns(inv.available_runs||[]);
-      setPrograms(inv.programs || []);
-      setMeta({
-        unique_program_count: inv.unique_program_count,
-        observation_count: inv.observation_count,
-        repeated_checkpoint_membership_count: inv.repeated_checkpoint_membership_count,
-        missing_parents: inv.missing_parents,
-        conflicts: inv.conflicts,
-        source_execution: inv.source_execution,
-        runs_scanned: inv.runs_scanned,
-      });
-      setGraph(g);
-    } catch (e) {
-      if(!c.signal.aborted)setError(String(e));
-    }
-  };
-
-  useEffect(() => {
-    void refresh();
-    return ()=>{listRequest.current?.abort();detailRequest.current?.abort();};
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadProgram = async (p: ProgramSummary) => {
-    setCenterView("source");
-    detailRequest.current?.abort();
-    const c=new AbortController();detailRequest.current=c;
-    setSelected(null);setError(null);
-    try{
-      const r=await fetch("/api/lineage/programs/"+encodeURIComponent(p.program_id)+"?run="+encodeURIComponent(p.run||""),{signal:c.signal});
-      if(!r.ok)throw new Error("Program not available");
-      const d=await r.json() as ProgramDetail;
-      if(!c.signal.aborted){if(identity(d)!==identity(p))throw new Error("Program identity mismatch");setSelected(d);}
-    }catch(e){if(!c.signal.aborted)setError(String(e));}
-  };
-
-  const byIteration = useMemo(() => {
-    const map = new Map<number, ProgramSummary[]>();
-    for (const p of programs) {
-      const it = typeof p.iteration_found === "number" ? p.iteration_found : -1;
-      if (!map.has(it)) map.set(it, []);
-      map.get(it)!.push(p);
-    }
-    return [...map.entries()].sort((a, b) => a[0] - b[0]);
-  }, [programs]);
-
-  return (
-    <div className="workspace-stack">
-      <ExperimentNarrative
-        question="What recorded structural and evaluation changes occurred across historical executable program artifacts?"
-        computing="Nothing — Studio inspects inert archived OpenEvolve JSON/source text under HOLD."
-        observe="Native ancestry, source diffs, structural measurements, evaluation status, and provenance."
-        supports="Checkpoint membership, recorded metrics, and parse-time structure for a single benchmark family at a time."
-        unknown="Independent validation; ranking across incompatible objectives; any execution of archived code."
-      />
-    <div className="lineage-workspace">
-      <aside className="panel left">
-        <h2>Program lineage</h2>
-        <p className="hint">
-          Native OpenEvolve checkpoint artifacts. Source is untrusted text — never executed.
-          Independent from World and Evolution clocks.
-        </p>
-        <label className="field">
-          Run filter
-          <select value={runFilter} onChange={(e) => setRunFilter(e.target.value)}>
-            <option value="">all scanned runs</option>
-            {availableRuns.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Evaluation status
-          <select value={evalFilter} onChange={(e) => setEvalFilter(e.target.value)}>
-            <option value="">all</option>
-            <option value="successful">successful</option>
-            <option value="failed">failed</option>
-            <option value="partial">partial</option>
-            <option value="unknown">unknown</option>
-            <option value="not_evaluated">not_evaluated</option>
-          </select>
-        </label>
-        <div className="btn-row">
-          <button type="button" onClick={() => void refresh()}>
-            Apply filters
-          </button>
-        </div>
-        {error && <div className="error-banner">{error}</div>}
-        <pre className="mini">{JSON.stringify(meta, null, 2)}</pre>
-        <h3>Programs</h3>
-        <ul className="evo-list">
-          {programs.map((p) => (
-            <li key={identity(p)}>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => void loadProgram(p)}
-              >
-                {p.program_id.slice(0, 8)}… · {p.evaluation_status}
-                 <span className="hint"> · {p.run}</span>
-              </button>
-              <span className="mono hint">
-                iter={p.iteration_found ?? "—"} · ckpts=
-                {p.checkpoint_membership?.length ?? 0}
-                {p.conflicts ? " · CONFLICT" : ""}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </aside>
-
-      <section className="lineage-main">
-        <nav className="analysis-surface-nav lineage-center-nav" aria-label="Lineage research views">
-          <button type="button" className={centerView==="source"?"active":"secondary"} data-testid="lineage-source-tab" onClick={()=>setCenterView("source")}>Program changes</button>
-          <button type="button" className={centerView==="attempts"?"active":"secondary"} data-testid="lineage-attempts-tab" onClick={()=>setCenterView("attempts")}>Historical attempts</button>
-        </nav>
-        {centerView==="attempts" ? <HistoricalAttempts onSelect={(run,program_id)=>void loadProgram({run,program_id})}/> : <>
-        <h3>Lineage (iteration axis)</h3>
-        <div className="lineage-graph">
-          {byIteration.map(([iter, nodes]) => (
-            <div key={iter} style={{ marginBottom: "0.75rem" }}>
-              <div className="hint mono">iteration_found = {iter}</div>
-              <div>
-                {nodes.map((n) => (
-                  <button
-                    key={identity(n)}
-                    type="button"
-                    className={[
-                      "lineage-node",
-                      selected && identity(selected)===identity(n) ? "selected" : "",
-                      n.failed_evaluation ? "failed" : "",
-                      n.parent_id &&
-                      graph?.missing_parents?.some((m) => m.program_id === n.program_id && m.run===n.run)
-                        ? "missing-parent"
-                        : "",
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                    onClick={() => void loadProgram(n)}
-                  >
-                    <span className="mono">{n.program_id.slice(0, 12)}…</span>
-                    <span>{n.evaluation_status}</span>
-                    <span className="hint">
-                      parent:{" "}
-                      {n.parent_id
-                        ? graph?.edges?.find((e) => e.child_id === n.program_id && e.run===n.run)?.relationship==="missing_parent"
-                          ? "MISSING "+n.parent_id.slice(0,8)+"…"
-                          : n.parent_id.slice(0,8)+"…"+(graph?.edges?.find(e=>e.child_id===n.program_id&&e.run===n.run)?.relationship==="parent_filtered"?" (filtered)":"")
-                        : "root"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-          {programs.length === 0 && <p className="hint">No programs match filters.</p>}
-        </div>
-        {selected?.structural_comparison && <section className="structural-diff" data-testid="structural-comparison">
-          <h3>Recorded parent / child source changes</h3>
-          <p data-testid="structural-classification">{classifications[selected.structural_comparison.classification||""]||selected.structural_comparison.reason||"Comparison unavailable"}</p>
-          <p className="hint">{selected.structural_comparison.note}</p>
-          <p data-testid="structural-performance">Performance evidence: {selected.recorded_objective_improvement?.status||"unknown"}. {selected.recorded_objective_improvement?.note}</p>
-          <div className="structural-diff-scroll"><table><thead><tr><th colSpan={2}>Recorded parent</th><th colSpan={2}>Recorded child</th></tr></thead><tbody>{selected.structural_comparison.rows?.map((r,i)=><tr key={i} data-testid="structural-diff-row" className={r.kind==="equal"?"": "structural-changed"}><td className="line-number">{r.parent_line??""}</td><td className={r.kind==="equal"||r.parent_text===null?"":"structural-removed"}><code>{r.parent_text??""}</code></td><td className="line-number">{r.child_line??""}</td><td className={r.kind==="equal"||r.child_text===null?"":"structural-added"}><code>{r.child_text??""}</code></td></tr>)}</tbody></table></div>
-          {selected.structural_comparison.rows_truncated&&<p>Source comparison truncated; original source remains available.</p>}
-          {selected.structural_comparison.node_type_changes&&<details><summary>AST node-type count changes</summary><table><thead><tr><th>Syntax node</th><th>Parent</th><th>Child</th></tr></thead><tbody>{selected.structural_comparison.node_type_changes.map(n=><tr key={n.node_type}><td>{n.node_type}</td><td>{n.parent_count}</td><td>{n.child_count}</td></tr>)}</tbody></table></details>}
-          {selected.structural_comparison.parent_outline&&selected.structural_comparison.child_outline&&<details><summary>Static syntax trees (bounded outline)</summary><div className="structural-trees">{[selected.structural_comparison.parent_outline,selected.structural_comparison.child_outline].map((o,i)=><div key={i}><h4>{i===0?"Parent":"Child"}</h4>{o.nodes.map((n,j)=><div className="mono" key={j} style={{paddingLeft:Math.min(n.depth,16)*8}}>{n.label} {n.line===null?"":"· L"+n.line}</div>)}{o.truncated&&<p>Outline truncated</p>}</div>)}</div></details>}
-        </section>}
-        {selected?.parent_source_diff?.diff && !selected.structural_comparison && (
-          <>
-            <h3>Parent → child source diff</h3>
-            <pre className="source-view">{escapeText(selected.parent_source_diff.diff)}</pre>
-          </>
-        )}
-        {selected?.parent_source_diff?.error && (
-          <p className="hint">Diff: {selected.parent_source_diff.error}</p>
-        )}
-        </>}
-      </section>
-
-      <aside className="panel right">
-        <h2>Model inspector</h2>
-        {!selected && <p className="hint">Select a program.</p>}
-        {selected?.load_error&&<p role="alert">{selected.load_error}</p>}
-        {selected && (
-          <>
-            <pre className="mini" data-testid="lineage-inspector">
-              {JSON.stringify(
-                {
-                  program_id: selected.program_id,
-                  run: selected.run,
-                  parent_id: selected.parent_id,
-                  descendants: selected.descendants,
-                  source_generation: (selected as ProgramDetail & { source_generation?: unknown })
-                    .source_generation,
-                  parse_status: (selected as ProgramDetail & { parse_status?: string }).parse_status,
-                  recorded_execution_status: (
-                    selected as ProgramDetail & { recorded_execution_status?: unknown }
-                  ).recorded_execution_status,
-                  recorded_evaluation_status:
-                    (selected as ProgramDetail & { recorded_evaluation_status?: string })
-                      .recorded_evaluation_status || selected.evaluation_status,
-                  recorded_objective_improvement: (
-                    selected as ProgramDetail & { recorded_objective_improvement?: unknown }
-                  ).recorded_objective_improvement,
-                  independent_validation_status: (
-                    selected as ProgramDetail & { independent_validation_status?: unknown }
-                  ).independent_validation_status,
-                  benchmark_separation: (
-                    selected as ProgramDetail & { benchmark_separation?: unknown }
-                  ).benchmark_separation,
-                  evaluation_history: selected.evaluation_history,
-                  checkpoint_membership: selected.checkpoint_membership,
-                  code_sha256: selected.code_sha256,
-                  artifact_sha256: selected.artifact_sha256,
-                  conflicts: selected.conflicts,
-                  native_openevolve_complexity:
-                    selected.complexity ?? selected.native_openevolve_complexity,
-                  native_openevolve_diversity:
-                    selected.diversity ?? selected.native_openevolve_diversity,
-                  structural_analysis: selected.structural_analysis,
-                  note: selected.structural_vs_native_note,
-                  source_executed: selected.source_executed,
-                },
-                null,
-                2,
-              )}
-            </pre>
-            <h3>Source (untrusted text)</h3>
-            <pre className="source-view">{escapeText(selected.code || "")}</pre>
-          </>
-        )}
-      </aside>
-    </div>
-    </div>
-  );
+export function LineageWorkspace(){
+ const [programs,setPrograms]=useState<Program[]>([]);
+ const [graph,setGraph]=useState<Graph|null>(null);
+ const [selected,setSelected]=useState<Detail|null>(null);
+ const [runFilter,setRunFilter]=useState(DEFAULT_RUN);
+ const [evalFilter,setEvalFilter]=useState("");
+ const [meta,setMeta]=useState<Inventory|null>(null);
+ const [error,setError]=useState("");
+ const [loading,setLoading]=useState(true);
+ const [detailLoading,setDetailLoading]=useState(false);
+ const [view,setView]=useState<"source"|"ast"|"attempts">("source");
+ const [evidence,setEvidence]=useState<"evaluation"|"provenance"|"structure">("evaluation");
+ const [left,setLeft]=useState(235),[right,setRight]=useState(255);
+ const listRequest=useRef<AbortController|null>(null),detailRequest=useRef<AbortController|null>(null);
+ async function loadProgram(p:Program){
+   detailRequest.current?.abort();const c=new AbortController();detailRequest.current=c;
+   setSelected(null);setDetailLoading(true);setView("source");setError("");
+   try{const r=await fetch("/api/lineage/programs/"+encodeURIComponent(p.program_id)+"?run="+encodeURIComponent(p.run),{signal:c.signal});if(!r.ok)throw new Error("Program not available");const d=await r.json() as Detail;if(!c.signal.aborted){if(key(d)!==key(p))throw new Error("Program identity mismatch");setSelected(d);}}
+   catch(e){if(!c.signal.aborted)setError(String(e));}
+   finally{if(!c.signal.aborted)setDetailLoading(false);}
+ }
+ async function refresh(){
+   listRequest.current?.abort();detailRequest.current?.abort();const c=new AbortController();listRequest.current=c;
+   setSelected(null);setPrograms([]);setGraph(null);setLoading(true);setDetailLoading(false);setError("");
+   const q=new URLSearchParams();if(runFilter)q.set("run",runFilter);if(evalFilter)q.set("evaluation_status",evalFilter);
+   try{const [a,b]=await Promise.all([fetch("/api/lineage/inventory?"+q,{signal:c.signal}),fetch("/api/lineage/graph?"+q,{signal:c.signal})]);if(!a.ok||!b.ok)throw new Error("Archive request failed");const inv=await a.json() as Inventory;const g=await b.json() as Graph;if(c.signal.aborted)return;setMeta(inv);setPrograms(inv.programs);setGraph(g);
+     const sorted=[...inv.programs].sort((p,q)=>(p.iteration_found??Infinity)-(q.iteration_found??Infinity)||key(p).localeCompare(key(q)));
+     const first=sorted.find(p=>p.run===DEFAULT_RUN&&p.parent_id&&!p.conflicts)||sorted[0];if(first)void loadProgram(first);
+   }catch(e){if(!c.signal.aborted)setError(String(e));}
+   finally{if(!c.signal.aborted)setLoading(false);}
+ }
+ useEffect(()=>{void refresh();return()=>{listRequest.current?.abort();detailRequest.current?.abort();};},[]);
+ const c=selected?.structural_comparison;
+ return <div className="workspace-stack structural-ide" data-testid="structural-ide">
+  <div className="ide-intro"><div><h1>Structural learning laboratory</h1><p>Observe how computational programs change. Recorded evaluation is not proof of learning.</p></div><span className="chip warn">READ ONLY · HOLD</span><details><summary>Research scope</summary><ExperimentNarrative question="What recorded structural and evaluation changes occurred across historical executable program artifacts?" computing="Static inspection only; no archived code execution." observe="Native ancestry, source differences, and recorded evidence." supports="Historical observations within each benchmark." unknown="Independent evaluation validity and successful structural learning."/></details></div>
+  <div className="lineage-workspace ide-grid" style={{"--ide-left":left+"px","--ide-right":right+"px"} as CSSProperties}>
+   <Ancestry programs={programs} graph={graph} selected={selected} onSelect={p=>void loadProgram(p)}/>
+   <aside className="panel left ide-explorer">
+    <h2>Program lineage</h2><p className="hint">Archived source is never executed.</p>
+    <label className="field">Run filter<select value={runFilter} onChange={e=>setRunFilter(e.target.value)}><option value="">All archived runs</option>{(meta?.available_runs||[DEFAULT_RUN]).map(r=><option key={r} value={r}>{runName(r)}</option>)}</select></label>
+    <label className="field">Evaluation status<select value={evalFilter} onChange={e=>setEvalFilter(e.target.value)}>{["","successful","failed","partial","unknown","not_evaluated"].map(s=><option key={s} value={s}>{s||"All"}</option>)}</select></label>
+    <button onClick={()=>void refresh()}>Apply filters</button>
+    {error&&<p role="alert" className="error-banner">{error}</p>}
+    {loading&&<p className="hint">Reading archive…</p>}
+    <div className="ide-counts"><strong>{programs.length}</strong> shown · {meta?.unique_program_count??"—"} unique in scope</div>
+    <ul className="evo-list">{programs.map(p=><li key={key(p)}><button type="button" className={"secondary ide-program "+(selected&&key(selected)===key(p)?"selected":"")} onClick={()=>void loadProgram(p)}><strong>{p.program_id.slice(0,8)}…</strong><small>Iteration {p.iteration_found??"—"} · {p.evaluation_status}</small><small>{runName(p.run)}</small>{p.conflicts&&<small>Conflicting evidence</small>}</button></li>)}</ul>
+    <details><summary>Archive counts and layout</summary><p>Observations: {meta?.observation_count??"—"} · repeated identities: {meta?.repeated_checkpoint_membership_count??"—"}</p><label>Explorer width<input type="range" min="180" max="300" value={left} onChange={e=>setLeft(Number(e.target.value))}/></label><label>Inspector width<input type="range" min="200" max="340" value={right} onChange={e=>setRight(Number(e.target.value))}/></label></details>
+   </aside>
+   <section className="lineage-main ide-editor">
+    <nav className="analysis-surface-nav lineage-center-nav" aria-label="Lineage research views">
+      <button type="button" className={view==="source"?"active":"secondary"} data-testid="lineage-source-tab" onClick={()=>setView("source")}>Program changes</button>
+      <button type="button" className={view==="ast"?"active":"secondary"} data-testid="lineage-ast-tab" onClick={()=>setView("ast")}>Syntax structure</button>
+      <button type="button" className={view==="attempts"?"active":"secondary"} data-testid="lineage-attempts-tab" onClick={()=>setView("attempts")}>Historical attempts</button>
+    </nav>
+    {view==="attempts"?<HistoricalAttempts onSelect={(run,program_id)=>void loadProgram({run,program_id})}/>:detailLoading?<p>Reading recorded source…</p>:!selected?<p className="hint">Select an archived program. No generated source is executed.</p>:view==="source"?<SourceComparison key={key(selected)} d={selected}/>:<section data-testid="ide-ast"><h3>Static syntax structure</h3><p className="hint">Parsed syntax, not semantic equivalence or a measure of intelligence.</p>{c?.parent_outline&&c.child_outline?<Trees comparison={c}/>:<p>Parent/child AST evidence unavailable.</p>}{c?.node_type_changes&&<table><thead><tr><th>Node type</th><th>Parent</th><th>Child</th></tr></thead><tbody>{c.node_type_changes.map(n=><tr key={n.node_type}><td>{n.node_type}</td><td>{n.parent_count}</td><td>{n.child_count}</td></tr>)}</tbody></table>}</section>}
+   </section>
+   <aside className="panel right ide-inspector" data-testid="lineage-inspector"><h2>Scientific inspector</h2>
+    {!selected?<p className="hint">No selected program.</p>:<>
+      <SciSection title="Program identity"><SciRow label="Program" value={selected.program_id} mono/><SciRow label="Parent" value={selected.parent_id??"Root / no recorded parent"} mono/><SciRow label="Native iteration" value={selected.iteration_found}/><SciRow label="Generation" value={selected.generation}/><SciRow label="Run" value={runName(selected.run)}/></SciSection>
+      <SciSection title="Scientific status"><SciRow label="Structure" value={classify[c?.classification||""]||"Comparison unavailable"}/><SciRow label="Parse" value={selected.parse_status}/><SciRow label="Recorded evaluation" value={selected.evaluation_status}/><SciRow label="Performance evidence" value={selected.recorded_objective_improvement?.status}/><SciRow label="Independent validation" value={selected.independent_validation_status?.status}/><SciRow label="Source executed" value={selected.source_executed===false?"No": "Unconfirmed"}/></SciSection>
+      {selected.conflicts&&<p role="alert">Conflicting archive observations: {selected.conflicts.join(", ")}</p>}
+      <details><summary>Source (untrusted text)</summary><pre className="source-view">{clean(selected.code||"")||"Unavailable"}</pre></details>
+      <details><summary>Raw evidence metadata</summary><pre className="mini">{JSON.stringify({program_id:selected.program_id,run:selected.run,source_executed:selected.source_executed,code_sha256:selected.code_sha256,artifact_sha256:selected.artifact_sha256,structural_analysis:selected.structural_analysis},null,2)}</pre></details>
+    </>}
+   </aside>
+   <section className="ide-evidence" data-testid="ide-evidence">
+    <nav className="analysis-surface-nav" aria-label="Scientific evidence views">{(["evaluation","provenance","structure"] as const).map(v=><button key={v} className={evidence===v?"active":"secondary"} data-testid={"ide-evidence-"+v} onClick={()=>setEvidence(v)}>{v==="evaluation"?"Recorded evaluation":v==="provenance"?"Provenance":"Structural measurements"}</button>)}</nav>
+    {!selected?<p className="hint">Select a program to examine recorded evidence.</p>:evidence==="evaluation"?<div className="ide-evidence-content"><div><strong>{selected.evaluation_status||"Unknown"}</strong><p className="hint">{selected.recorded_objective_improvement?.note||"No comparable improvement established."}</p></div><div><strong>Recorded metrics</strong>{Object.entries(selected.metrics||{}).map(([k,v])=><div key={k} className="ide-metric"><span>{k}</span><span>{display(v)}</span></div>)}{!Object.keys(selected.metrics||{}).length&&<p>Unavailable</p>}</div><div><strong>Checkpoint observations</strong><p>{selected.checkpoint_membership?.length??0} recorded memberships</p><p className="hint">Repeated membership is not a new learning event.</p></div></div>:evidence==="provenance"?<div className="ide-evidence-content"><div><strong>Source SHA-256</strong><p className="mono">{selected.code_sha256||"Unavailable"}</p></div><div><strong>Artifact SHA-256</strong><p className="mono">{selected.artifact_sha256||"Unavailable"}</p></div><div><strong>Independent validation</strong><p>{selected.independent_validation_status?.note||"Unavailable"}</p></div></div>:<div className="ide-evidence-content">{Object.entries(selected.structural_analysis||{}).filter(([k])=>["function_count","branch_count","loop_count","ast_node_count","source_length_chars"].includes(k)).map(([k,v])=><div key={k}><small>{k.replaceAll("_"," ")}</small><p>{display(v)}</p></div>)}</div>}
+   </section>
+  </div>
+ </div>;
 }

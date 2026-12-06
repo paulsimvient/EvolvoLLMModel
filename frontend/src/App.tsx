@@ -15,7 +15,7 @@ import { CollectiveWorkspace } from "./workspaces/CollectiveWorkspace";
 export type WorkspaceId = "collective" | "world" | "evolution" | "lineage" | "analysis";
 
 export default function App() {
-  const [workspace, setWorkspace] = useState<WorkspaceId>("collective");
+  const [workspace, setWorkspace] = useState<WorkspaceId>("lineage");
   const refreshHealth = useWorkbench((s) => s.refreshHealth);
   const refreshGeo = useWorkbench((s) => s.refreshGeo);
   const ensureSession = useWorkbench((s) => s.ensureSession);
@@ -45,7 +45,7 @@ export default function App() {
   }, [workspace, refreshGeo, pollMs]);
 
   return (
-    <div className={workspace === "world" ? "workbench" : "workbench workbench-alt"}>
+    <div className={workspace === "world" ? "workbench" : "workbench workbench-alt"+(workspace==="lineage"?" structural-shell":"")}>
       <HeaderBar workspace={workspace} onWorkspace={setWorkspace} />
       <div className="build-stamp mono" data-testid="frontend-build">
         frontend build {FRONTEND_BUILD_ID} · {FRONTEND_BUILD_TIME}

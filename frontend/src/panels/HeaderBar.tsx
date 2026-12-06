@@ -3,7 +3,11 @@ import type { WorkspaceId } from "../App";
 import { useWorkbench } from "../store/workbenchStore";
 
 const WORKSPACES: { id: WorkspaceId; label: string; question: string }[] = [
-  {id:"collective", label:"Agents", question:"How does shared evidence change collective estimates?"},
+  {
+    id: "lineage",
+    label: "Program lineage",
+    question: "What recorded structural and evaluation changes occurred across program artifacts?",
+  },
   {
     id: "world",
     label: "World",
@@ -14,11 +18,7 @@ const WORKSPACES: { id: WorkspaceId; label: string; question: string }[] = [
     label: "Evolution",
     question: "How does the observed numerical candidate population change during search?",
   },
-  {
-    id: "lineage",
-    label: "Program lineage",
-    question: "What recorded structural and evaluation changes occurred across program artifacts?",
-  },
+  {id:"collective", label:"Agents", question:"How does shared evidence change collective estimates?"},
   {
     id: "analysis",
     label: "Analysis",
@@ -53,7 +53,7 @@ export function HeaderBar({
       <div className="header-brand">
         <div className="brand-title">EvoStrategy Studio</div>
         <div className="brand-sub">
-          Scientific simulation workbench · frontend {FRONTEND_BUILD_ID}
+          Structural learning laboratory · frontend {FRONTEND_BUILD_ID}
         </div>
       </div>
       <nav className="workspace-nav" aria-label="Workspaces" data-testid="workspace-nav">
