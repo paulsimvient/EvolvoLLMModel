@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FRONTEND_BUILD_ID, FRONTEND_BUILD_TIME } from "./buildMeta";
 import { ComputationalEngineering } from "./lab/ComputationalEngineering";
 import { ExperimentWorld } from "./lab/ExperimentWorld";
 import { ExperimentalEvidence } from "./lab/ExperimentalEvidence";
-import type { EvidenceGraph, PerspectiveId, ProtocolId, RepExperiment } from "./lab/types";
+import type { PerspectiveId, ProtocolId } from "./lab/types";
+import { RepresentationWorkbench } from "./lab/RepresentationWorkbench";
+import { useRepresentationSession } from "./lab/useRepresentationSession";
+import { SensingWorkspace } from "./workspaces/SensingWorkspace";
+import { LineageWorkspace } from "./workspaces/LineageWorkspace";
 import { HeaderBar } from "./panels/HeaderBar";
 import { useWorkbench } from "./store/workbenchStore";
 
@@ -13,12 +17,7 @@ export type WorkspaceId = "collective" | "world" | "evolution" | "lineage" | "an
 export default function App() {
   const [perspective, setPerspective] = useState<PerspectiveId>("world");
   const [protocol, setProtocol] = useState<ProtocolId>("representation");
-  const [experiment, setExperiment] = useState<RepExperiment | null>(null);
-  const [graph, setGraph] = useState<EvidenceGraph | null>(null);
-  const [inventory, setInventory] = useState<{ experiment_id: string }[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [labError, setLabError] = useState<string | null>(null);
-
+  const representation = useRepresentationSession();
   const refreshHealth = useWorkbench((s) => s.refreshHealth);
   const refreshGeo = useWorkbench((s) => s.refreshGeo);
   const ensureSession = useWorkbench((s) => s.ensureSession);
@@ -27,60 +26,10 @@ export default function App() {
   const error = useWorkbench((s) => s.error);
   const play = useWorkbench((s) => s.play);
 
-  const refreshInventory = useCallback(async () => {
-    const r = await fetch("/api/representation/experiments");
-    if (!r.ok) return;
-    const body = await r.json();
-    setInventory(body.items || []);
-  }, []);
-
-  const loadExperiment = useCallback(async (id: string) => {
-    if (!id) return;
-    setLabError(null);
-    const [er, gr] = await Promise.all([
-      fetch(`/api/representation/experiments/${encodeURIComponent(id)}`),
-      fetch(`/api/representation/experiments/${encodeURIComponent(id)}/graph`),
-    ]);
-    if (!er.ok) {
-      setLabError(await er.text());
-      return;
-    }
-    setExperiment(await er.json());
-    setGraph(gr.ok ? await gr.json() : null);
-  }, []);
-
-  const runRepresentation = useCallback(async () => {
-    setBusy(true);
-    setLabError(null);
-    try {
-      const r = await fetch("/api/representation/run", { method: "POST" });
-      if (!r.ok) throw new Error(await r.text());
-      const body = (await r.json()) as RepExperiment;
-      setExperiment(body);
-      await refreshInventory();
-      const g = await fetch(`/api/representation/experiments/${encodeURIComponent(body.experiment_id)}/graph`);
-      setGraph(g.ok ? await g.json() : null);
-    } catch (e) {
-      setLabError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }, [refreshInventory]);
-
   useEffect(() => {
     void refreshHealth();
     void loadMathHistory();
-    void refreshInventory();
-  }, [refreshHealth, loadMathHistory, refreshInventory]);
-
-  // Auto-run once so the default landing shows a complete experiment without docs.
-  useEffect(() => {
-    if (protocol !== "representation") return;
-    if (experiment) return;
-    void runRepresentation();
-    // intentionally once on mount for representation default
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [refreshHealth, loadMathHistory]);
 
   useEffect(() => {
     if (protocol !== "geographic" || perspective !== "world") return;
@@ -111,27 +60,16 @@ export default function App() {
         onProtocol={setProtocol}
       />
       <div className="build-stamp mono" data-testid="frontend-build">
-        frontend build {FRONTEND_BUILD_ID} · {FRONTEND_BUILD_TIME} · ADR-015
+        frontend build {FRONTEND_BUILD_ID} · {FRONTEND_BUILD_TIME} · integrated evidence workbench
       </div>
-      {(error || labError) && protocol === "geographic" && perspective === "world" && (
-        <div className="error-banner">{error || labError}</div>
-      )}
-      {labError && protocol === "representation" && <div className="error-banner" role="alert">{labError}</div>}
+      {error && protocol === "geographic" && perspective === "world" && <div className="error-banner">{error}</div>}
+      {protocol==="representation"?<RepresentationWorkbench perspective={perspective} session={representation}/>:
+       protocol==="sensing"?<div className="unified-sensing-shell"><SensingWorkspace/></div>:
+       protocol==="lineage"?<LineageWorkspace/>:
+       perspective==="world"?<ExperimentWorld protocol={protocol} experiment={null}/>:
+       perspective==="engineering"?<ComputationalEngineering protocol={protocol} experiment={null} busy={false} onRun={()=>{}} inventory={[]} onLoad={()=>{}}/>:
+       <ExperimentalEvidence protocol={protocol} experiment={null} graph={null}/>}
 
-      {perspective === "world" && <ExperimentWorld protocol={protocol} experiment={experiment} />}
-      {perspective === "engineering" && (
-        <ComputationalEngineering
-          protocol={protocol}
-          experiment={experiment}
-          busy={busy}
-          onRun={() => void runRepresentation()}
-          inventory={inventory}
-          onLoad={(id) => void loadExperiment(id)}
-        />
-      )}
-      {perspective === "evidence" && (
-        <ExperimentalEvidence protocol={protocol} experiment={experiment} graph={graph} />
-      )}
     </div>
   );
 }

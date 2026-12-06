@@ -18,6 +18,8 @@ export type RepFit = {
   held_out_rmse: number;
   predictions?: number[];
   held_out_predictions?: number[];
+  residuals?: number[];
+  held_out_residuals?: number[];
 };
 
 export type RepExperiment = {
@@ -41,4 +43,10 @@ export type EvidenceGraph = {
   edges: { from: string; to: string; rel: string }[];
   unavailable: { rel: string; note: string }[];
   refit_performed: boolean;
+  content_sha256: string;
+  independent_reference_recomputation_on_load?: boolean;
 };
+
+export type RepBundle = {experiment:RepExperiment;graph:EvidenceGraph};
+export type ObservationSelection = {split:"training"|"held_out";index:number};
+export type RepresentationSelection = {model:"A"|"B";observation:ObservationSelection|null};

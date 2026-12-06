@@ -340,11 +340,24 @@ test("increment 14 unified lab representation and perspective switching", async 
   await expect(page.getByTestId("lab-shell")).toBeVisible();
   await expect(page.getByTestId("perspective-nav")).toBeVisible();
   await expect(page.getByTestId("lab-world-representation")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId("rep-run")).toBeEnabled();
+  await page.getByTestId("rep-run").click();
+  await expect(page.getByTestId("rep-context-id")).toContainText("rep-");
+  await page.getByTestId("rep-observation-training-0").click();
+  await page.getByTestId("rep-model").selectOption("A");
+  await expect(page.getByTestId("rep-selected-observation")).toContainText("-2.00000");
+  const identity=await page.getByTestId("rep-context-id").textContent();
   await page.getByTestId("perspective-engineering").click();
+  await expect(page.getByTestId("lab-world-representation")).toBeVisible();
+  await expect(page.getByTestId("rep-context-id")).toHaveText(identity!);
+  await expect(page.getByTestId("rep-model")).toHaveValue("A");
   await expect(page.getByTestId("lab-engineering-representation")).toBeVisible();
   await expect(page.getByTestId("rep-fits")).toBeVisible();
   await page.getByTestId("perspective-evidence").click();
   await expect(page.getByTestId("lab-evidence-representation")).toBeVisible();
+  await expect(page.getByTestId("lab-world-representation")).toBeVisible();
+  await expect(page.getByTestId("rep-context-id")).toHaveText(identity!);
+  await expect(page.getByTestId("rep-selected-observation")).toContainText("training / 0");
   await expect(page.getByTestId("rep-verification-layers")).toContainText("Verification layers");
   await expect(page.getByTestId("rep-evidence-graph")).toContainText("Evidence graph");
   await page.screenshot({
@@ -583,4 +596,24 @@ test("robot laboratory projects 3D geometry and replays snapshot-bound historica
  await expect(page.getByTestId("robot-scene")).toBeVisible();
  const hold=await page.request.post("http://127.0.0.1:8765/api/math/discover",{data:{iterations:1}});
  expect(hold.status()).toBe(403);
+});
+
+
+test("stationary instrument World and evidence retain one report across perspectives",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("http://127.0.0.1:8765/");
+ await page.getByTestId("nav-sensing").click();
+ await page.getByTestId("sensing-run").click();
+ await expect(page.getByTestId("instrument-lab")).toBeVisible();
+ await page.getByTestId("sensing-sample").fill("7");
+ await page.getByTestId("instrument-S03").click();
+ await expect(page.getByTestId("instrument-selected")).toContainText("S03");
+ const selected=await page.getByTestId("instrument-selected").textContent();
+ await page.getByTestId("perspective-world").click();
+ await expect(page.getByTestId("instrument-selected")).toHaveText(selected!);
+ await page.getByTestId("perspective-evidence").click();
+ await expect(page.getByTestId("instrument-selected")).toHaveText(selected!);
+ await expect(page.getByTestId("sensing-sample")).toHaveValue("7");
+ await expect(page.getByTestId("instrument-S03")).toHaveAttribute("aria-pressed","true");
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/unified_instrument_lab_screenshot.png"),fullPage:false});
 });

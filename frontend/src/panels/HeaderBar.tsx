@@ -103,6 +103,8 @@ export function HeaderBar({
             key={p.id}
             type="button"
             className={perspective === p.id ? "tab active" : "tab"}
+            disabled={(protocol==="geographic"&&p.id!=="world")||((protocol==="collective"||protocol==="evolution")&&p.id==="world")}
+            title={(protocol==="geographic"&&p.id!=="world")?"Geographic observation and evidence inspector is in World":((protocol==="collective"||protocol==="evolution")&&p.id==="world")?"Use the existing experiment workbench":undefined}
             onClick={() => onPerspective(p.id)}
             data-testid={p.testId}
           >

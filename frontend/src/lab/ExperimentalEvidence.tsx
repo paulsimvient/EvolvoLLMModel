@@ -68,12 +68,14 @@ export function ExperimentalEvidence({
       {graph && (
         <div className="validation-card" data-testid="rep-evidence-graph">
           <h3>Evidence graph</h3>
-          <p className="hint">Read-only. Refit performed: {String(graph.refit_performed)}.</p>
+          <p className="hint">Read-only. Production fit rerun: {String(graph.refit_performed)}. Independent reference recomputation on load: {String(graph.independent_reference_recomputation_on_load??false)}.</p>
           <ul>
             {graph.nodes.map((n) => (
               <li key={n.id}><span className="mono">{n.kind}</span> — {n.label}</li>
             ))}
           </ul>
+          <h4>Recorded relationships</h4>
+          <ul>{graph.edges.map((e,i)=><li key={i}><span className="mono">{e.from.split(":").slice(0,-1).join(":")}</span> — {e.rel} → <span className="mono">{e.to.split(":").slice(0,-1).join(":")}</span></li>)}</ul>
           <h4>Unavailable relationships</h4>
           <ul>
             {graph.unavailable.map((u) => (

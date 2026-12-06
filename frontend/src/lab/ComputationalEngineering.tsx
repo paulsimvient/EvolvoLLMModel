@@ -12,7 +12,7 @@ export function ComputationalEngineering({
   busy,
   onRun,
   inventory,
-  onLoad,
+  onLoad,embedded=false,
 }: {
   protocol: ProtocolId;
   experiment: RepExperiment | null;
@@ -20,6 +20,7 @@ export function ComputationalEngineering({
   onRun: () => void;
   inventory: { experiment_id: string }[];
   onLoad: (id: string) => void;
+  embedded?:boolean;
 }) {
   if (protocol === "collective") return <CollectiveWorkspace />;
   if (protocol === "evolution") return <EvolutionWorkspace />;
@@ -41,7 +42,7 @@ export function ComputationalEngineering({
         Both representations have exactly two adjustable parameters. Structure differs; coefficient count does not.
         This is a least-squares demonstration — not an OpenEvolve run.
       </p>
-      <div className="lab-controls">
+      {!embedded&&<div className="lab-controls">
         <button type="button" data-testid="rep-run" disabled={busy} onClick={onRun}>
           Run sealed comparison
         </button>
@@ -62,7 +63,7 @@ export function ComputationalEngineering({
             </select>
           </label>
         )}
-      </div>
+      </div>}
       {experiment && (
         <div className="campaign-table" data-testid="rep-fits">
           <table>

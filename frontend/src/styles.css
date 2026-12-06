@@ -665,3 +665,35 @@ button:disabled { opacity: 0.45; cursor: default; }
 .structural-ide .ide-grid{flex:0 0 auto;min-height:570px;height:max(570px,calc(100vh - 205px))}
 @media(max-width:1100px){.structural-ide .ide-grid{height:auto;min-height:850px}.robot-lab-grid{grid-template-columns:minmax(0,1fr) minmax(190px,220px)}}
 @media(max-width:700px){.robot-lab-grid{grid-template-columns:minmax(0,1fr)}.robot-readout{padding:10px}.robot-readout dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.robot-history-controls{margin-left:0}.robot-camera label{flex-wrap:wrap}.robot-camera input{max-width:95px}.robot-lab-header{padding:10px}.robot-scene{min-height:155px}}
+
+
+/* Persistent experiment context: World and inspection use one validated bundle. */
+.unified-experiment,.unified-sensing-shell{grid-row:3/-1;min-height:0;min-width:0;overflow:auto;padding:10px 12px}
+.unified-experiment{display:flex;flex-direction:column;gap:9px}
+.unified-experiment-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 13px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+.unified-experiment-bar small{font-size:.65rem;letter-spacing:.09em;color:var(--muted)}
+.unified-experiment-bar h2{font-size:1rem;margin:4px 0}.unified-experiment-bar .mono{font-size:.72rem;color:var(--muted)}
+.unified-experiment-bar label,.unified-model-controls label{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:.75rem;color:var(--muted)}
+.unified-experiment-bar select,.unified-model-controls select{max-width:100%;background:var(--panel-deep);color:var(--ink);border:1px solid var(--line);padding:6px;border-radius:4px}
+.unified-experiment-grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr);gap:9px;flex:1;min-height:520px;align-items:start}
+.unified-experiment-grid .lab-world{grid-row:auto;padding:0;overflow:visible;min-width:0;position:sticky;top:0}
+.unified-experiment-grid .lab-chart-panel{height:clamp(360px,55vh,580px);min-height:360px;flex:none}
+.unified-context-inspector{min-width:0;background:var(--panel-deep);border:1px solid var(--line);border-radius:6px;padding:10px;overflow-wrap:anywhere}
+.unified-panel-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.unified-panel-title h2,.unified-panel-title h3{font-size:.9rem;margin:4px 0}.unified-panel-title span{font-size:.72rem;color:var(--muted)}
+.unified-model-controls,.unified-observation{border-bottom:1px solid var(--line);padding:8px 0}
+.unified-readout{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;font-size:.77rem;align-items:baseline}
+.unified-readout dt{color:var(--muted)}.unified-readout dd{margin:0;font-variant-numeric:tabular-nums;text-align:right}
+.unified-observation-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}.unified-observation-list h4{font-size:.73rem;margin:6px 0;color:var(--muted)}
+.unified-observation-list button{display:block;width:100%;margin:4px 0;font-size:.72rem;text-align:left}
+.unified-observation-list button[aria-pressed=true],.validation-beliefs button[aria-pressed=true]{outline:2px solid #d4ba85;outline-offset:-2px}
+.unified-context-inspector .lab-engineering,.unified-context-inspector .lab-evidence{padding:8px 0 0;overflow:visible;grid-row:auto;min-width:0}
+.unified-context-inspector .campaign-table{overflow:auto}
+.instrument-lab{border:1px solid var(--line);border-radius:6px;background:#142630;padding:10px;margin:10px 0;min-width:0}
+.instrument-lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,230px);gap:12px;align-items:stretch}
+.instrument-scene{display:block;width:100%;min-width:0;aspect-ratio:820/345}
+.instrument-node{cursor:pointer;outline-offset:3px}.instrument-selected{background:#1c303b;border-radius:5px;padding:12px;overflow-wrap:anywhere}
+.instrument-selected small{font-size:.67rem;color:var(--muted);letter-spacing:.08em}
+.instrument-orbit{display:flex;align-items:center;gap:9px;font-size:.73rem;color:var(--muted);padding-top:8px}
+.instrument-orbit input{max-width:160px}
+@media(max-width:1000px){.unified-experiment-grid{grid-template-columns:minmax(0,1fr)}.unified-experiment-grid .lab-world{position:static}.unified-experiment-grid .lab-chart-panel{height:400px}.instrument-lab-grid{grid-template-columns:minmax(0,1fr)}}

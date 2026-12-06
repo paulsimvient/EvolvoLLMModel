@@ -5,9 +5,9 @@ import { LeftConfig } from "../panels/LeftConfig";
 import { Inspector } from "../panels/Inspector";
 import { Timeline } from "../panels/Timeline";
 import { ExperimentNarrative } from "../components/SciSection";
-import type { ProtocolId, RepExperiment } from "./types";
+import type { ProtocolId, RepExperiment, RepresentationSelection } from "./types";
 
-function RepresentationWorld({ experiment }: { experiment: RepExperiment | null }) {
+function RepresentationWorld({ experiment,selection,onSelect }: { experiment: RepExperiment | null;selection?:RepresentationSelection;onSelect?:(s:RepresentationSelection)=>void }) {
   const option = useMemo(() => {
     const train = experiment?.training_observations || [];
     const held = experiment?.held_out_observations || [];
@@ -30,13 +30,13 @@ function RepresentationWorld({ experiment }: { experiment: RepExperiment | null 
       yAxis: { type: "value", name: "y" },
       series: [
         { name: "Truth", type: "line", showSymbol: false, data: xs.map((x, i) => [x, truth[i]]), lineStyle: { width: 2, color: "#69BDB0" } },
-        { name: "A: a+bx", type: "line", showSymbol: false, data: xs.map((x, i) => [x, curveA[i]]), lineStyle: { width: 2, color: "#e36b70", type: "dashed" } },
-        { name: "B: a+b x²", type: "line", showSymbol: false, data: xs.map((x, i) => [x, curveB[i]]), lineStyle: { width: 2, color: "#559dff" } },
-        { name: "Train", type: "scatter", data: train.map((o) => [o.x, o.y]), symbolSize: 10, itemStyle: { color: "#e9c67e" } },
-        { name: "Held-out", type: "scatter", data: held.map((o) => [o.x, o.y]), symbolSize: 10, itemStyle: { color: "#c58cff" } },
+        { name: "A: a+bx", type: "line", showSymbol: false, data: xs.map((x, i) => [x, curveA[i]]), lineStyle: { width: selection?.model==="A"?3:1.5, opacity:selection?.model==="B"?.5:1,color: "#e36b70", type: "dashed" } },
+        { name: "B: a+b x²", type: "line", showSymbol: false, data: xs.map((x, i) => [x, curveB[i]]), lineStyle: { width: selection?.model==="B"?3:1.5, opacity:selection?.model==="A"?.5:1,color: "#559dff" } },
+        { name: "Train", type: "scatter", data: train.map((o,i) => ({value:[o.x,o.y],symbolSize:selection?.observation?.split==="training"&&selection.observation.index===i?18:10})), itemStyle: { color: "#e9c67e" } },
+        { name: "Held-out", type: "scatter", data: held.map((o,i) => ({value:[o.x,o.y],symbolSize:selection?.observation?.split==="held_out"&&selection.observation.index===i?18:10})), itemStyle: { color: "#c58cff" } },
       ],
     };
-  }, [experiment]);
+  }, [experiment,selection]);
 
   return (
     <section className="lab-world" data-testid="lab-world-representation">
@@ -49,7 +49,7 @@ function RepresentationWorld({ experiment }: { experiment: RepExperiment | null 
       />
       <div className="lab-chart-panel">
         {experiment ? (
-          <ReactECharts notMerge option={option} style={{ height: "100%", width: "100%" }} />
+          <ReactECharts notMerge option={option} style={{ height: "100%", width: "100%" }} onEvents={{click:(p:{seriesName?:string;dataIndex?:number})=>{if(selection&&onSelect&&typeof p.dataIndex==="number"&&(p.seriesName==="Train"||p.seriesName==="Held-out"))onSelect({...selection,observation:{split:p.seriesName==="Train"?"training":"held_out",index:p.dataIndex}});}}}/>
         ) : (
           <p className="hint" data-testid="lab-world-empty">Run or load a representation experiment to populate the problem World.</p>
         )}
@@ -60,13 +60,15 @@ function RepresentationWorld({ experiment }: { experiment: RepExperiment | null 
 
 export function ExperimentWorld({
   protocol,
-  experiment,
+  experiment,selection,onSelect,
 }: {
   protocol: ProtocolId;
   experiment: RepExperiment | null;
+  selection?:RepresentationSelection;
+  onSelect?:(s:RepresentationSelection)=>void;
 }) {
   if (protocol === "representation") {
-    return <RepresentationWorld experiment={experiment} />;
+    return <RepresentationWorld experiment={experiment} selection={selection} onSelect={onSelect} />;
   }
   if (protocol === "geographic") {
     return (
