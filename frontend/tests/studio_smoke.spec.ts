@@ -109,3 +109,35 @@ test("math discover remains on HOLD", async ({ page }) => {
   const body = await res.json();
   expect(body.detail?.hold).toBe(true);
 });
+
+test("evolution workspace inventory is read-only and run persists", async ({ page }) => {
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByRole("button", { name: "Evolution", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Evolution", exact: true })).toBeVisible();
+  await expect(page.getByText(/Inventory is read-only/i)).toBeVisible();
+
+  const before = await (await page.request.get("http://127.0.0.1:8765/api/evolution/inventory")).json();
+  expect(before.execution?.inventory_runs_solver).toBe(false);
+  const beforeCount = (before.recorded_experiments || []).length;
+
+  const runRes = await page.request.post("http://127.0.0.1:8765/api/evolution/run", {
+    data: { seed: 99, maxiter: 4, popsize: 8 },
+  });
+  expect(runRes.ok()).toBeTruthy();
+  const runBody = await runRes.json();
+  expect(runBody.kind).toBe("numerical_solver_population");
+  expect(runBody.not_openevolve_program_lineage).toBe(true);
+  expect(runBody.terminal_population?.length).toBeGreaterThan(0);
+
+  const after = await (await page.request.get("http://127.0.0.1:8765/api/evolution/inventory")).json();
+  expect((after.recorded_experiments || []).length).toBeGreaterThanOrEqual(beforeCount + 1);
+
+  await page.getByRole("button", { name: "Refresh inventory", exact: true }).click();
+  await expect(page.getByText(runBody.experiment_id)).toBeVisible({ timeout: 10000 });
+
+  const shot = path.resolve(
+    __dirname,
+    "../../artifacts/studio/increment_3_evolution_screenshot.png",
+  );
+  await page.screenshot({ path: shot, fullPage: true });
+});

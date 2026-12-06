@@ -32,6 +32,7 @@ jobs:
             tests.test_competition \
             tests.test_maritime_lab \
             tests.test_maritime_analytical \
+            tests.test_evolution_experiments \
             -v
 
   frontend-build:
