@@ -1,0 +1,738 @@
+{
+  "baseline_sha": "98258f2c3e6ac306ff085885aea0c28fb5ed0803",
+  "generated_for": "increment_13",
+  "python_modules": [
+    {
+      "path": "src/evostrategy/__init__.py",
+      "lines": 4,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/evaluation/__init__.py",
+      "lines": 1,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/evaluation/trusted_mpe2.py",
+      "lines": 166,
+      "imports_internal": [
+        "evostrategy.security.isolation"
+      ],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/outcomes/__init__.py",
+      "lines": 93,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/registry/__init__.py",
+      "lines": 1,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/registry/store.py",
+      "lines": 198,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/runtime/__init__.py",
+      "lines": 1,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/runtime/agents.py",
+      "lines": 115,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/security/isolation.py",
+      "lines": 335,
+      "imports_internal": [
+        "evostrategy.evaluation.trusted_mpe2"
+      ],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/security/untrusted_action_worker.py",
+      "lines": 84,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/studio/__init__.py",
+      "lines": 8,
+      "imports_internal": [],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/app.py",
+      "lines": 372,
+      "imports_internal": [
+        "evostrategy.studio",
+        "evostrategy.studio.campaign_routes",
+        "evostrategy.studio.collective_routes",
+        "evostrategy.studio.env_status",
+        "evostrategy.studio.evidence_integrity",
+        "evostrategy.studio.evolution_experiments",
+        "evostrategy.studio.evolution_inventory",
+        "evostrategy.studio.geo.maritime_lab",
+        "evostrategy.studio.geo.routes",
+        "evostrategy.studio.lineage_inventory",
+        "evostrategy.studio.math_discovery",
+        "evostrategy.studio.openspiel_ref",
+        "evostrategy.studio.paths",
+        "evostrategy.studio.sim_control"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/campaign_routes.py",
+      "lines": 44,
+      "imports_internal": [
+        "evostrategy.studio",
+        "evostrategy.studio.evidence_integrity"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/campaigns.py",
+      "lines": 215,
+      "imports_internal": [
+        "evostrategy.studio",
+        "evostrategy.studio.evidence_integrity",
+        "evostrategy.studio.math_verification",
+        "evostrategy.studio.paths"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/collective_archive.py",
+      "lines": 198,
+      "imports_internal": [
+        "evostrategy.studio.evidence_integrity",
+        "evostrategy.studio.paths"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/collective_diversity.py",
+      "lines": 182,
+      "imports_internal": [
+        "evostrategy.studio.collective_game"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/collective_game.py",
+      "lines": 80,
+      "imports_internal": [],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/collective_routes.py",
+      "lines": 79,
+      "imports_internal": [
+        "evostrategy.studio",
+        "evostrategy.studio.collective_diversity",
+        "evostrategy.studio.collective_game",
+        "evostrategy.studio.evidence_integrity"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/collective_validation.py",
+      "lines": 219,
+      "imports_internal": [
+        "evostrategy.studio.collective_diversity",
+        "evostrategy.studio.evidence_integrity",
+        "evostrategy.studio.paths"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/env_status.py",
+      "lines": 91,
+      "imports_internal": [
+        "evostrategy.studio",
+        "evostrategy.studio.paths"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/evidence_integrity.py",
+      "lines": 207,
+      "imports_internal": [],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/evolution_experiments.py",
+      "lines": 661,
+      "imports_internal": [
+        "evostrategy.studio.evidence_integrity",
+        "evostrategy.studio.math_verification",
+        "evostrategy.studio.paths"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/evolution_inventory.py",
+      "lines": 40,
+      "imports_internal": [
+        "evostrategy.studio.evolution_experiments"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/geo/__init__.py",
+      "lines": 6,
+      "imports_internal": [
+        "evostrategy.studio.geo.maritime_lab"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/geo/competition.py",
+      "lines": 494,
+      "imports_internal": [
+        "evostrategy.studio.geo.maritime_lab"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/geo/estuary_lab.py",
+      "lines": 400,
+      "imports_internal": [],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/geo/maritime_lab.py",
+      "lines": 788,
+      "imports_internal": [],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/geo/routes.py",
+      "lines": 227,
+      "imports_internal": [
+        "evostrategy.studio.geo.competition",
+        "evostrategy.studio.geo.maritime_lab",
+        "evostrategy.studio.geo.sessions"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/geo/sessions.py",
+      "lines": 135,
+      "imports_internal": [
+        "evostrategy.studio.geo.maritime_lab"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/lineage_inventory.py",
+      "lines": 593,
+      "imports_internal": [
+        "evostrategy.studio.paths"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/math_discovery.py",
+      "lines": 304,
+      "imports_internal": [
+        "evostrategy.studio.evolution_experiments",
+        "evostrategy.studio.paths"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/math_verification.py",
+      "lines": 209,
+      "imports_internal": [],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/openspiel_ref.py",
+      "lines": 41,
+      "imports_internal": [
+        "evostrategy.studio.paths"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/paths.py",
+      "lines": 22,
+      "imports_internal": [],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/studio/sim_control.py",
+      "lines": 205,
+      "imports_internal": [
+        "evostrategy.runtime.agents",
+        "evostrategy.studio.paths",
+        "evostrategy.viz.trajectory_html"
+      ],
+      "role": "studio"
+    },
+    {
+      "path": "src/evostrategy/viz/__init__.py",
+      "lines": 1,
+      "imports_internal": [],
+      "role": "core"
+    },
+    {
+      "path": "src/evostrategy/viz/trajectory_html.py",
+      "lines": 191,
+      "imports_internal": [],
+      "role": "core"
+    }
+  ],
+  "typescript_modules": [
+    {
+      "path": "frontend/src/App.tsx",
+      "lines": 78,
+      "relative_imports": [
+        "./buildMeta",
+        "./components/SciSection",
+        "./map/MapWorkbench",
+        "./panels/HeaderBar",
+        "./panels/Inspector",
+        "./panels/LeftConfig",
+        "./panels/Timeline",
+        "./store/workbenchStore",
+        "./workspaces/EvolutionWorkspace",
+        "./workspaces/LineageWorkspace",
+        "./workspaces/AnalysisWorkspace",
+        "./workspaces/CollectiveWorkspace"
+      ]
+    },
+    {
+      "path": "frontend/src/api/client.ts",
+      "lines": 218,
+      "relative_imports": []
+    },
+    {
+      "path": "frontend/src/buildMeta.ts",
+      "lines": 9,
+      "relative_imports": []
+    },
+    {
+      "path": "frontend/src/components/SciSection.tsx",
+      "lines": 81,
+      "relative_imports": []
+    },
+    {
+      "path": "frontend/src/main.tsx",
+      "lines": 7,
+      "relative_imports": [
+        "./App"
+      ]
+    },
+    {
+      "path": "frontend/src/map/CanvasFallback.tsx",
+      "lines": 127,
+      "relative_imports": [
+        "../api/client"
+      ]
+    },
+    {
+      "path": "frontend/src/map/MapWorkbench.tsx",
+      "lines": 580,
+      "relative_imports": [
+        "../api/client",
+        "../store/workbenchStore",
+        "./CanvasFallback",
+        "./geoJsonSource"
+      ]
+    },
+    {
+      "path": "frontend/src/map/geoJsonSource.ts",
+      "lines": 65,
+      "relative_imports": []
+    },
+    {
+      "path": "frontend/src/panels/HeaderBar.tsx",
+      "lines": 135,
+      "relative_imports": [
+        "../buildMeta",
+        "../App",
+        "../store/workbenchStore"
+      ]
+    },
+    {
+      "path": "frontend/src/panels/Inspector.tsx",
+      "lines": 270,
+      "relative_imports": [
+        "../components/SciSection",
+        "../store/workbenchStore"
+      ]
+    },
+    {
+      "path": "frontend/src/panels/LeftConfig.tsx",
+      "lines": 162,
+      "relative_imports": [
+        "../components/SciSection",
+        "../store/workbenchStore"
+      ]
+    },
+    {
+      "path": "frontend/src/panels/Timeline.tsx",
+      "lines": 180,
+      "relative_imports": [
+        "../store/workbenchStore"
+      ]
+    },
+    {
+      "path": "frontend/src/store/workbenchStore.ts",
+      "lines": 419,
+      "relative_imports": [
+        "../api/client"
+      ]
+    },
+    {
+      "path": "frontend/src/vite-env.d.ts",
+      "lines": 5,
+      "relative_imports": []
+    },
+    {
+      "path": "frontend/src/workspaces/AnalysisWorkspace.tsx",
+      "lines": 322,
+      "relative_imports": [
+        "./CampaignWorkspace",
+        "./ValidationWorkspace",
+        "../components/SciSection"
+      ]
+    },
+    {
+      "path": "frontend/src/workspaces/CampaignWorkspace.tsx",
+      "lines": 54,
+      "relative_imports": []
+    },
+    {
+      "path": "frontend/src/workspaces/CollectiveWorkspace.tsx",
+      "lines": 109,
+      "relative_imports": []
+    },
+    {
+      "path": "frontend/src/workspaces/EvolutionWorkspace.tsx",
+      "lines": 507,
+      "relative_imports": [
+        "../components/SciSection"
+      ]
+    },
+    {
+      "path": "frontend/src/workspaces/LineageWorkspace.tsx",
+      "lines": 296,
+      "relative_imports": [
+        "../components/SciSection"
+      ]
+    },
+    {
+      "path": "frontend/src/workspaces/ValidationWorkspace.tsx",
+      "lines": 70,
+      "relative_imports": []
+    }
+  ],
+  "api_routes": [
+    {
+      "method": "GET",
+      "path": "/api/health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/math/historical"
+    },
+    {
+      "method": "GET",
+      "path": "/api/math/jobs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/math/jobs/{job_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/math/discover"
+    },
+    {
+      "method": "POST",
+      "path": "/api/math/scipy-baseline"
+    },
+    {
+      "method": "GET",
+      "path": "/api/math/evolution-inventory"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evolution/inventory"
+    },
+    {
+      "method": "POST",
+      "path": "/api/evolution/run"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evolution/experiments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evolution/experiments/{experiment_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/evolution/compare"
+    },
+    {
+      "method": "GET",
+      "path": "/api/evolution/objective-grid"
+    },
+    {
+      "method": "GET",
+      "path": "/api/math/lineage-inventory"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lineage/inventory"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lineage/graph"
+    },
+    {
+      "method": "GET",
+      "path": "/api/lineage/programs/{program_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sim/run"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sim/status"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sim/loop"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sim/loop/start"
+    },
+    {
+      "method": "POST",
+      "path": "/api/sim/loop/stop"
+    },
+    {
+      "method": "GET",
+      "path": "/api/sim/trajectory"
+    },
+    {
+      "method": "POST",
+      "path": "/api/verify/openspiel"
+    },
+    {
+      "method": "GET",
+      "path": "/"
+    },
+    {
+      "method": "POST",
+      "path": "/simulate"
+    },
+    {
+      "method": "POST",
+      "path": "/study"
+    },
+    {
+      "method": "POST",
+      "path": "/compare"
+    },
+    {
+      "method": "GET",
+      "path": "/validation/reports"
+    },
+    {
+      "method": "GET",
+      "path": "/validation/reports/{report_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/validation/reports/{report_id}/trial"
+    },
+    {
+      "method": "GET",
+      "path": "/validation/reports/{report_id}/download"
+    },
+    {
+      "method": "GET",
+      "path": "/{cid}"
+    },
+    {
+      "method": "POST",
+      "path": "/{cid}/execute"
+    },
+    {
+      "method": "GET",
+      "path": "/state"
+    },
+    {
+      "method": "POST",
+      "path": "/reset"
+    },
+    {
+      "method": "POST",
+      "path": "/play"
+    },
+    {
+      "method": "POST",
+      "path": "/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/step"
+    },
+    {
+      "method": "POST",
+      "path": "/tick"
+    },
+    {
+      "method": "POST",
+      "path": "/seek"
+    },
+    {
+      "method": "GET",
+      "path": "/particle/{particle_id}"
+    },
+    {
+      "method": "GET",
+      "path": "/model"
+    },
+    {
+      "method": "POST",
+      "path": "/competition"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/{session_id}/state"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/{session_id}/tick"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/{session_id}/reset"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/{session_id}/play"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/{session_id}/pause"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/{session_id}/step"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/{session_id}/seek"
+    },
+    {
+      "method": "GET",
+      "path": "/sessions/{session_id}/particle/{particle_id}"
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/{session_id}/competition"
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/{session_id}"
+    }
+  ],
+  "models": [
+    {
+      "id": "collective_estimation_fixed_v1",
+      "version": "v1",
+      "source": "src/evostrategy/studio/collective_game.py",
+      "kind": "homogeneous collective estimation"
+    },
+    {
+      "id": "collective_estimation_diversity_v2",
+      "version": "v2",
+      "source": "src/evostrategy/studio/collective_diversity.py",
+      "kind": "fixed computational-diversity study"
+    },
+    {
+      "id": "collective_validation_protocol_v1",
+      "version": "v1",
+      "source": "src/evostrategy/studio/collective_validation.py",
+      "kind": "independent collective validation protocol"
+    },
+    {
+      "id": "synthetic_kuroshima_channel_tracer_v1",
+      "version": "v1",
+      "source": "src/evostrategy/studio/geo/maritime_lab.py",
+      "kind": "synthetic maritime environmental model"
+    },
+    {
+      "id": "blue_persistence_v1",
+      "version": "v1",
+      "source": "src/evostrategy/studio/geo/competition.py",
+      "kind": "environmental prediction model"
+    },
+    {
+      "id": "red_harmonic_residual_v1",
+      "version": "v1",
+      "source": "src/evostrategy/studio/geo/competition.py",
+      "kind": "environmental prediction model"
+    },
+    {
+      "id": "fm_sin_cos_quad_v1",
+      "version": "v1",
+      "source": "src/evostrategy/studio/evolution_experiments.py + math_verification.py",
+      "kind": "scalar mathematical objective"
+    },
+    {
+      "id": "scipy_de_population_v2",
+      "version": "evo_population_v2",
+      "source": "src/evostrategy/studio/evolution_experiments.py",
+      "kind": "SciPy numerical search"
+    },
+    {
+      "id": "openevolve_historical_lineage",
+      "version": "archive",
+      "source": "src/evostrategy/studio/lineage_inventory.py",
+      "kind": "historical OpenEvolve program families"
+    }
+  ],
+  "totals": {
+    "python_module_count": 37,
+    "python_lines": 7010,
+    "typescript_module_count": 20,
+    "typescript_lines": 3694
+  },
+  "environment": {
+    "machine": "arm64",
+    "system": "Darwin",
+    "python": "3.14.3"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "increment": 13,
+  "baseline_sha": "98258f2c3e6ac306ff085885aea0c28fb5ed0803",
+  "issues": [
+    {
+      "id": "EVID-13-01",
+      "category": "EVID",
+      "severity": "critical",
+      "title": "Resealed numerically inconsistent evolution records accepted on load",
+      "component": "evolution_experiments.load_experiment / evidence_integrity",
+      "finding": "read_record accepted any payload whose content_sha256 matched canonical bytes. A tampered objective could be resealed and loaded as valid scientific evidence.",
+      "resolution": "load_experiment now runs verify_record on evo_population_v2 records and raises ArtifactError on failed numerical consistency, even when the hash matches.",
+      "status": "resolved",
+      "tests": ["tests.test_evidence_integrity.EvidenceIntegrityTests.test_reject_resealed_numerically_inconsistent"]
+    },
+    {
+      "id": "EVID-13-02",
+      "category": "EVID",
+      "severity": "high",
+      "title": "Silent legacy downgrade for population-bearing records missing evidence_schema",
+      "component": "evidence_integrity.validate_experiment",
+      "finding": "Records with terminal_population or generation populations but without evidence_schema were treated as legacy best-only and skipped full numerical load checks.",
+      "resolution": "validate_experiment rejects population-bearing records that omit evidence_schema.",
+      "status": "resolved",
+      "tests": ["tests.test_evidence_integrity.EvidenceIntegrityTests.test_reject_missing_schema_on_population_record"]
+    },
+    {
+      "id": "ARCH-13-01",
+      "category": "ARCH",
+      "severity": "medium",
+      "title": "Duplicate full v1 simulate inside diversity study for non-homogeneous conditions",
+      "component": "collective_diversity.study",
+      "finding": "study() always called simulate() even for diverse_rules/diverse_quality, doubling work without using the v1 belief trajectory.",
+      "resolution": "simulate() retained only for homogeneous control bit-match; diverse conditions regenerate matched RNG draws once.",
+      "status": "resolved",
+      "tests": ["tests.test_collective_game.CollectiveDiversityTests.test_diverse_conditions_skip_duplicate_v1_simulate"]
+    },
+    {
+      "id": "UI-13-01",
+      "category": "UI",
+      "severity": "medium",
+      "title": "Analysis surfaces behaved as disconnected sub-apps",
+      "component": "AnalysisWorkspace / ValidationWorkspace",
+      "finding": "Campaigns and validation replaced the comparison view via back-button hosts; verification layers were not distinguished in the archive UI.",
+      "resolution": "Persistent analysis surface tabs; validation workspace documents recorded vs archive-time vs unverified layers.",
+      "status": "resolved",
+      "tests": ["frontend/tests/studio_smoke.spec.ts"]
+    },
+    {
+      "id": "SCI-13-01",
+      "category": "SCI",
+      "severity": "low",
+      "title": "Shared Python RNG semantics between production and independent reference",
+      "component": "collective_validation.reference",
+      "finding": "Independent mathematical reference shares Python random.Random draw semantics with production models.",
+      "resolution": "Documented as accepted limitation; not changed in Increment 13.",
+      "status": "accepted_limitation",
+      "tests": ["tests.test_collective_validation"]
+    },
+    {
+      "id": "TRUST-13-01",
+      "category": "TRUST",
+      "severity": "high",
+      "title": "Generated-code execution HOLD remains closed",
+      "component": "math_discovery / lineage_inventory /api/math/discover",
+      "finding": "Archived OpenEvolve programs remain inert text; /api/math/discover returns 403.",
+      "resolution": "HOLD preserved; browser and unit tests assert 403 and source_executed false.",
+      "status": "accepted_boundary",
+      "tests": ["tests.test_execution_hold", "frontend/tests/studio_smoke.spec.ts"]
+    },
+    {
+      "id": "PERF-13-01",
+      "category": "PERF",
+      "severity": "low",
+      "title": "Large validation report serialization dominates archive load cost",
+      "component": "collective_archive",
+      "finding": "Full sealed reports are large; overview still embeds summary aggregates. No premature optimization beyond removing duplicate simulate.",
+      "resolution": "Measured; deferred structural pagination.",
+      "status": "accepted_limitation",
+      "tests": []
+    }
+  ]
+}
