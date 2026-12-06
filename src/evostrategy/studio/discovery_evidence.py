@@ -145,12 +145,14 @@ def verify_evidence_inventory(out: Path, inventory: list | None) -> dict[str, An
     missing: list[str] = []
     modified: list[str] = []
     inconsistent: list[str] = []
+    unexpected: list[str] = []
     if not isinstance(inventory, list) or not inventory:
         return {
             "status": "missing_inventory",
             "missing": list(INVENTORY_REQUIRED),
             "modified": [],
             "inconsistent": ["sealed inventory absent or empty"],
+            "unexpected": [],
             "ok": False,
         }
     by_path = {}
@@ -188,17 +190,39 @@ def verify_evidence_inventory(out: Path, inventory: list | None) -> dict[str, An
     checkpoint_entries = [p for p in by_path if p.startswith("checkpoints/")]
     if not checkpoint_entries and (out / "checkpoints").is_dir():
         inconsistent.append("checkpoints directory present but no checkpoint entries sealed")
+    # Detect evidence-bearing checkpoint files present on disk but absent from inventory.
+    checkpoints = out / "checkpoints"
+    if checkpoints.is_dir():
+        for path in sorted(checkpoints.rglob("*.json")):
+            if not path.is_file() or path.is_symlink():
+                continue
+            rel = _rel(path, out)
+            if rel not in by_path:
+                unexpected.append(rel)
+                inconsistent.append("unexpected checkpoint artifact: " + rel)
     status = "intact"
-    if missing or modified or inconsistent:
-        status = "inconsistent" if (modified or inconsistent) else "incomplete"
+    if missing or modified or inconsistent or unexpected:
+        status = "inconsistent" if (modified or inconsistent or unexpected) else "incomplete"
     return {
         "status": status,
         "missing": sorted(set(missing)),
         "modified": sorted(set(modified)),
         "inconsistent": inconsistent,
+        "unexpected": sorted(set(unexpected)),
         "ok": status == "intact",
         "sealed_entry_count": len(by_path),
     }
+
+
+def _numeric_exactly_equal(left: Any, right: Any) -> bool:
+    """Exact numeric agreement without truncating floats to int."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return left == right
+    if type(left) not in (int, float) or type(right) not in (int, float):
+        return False
+    if not math.isfinite(left) or not math.isfinite(right):
+        return False
+    return left == right or float(left) == float(right)
 
 
 def _metric_agreement(recorded: dict, independent: dict) -> tuple[bool, list[str]]:
@@ -210,12 +234,80 @@ def _metric_agreement(recorded: dict, independent: dict) -> tuple[bool, list[str
         if key not in independent:
             reasons.append("missing_independent_metric:" + key)
             continue
-        try:
-            if int(recorded[key]) != int(independent[key]):
-                reasons.append("metric_mismatch:" + key)
-        except (TypeError, ValueError):
-            reasons.append("metric_uncomparable:" + key)
+        if not _numeric_exactly_equal(recorded[key], independent[key]):
+            reasons.append("metric_mismatch:" + key)
     return (not reasons), reasons
+
+
+def inspect_run_gates(
+    out: Path,
+    *,
+    best_source: str | None = None,
+    best_program_id: str | None = None,
+) -> dict[str, Any]:
+    """Actual ledger, candidate-identity and required-file checks (no optimistic flags)."""
+    conflicts: set[str] = set()
+    candidates: dict[str, dict[str, Any]] = {}
+    for path in sorted(out.glob("checkpoints/checkpoint_*/programs/*.json")):
+        try:
+            raw = read_json(path)
+            pid, source = raw.get("id"), raw.get("code")
+            if not isinstance(pid, str) or pid != path.stem or not isinstance(source, str):
+                conflicts.add(path.stem if isinstance(path.stem, str) else "invalid")
+                continue
+            rec = {
+                "source_sha256": sha(source),
+                "parent_id": raw.get("parent_id"),
+                "metrics": metrics_only(raw.get("metrics")),
+                "iteration": raw.get("iteration_found"),
+            }
+            old = candidates.get(pid)
+            if old and any(old[k] != rec[k] for k in ("source_sha256", "parent_id", "metrics", "iteration")):
+                conflicts.add(pid)
+            else:
+                candidates[pid] = rec
+        except (OSError, ValueError, TypeError, AttributeError):
+            conflicts.add(path.stem)
+    if isinstance(best_source, str) and best_source and isinstance(best_program_id, str):
+        old = candidates.get(best_program_id)
+        if old and old["source_sha256"] != sha(best_source):
+            conflicts.add(best_program_id)
+    ledger = out / "evaluation_attempts.jsonl"
+    attempt_count = 0
+    ledger_errors: list[str] = []
+    if ledger.is_file():
+        try:
+            with ledger.open(encoding="utf-8") as handle:
+                for idx, line in enumerate(handle, 1):
+                    if not line.strip():
+                        continue
+                    attempt_count += 1
+                    try:
+                        raw = json.loads(line)
+                        source = raw.get("source")
+                        if not isinstance(source, str) or sha(source) != raw.get("source_sha256"):
+                            ledger_errors.append("attempt_identity_mismatch:" + str(idx))
+                    except (ValueError, TypeError):
+                        ledger_errors.append("attempt_unreadable:" + str(idx))
+        except (OSError, UnicodeError) as exc:
+            ledger_errors.append("ledger_unreadable:" + str(exc))
+    required_missing = [rel for rel in INVENTORY_REQUIRED if not (out / rel).is_file()]
+    return {
+        "attempt_ledger_present": ledger.is_file(),
+        "attempt_count": attempt_count,
+        "ledger_errors": ledger_errors,
+        "candidate_identity_conflict": bool(conflicts),
+        "conflicts": sorted(conflicts),
+        "required_missing": required_missing,
+        "required_complete": not required_missing,
+        "ok": (
+            ledger.is_file()
+            and attempt_count > 0
+            and not ledger_errors
+            and not conflicts
+            and not required_missing
+        ),
+    }
 
 
 def assess_dispositions(
@@ -571,6 +663,222 @@ def seal_experiment_record(out: Path, record: dict) -> dict:
         **record,
     }
     return atomic_record(sealed_root, identity, payload, replace=False)
+
+
+def finalize_terminal_manifest(
+    out: Path,
+    *,
+    terminal: str,
+    finished_at: str | None,
+    error: str | None,
+    returncode: int | None,
+    post_run_review: dict | None,
+    best_source_sha256: str | None,
+    dispositions: dict,
+) -> dict:
+    """Write the terminal manifest once, before sealing. Never embeds seal hash."""
+    manifest_path = out / "studio_manifest.json"
+    manifest = read_json(manifest_path)
+    if not isinstance(manifest, dict):
+        raise ValueError("studio manifest missing or invalid")
+    # Drop any prior seal pointer to avoid manifest↔seal circular hashing.
+    manifest.pop("sealed_content_sha256", None)
+    manifest.update(
+        status=terminal,
+        finished_at=finished_at,
+        error=error,
+        returncode=returncode,
+        post_run_review=post_run_review,
+        best_source_sha256=best_source_sha256,
+        execution_status=dispositions.get("execution_status"),
+        computational_correctness=dispositions.get("computational_correctness"),
+        evidence_completeness=dispositions.get("evidence_completeness"),
+        evidence_verification_status=dispositions.get("evidence_verification_status"),
+        scientific_acceptance=dispositions.get("scientific_acceptance"),
+    )
+    atomic_json(manifest_path, manifest)
+    return manifest
+
+
+def publish_terminal_evidence(
+    out: Path,
+    *,
+    benchmark: str,
+    terminal: str,
+    finished_at: str | None,
+    error: str | None,
+    returncode: int | None,
+    post_run_review: dict | None,
+    best_source: str | None,
+    metrics: dict | None,
+    attempt_count: int | None = None,
+    model: str | None = None,
+    iterations: int | None = None,
+    started_at: str | None = None,
+    model_digest: str | None = None,
+    evaluator_path: Path | None = None,
+    seed_source: str | None = None,
+) -> dict[str, Any]:
+    """Finalize manifest, verify gates/inventory, then seal. Manifest is not rewritten after seal."""
+    metrics = metrics or {}
+    gates = inspect_run_gates(
+        out,
+        best_source=best_source,
+        best_program_id=metrics.get("program_id") if isinstance(metrics.get("program_id"), str) else None,
+    )
+    if attempt_count is None:
+        attempt_count = gates["attempt_count"]
+    manifest = read_json(out / "studio_manifest.json")
+    evaluator_matched = False
+    if evaluator_path is not None and isinstance(manifest, dict):
+        evaluator_matched = bool(
+            manifest.get("run_id") == out.name
+            and manifest.get("benchmark_id") == benchmark
+            and manifest.get("evaluator_sha256") == file_sha(evaluator_path)
+        )
+    if seed_source is None:
+        seed_path = out / "inputs" / "initial_program.py"
+        if seed_path.is_file():
+            seed_source = seed_path.read_text(encoding="utf-8")
+    review = post_run_review if isinstance(post_run_review, dict) else None
+    # Inventory readiness is from actual required-file/ledger/candidate gates — not optimism.
+    dispositions = assess_dispositions(
+        benchmark=benchmark,
+        execution_status=terminal,
+        best_source=best_source,
+        recorded_metrics=metrics_only(metrics),
+        evaluator_review=review,
+        attempt_count=int(attempt_count),
+        seed_source=seed_source,
+        attempt_ledger_present=gates["attempt_ledger_present"] and not gates["ledger_errors"],
+        evaluator_matches_manifest=evaluator_matched,
+        candidate_identity_conflict=gates["candidate_identity_conflict"],
+        seal_valid=True,
+        inventory_ok=gates["required_complete"] and gates["ok"],
+    )
+    finalize_terminal_manifest(
+        out,
+        terminal=terminal,
+        finished_at=finished_at,
+        error=error,
+        returncode=returncode,
+        post_run_review=post_run_review,
+        best_source_sha256=sha(best_source) if best_source else None,
+        dispositions=dispositions,
+    )
+    record = build_seal_record(
+        out,
+        run_id=out.name,
+        benchmark=benchmark,
+        dispositions=dispositions,
+        metrics=metrics,
+        best_source=best_source,
+        post_run_review=post_run_review,
+        attempt_count=int(attempt_count),
+        model=model,
+        iterations=iterations,
+        error=error,
+        started_at=started_at,
+        finished_at=finished_at,
+        model_digest=model_digest,
+    )
+    inventory_check = verify_evidence_inventory(out, record.get("evidence_inventory"))
+    if not inventory_check.get("ok"):
+        dispositions = assess_dispositions(
+            benchmark=benchmark,
+            execution_status=terminal,
+            best_source=best_source,
+            recorded_metrics=metrics_only(metrics),
+            evaluator_review=review,
+            attempt_count=int(attempt_count),
+            seed_source=seed_source,
+            attempt_ledger_present=gates["attempt_ledger_present"] and not gates["ledger_errors"],
+            evaluator_matches_manifest=evaluator_matched,
+            candidate_identity_conflict=gates["candidate_identity_conflict"],
+            seal_valid=True,
+            inventory_ok=False,
+        )
+        # Re-finalize so the inventored manifest matches seal dispositions, then recollect.
+        finalize_terminal_manifest(
+            out,
+            terminal=terminal,
+            finished_at=finished_at,
+            error=error,
+            returncode=returncode,
+            post_run_review=post_run_review,
+            best_source_sha256=sha(best_source) if best_source else None,
+            dispositions=dispositions,
+        )
+        record = build_seal_record(
+            out,
+            run_id=out.name,
+            benchmark=benchmark,
+            dispositions=dispositions,
+            metrics=metrics,
+            best_source=best_source,
+            post_run_review=post_run_review,
+            attempt_count=int(attempt_count),
+            model=model,
+            iterations=iterations,
+            error=error,
+            started_at=started_at,
+            finished_at=finished_at,
+            model_digest=model_digest,
+        )
+        inventory_check = verify_evidence_inventory(out, record.get("evidence_inventory"))
+        if not inventory_check.get("ok"):
+            raise ValueError(
+                "terminal inventory inconsistent after finalize: "
+                + json.dumps({
+                    "missing": inventory_check.get("missing"),
+                    "modified": inventory_check.get("modified"),
+                    "unexpected": inventory_check.get("unexpected"),
+                    "inconsistent": inventory_check.get("inconsistent"),
+                }, sort_keys=True)
+            )
+    record["preflight_gates"] = {
+        "attempt_count": gates["attempt_count"],
+        "attempt_ledger_present": gates["attempt_ledger_present"],
+        "candidate_identity_conflict": gates["candidate_identity_conflict"],
+        "conflicts": gates["conflicts"],
+        "ledger_errors": gates["ledger_errors"],
+        "required_missing": gates["required_missing"],
+    }
+    record["inventory_verification_at_seal"] = {
+        "status": inventory_check.get("status"),
+        "ok": inventory_check.get("ok"),
+    }
+    try:
+        sealed = seal_experiment_record(out, record)
+    except FileExistsError:
+        assessment = store_assessment(
+            out,
+            {
+                "dispositions": dispositions,
+                "metrics": metrics,
+                "post_run_verification": post_run_review,
+                "attempt_count": attempt_count,
+                "note": "terminal_seal_already_present",
+            },
+        )
+        sealed = load_sealed_record(out)
+        if sealed is None:
+            raise
+        sealed = dict(sealed)
+        sealed["assessment_id"] = assessment.get("assessment_id")
+        return sealed
+    # Seal identity lives under sealed/ only — never rewrite inventored studio_manifest.json.
+    pointer = {
+        "experiment_id": out.name,
+        "content_sha256": sealed["content_sha256"],
+        "note": "seal identity pointer; manifest is not rewritten after inventory seal",
+    }
+    atomic_json(out / "sealed" / "terminal_pointer.json", pointer)
+    # Confirm inventored manifest still matches the sealed inventory after pointer write.
+    post = verify_evidence_inventory(out, sealed.get("evidence_inventory"))
+    if not post.get("ok"):
+        raise ValueError("manifest or evidence changed after seal publication")
+    return sealed
 
 
 def store_assessment(out: Path, assessment: dict) -> dict:

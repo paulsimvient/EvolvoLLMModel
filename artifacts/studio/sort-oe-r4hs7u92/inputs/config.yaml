@@ -1,0 +1,33 @@
+max_iterations: 20
+checkpoint_interval: 1
+random_seed: 42
+llm:
+  primary_model: "qwen2.5-coder:7b"
+  primary_model_weight: 1.0
+  api_base: "http://127.0.0.1:11434/v1"
+  api_key: "ollama"
+  temperature: 0.7
+  max_tokens: 1500
+  timeout: 120
+prompt:
+  system_message: |
+    Discover a more compact correct sorting network for eight inputs.
+    Each ordered pair (i,j), 0 <= i < j < 8, compares current values at
+    wires i and j and swaps them if out of ascending order.
+    Return exactly one function def sort_network(): with a single return
+    of a literal list of comparator pairs. No other executable statements,
+    calls, imports or syntax. The trusted evaluator interprets this list.
+    Fitness requires exhaustive correctness on all 256 binary inputs before
+    any compactness credit; shorter incorrect networks never outrank a
+    fully correct network. Independent post-run verification is separate.
+    Preserve EVOLVE-BLOCK markers and return complete revised source.
+database:
+  population_size: 32
+  archive_size: 16
+  num_islands: 2
+evaluator:
+  timeout: 5
+  parallel_evaluations: 1
+  cascade_evaluation: false
+diff_based_evolution: false
+max_code_length: 4096

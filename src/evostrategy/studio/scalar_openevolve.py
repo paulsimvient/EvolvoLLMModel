@@ -150,79 +150,28 @@ def _independent_review(out: Path, evaluator: Path = EVALUATOR) -> dict[str, Any
     return result
 
 
-def _seal_completed_run(job: ScalarOeJob, out: Path, terminal: str) -> dict[str, Any] | None:
-    """Seal dispositions + retained attempt evidence after terminal execution."""
-    attempt_count = 0
-    ledger = out / "evaluation_attempts.jsonl"
-    if ledger.is_file():
-        attempt_count = sum(1 for _ in ledger.open(encoding="utf-8") if _.strip())
-    seed_path = out / "inputs" / "initial_program.py"
-    seed_source = seed_path.read_text(encoding="utf-8") if seed_path.is_file() else None
-    review = job.independent_review if isinstance(job.independent_review, dict) else None
-    manifest = None
-    manifest_path = out / "studio_manifest.json"
+def _seal_completed_run(
+    job: ScalarOeJob, out: Path, terminal: str, returncode: int | None
+) -> dict[str, Any] | None:
+    """Finalize terminal manifest, then seal inventory. Manifest is not rewritten after seal."""
     try:
-        if manifest_path.is_file():
-            manifest = evidence.read_json(manifest_path)
-    except (OSError, ValueError, TypeError):
-        manifest = None
-    trusted = BENCHMARKS[job.benchmark][0] / "evaluator.py"
-    evaluator_matched = bool(
-        isinstance(manifest, dict)
-        and manifest.get("run_id") == out.name
-        and manifest.get("benchmark_id") == job.benchmark
-        and manifest.get("evaluator_sha256") == evidence.file_sha(trusted)
-    )
-    model_digest = evidence.probe_model_digest(job.model)
-    # Seal is published atomically with this record; inventory is embedded now.
-    dispositions = evidence.assess_dispositions(
-        benchmark=job.benchmark,
-        execution_status=terminal,
-        best_source=job.best_source,
-        recorded_metrics=job.metrics or {},
-        evaluator_review=review,
-        attempt_count=attempt_count,
-        seed_source=seed_source,
-        attempt_ledger_present=ledger.is_file(),
-        evaluator_matches_manifest=evaluator_matched,
-        candidate_identity_conflict=False,
-        seal_valid=True,
-        inventory_ok=True,
-    )
-    record = evidence.build_seal_record(
-        out,
-        run_id=job.run_id,
-        benchmark=job.benchmark,
-        dispositions=dispositions,
-        metrics=job.metrics,
-        best_source=job.best_source,
-        post_run_review=job.independent_review,
-        attempt_count=attempt_count,
-        model=job.model,
-        iterations=job.iterations,
-        error=job.error,
-        started_at=job.started_at,
-        finished_at=job.finished_at,
-        model_digest=model_digest,
-    )
-    try:
-        sealed = evidence.seal_experiment_record(out, record)
-        return sealed
+        return evidence.publish_terminal_evidence(
+            out,
+            benchmark=job.benchmark,
+            terminal=terminal,
+            finished_at=job.finished_at,
+            error=job.error,
+            returncode=returncode,
+            post_run_review=job.independent_review,
+            best_source=job.best_source,
+            metrics=job.metrics,
+            model=job.model,
+            iterations=job.iterations,
+            started_at=job.started_at,
+            model_digest=evidence.probe_model_digest(job.model),
+            evaluator_path=BENCHMARKS[job.benchmark][0] / "evaluator.py",
+        )
     except FileExistsError:
-        # Terminal seal is immutable; retain a separate assessment instead.
-        try:
-            evidence.store_assessment(
-                out,
-                {
-                    "dispositions": dispositions,
-                    "metrics": job.metrics,
-                    "post_run_verification": job.independent_review,
-                    "attempt_count": attempt_count,
-                    "note": "terminal_seal_already_present",
-                },
-            )
-        except Exception as assess_exc:  # noqa: BLE001
-            job.error = (job.error or "") + f"; assessment_failed:{assess_exc}"
         return evidence.load_sealed_record(out)
     except Exception as exc:  # noqa: BLE001
         job.error = (job.error or "") + f"; seal_failed:{exc}"
@@ -456,44 +405,55 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
             pass
     finally:
         job.finished_at = datetime.now(timezone.utc).isoformat()
-        sealed = None
         try:
-            sealed = _seal_completed_run(job, out, terminal)
-            manifest = evidence.read_json(manifest_path)
-            dispositions = (sealed or {}).get("dispositions") if sealed else None
-            if dispositions is None:
-                dispositions = evidence.assess_dispositions(
-                    benchmark=job.benchmark,
-                    execution_status=terminal,
-                    best_source=job.best_source,
-                    recorded_metrics=job.metrics or {},
-                    evaluator_review=job.independent_review if isinstance(job.independent_review, dict) else None,
-                    attempt_count=sum(1 for _ in (out / "evaluation_attempts.jsonl").open(encoding="utf-8") if _.strip())
-                    if (out / "evaluation_attempts.jsonl").is_file() else 0,
-                    seed_source=(out / "inputs" / "initial_program.py").read_text(encoding="utf-8")
-                    if (out / "inputs" / "initial_program.py").is_file() else None,
-                    attempt_ledger_present=(out / "evaluation_attempts.jsonl").is_file(),
-                    evaluator_matches_manifest=True,
-                    seal_valid=bool(sealed),
-                    inventory_ok=bool(sealed and sealed.get("evidence_inventory")),
-                )
-            manifest.update(
-                status=terminal,
-                finished_at=job.finished_at,
-                error=job.error,
-                returncode=returncode,
-                post_run_review=job.independent_review,
-                best_source_sha256=evidence.sha(job.best_source) if job.best_source else None,
-                execution_status=dispositions.get("execution_status"),
-                computational_correctness=dispositions.get("computational_correctness"),
-                evidence_completeness=dispositions.get("evidence_completeness"),
-                evidence_verification_status=dispositions.get("evidence_verification_status"),
-                scientific_acceptance=dispositions.get("scientific_acceptance"),
-                sealed_content_sha256=(sealed or {}).get("content_sha256"),
-            )
-            evidence.atomic_json(manifest_path, manifest)
+            # publish_terminal_evidence finalizes the inventored manifest before sealing
+            # and must not rewrite studio_manifest.json afterward (no seal-hash cycle).
+            sealed = _seal_completed_run(job, out, terminal, returncode)
+            if sealed is None and terminal == "complete":
+                terminal = "failed"
+                if not job.error:
+                    job.error = "terminal evidence seal failed"
+            elif sealed is None:
+                # Still record a failed/incomplete terminal manifest without a seal pointer.
+                try:
+                    evidence.finalize_terminal_manifest(
+                        out,
+                        terminal=terminal,
+                        finished_at=job.finished_at,
+                        error=job.error,
+                        returncode=returncode,
+                        post_run_review=job.independent_review,
+                        best_source_sha256=evidence.sha(job.best_source) if job.best_source else None,
+                        dispositions=evidence.assess_dispositions(
+                            benchmark=job.benchmark,
+                            execution_status=terminal,
+                            best_source=job.best_source,
+                            recorded_metrics=job.metrics or {},
+                            evaluator_review=job.independent_review
+                            if isinstance(job.independent_review, dict)
+                            else None,
+                            attempt_count=sum(
+                                1
+                                for _ in (out / "evaluation_attempts.jsonl").open(encoding="utf-8")
+                                if _.strip()
+                            )
+                            if (out / "evaluation_attempts.jsonl").is_file()
+                            else 0,
+                            seed_source=(out / "inputs" / "initial_program.py").read_text(
+                                encoding="utf-8"
+                            )
+                            if (out / "inputs" / "initial_program.py").is_file()
+                            else None,
+                            attempt_ledger_present=(out / "evaluation_attempts.jsonl").is_file(),
+                            evaluator_matches_manifest=None,
+                            seal_valid=False,
+                            inventory_ok=False,
+                        ),
+                    )
+                except (OSError, ValueError, TypeError):
+                    pass
         except (OSError, ValueError, TypeError) as exc:
             terminal = "failed"
-            job.error = "terminal manifest could not be recorded: " + str(exc)
+            job.error = "terminal evidence could not be recorded: " + str(exc)
         finally:
             job.status = terminal

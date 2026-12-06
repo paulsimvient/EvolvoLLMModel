@@ -419,6 +419,103 @@ class SortingDiscoveryTests(unittest.TestCase):
             self.assertFalse(details["known_reference"]["evolutionary_discovery"])
             self.assertEqual(details["dispositions"]["scientific_acceptance"], "not_accepted")
 
+    def test_exact_metric_agreement_rejects_truncated_floats(self):
+        """P0 close: exact metric agreement without int() truncation."""
+        source = (BENCH / "initial_program.py").read_text()
+        truncated = discovery_evidence.assess_dispositions(
+            benchmark="sorting",
+            execution_status="complete",
+            best_source=source,
+            recorded_metrics={
+                "exhaustive_binary_passed": 256.9,
+                "exhaustive_binary_cases": 256,
+                "comparators": 28,
+            },
+            evaluator_review=None,
+            attempt_count=1,
+            seed_source=source,
+            attempt_ledger_present=True,
+            evaluator_matches_manifest=True,
+            seal_valid=True,
+            inventory_ok=True,
+        )
+        self.assertNotEqual(truncated["evidence_verification_status"], "verified")
+        self.assertIn("metric_mismatch:exhaustive_binary_passed", truncated["reasons"])
+
+    def test_unexpected_checkpoint_artifact_detected(self):
+        source = (BENCH / "initial_program.py").read_text()
+        with tempfile.TemporaryDirectory(prefix="sort-oe-") as tmp:
+            out = Path(tmp)
+            _seed_run(out, source)
+            discovery_evidence.seal_experiment_record(
+                out,
+                discovery_evidence.build_seal_record(
+                    out, run_id=out.name, benchmark="sorting",
+                    dispositions={"execution_status": "complete", "scientific_acceptance": "not_accepted"},
+                    metrics={"comparators": 28}, best_source=source, post_run_review=None,
+                    attempt_count=1, model="m", iterations=1, error=None,
+                    started_at=None, finished_at=None,
+                ),
+            )
+            extra = out / "checkpoints" / "checkpoint_1" / "programs" / "extra-id.json"
+            extra.write_text(json.dumps({"id": "extra-id", "code": source}))
+            check = discovery_evidence.verify_evidence_inventory(
+                out, discovery_evidence.load_sealed_record(out)["evidence_inventory"]
+            )
+            self.assertFalse(check["ok"])
+            self.assertTrue(any("extra-id.json" in p for p in check["unexpected"]))
+
+    def test_terminal_publication_sequence_manifest_stable(self):
+        """Integration: finalize manifest before seal; no seal-hash circular rewrite."""
+        source = (BENCH / "initial_program.py").read_text()
+        with tempfile.TemporaryDirectory(prefix="sort-oe-") as tmp:
+            out = Path(tmp)
+            _seed_run(out, source)
+            sealed = discovery_evidence.publish_terminal_evidence(
+                out,
+                benchmark="sorting",
+                terminal="complete",
+                finished_at="2026-12-06T20:00:00+00:00",
+                error=None,
+                returncode=0,
+                post_run_review={
+                    "exhaustive_binary_passed": 256,
+                    "exhaustive_binary_cases": 256,
+                    "zero_one_verified": True,
+                    "independent_agreement": "matched",
+                },
+                best_source=source,
+                metrics={
+                    "program_id": "p1",
+                    "combined_score": 1.5625,
+                    "exhaustive_binary_passed": 256,
+                    "exhaustive_binary_cases": 256,
+                    "comparators": 28,
+                },
+                model="qwen2.5-coder:7b",
+                iterations=1,
+                started_at="2026-12-06T19:59:00+00:00",
+                evaluator_path=BENCH / "evaluator.py",
+                seed_source=source,
+            )
+            manifest = discovery_evidence.read_json(out / "studio_manifest.json")
+            self.assertNotIn("sealed_content_sha256", manifest)
+            self.assertEqual(manifest["status"], "complete")
+            inv = sealed["evidence_inventory"]
+            manifest_entry = next(item for item in inv if item["path"] == "studio_manifest.json")
+            self.assertEqual(manifest_entry["sha256"], discovery_evidence.file_sha(out / "studio_manifest.json"))
+            reload = discovery_evidence.reload_sealed_evidence(out)
+            self.assertTrue(reload["seal_valid"])
+            self.assertTrue(reload["inventory_verification"]["ok"])
+            self.assertEqual(reload["seal_identity"], sealed["content_sha256"])
+            self.assertTrue((out / "sealed" / "terminal_pointer.json").is_file())
+            # Simulate application restart: drop any in-memory job table and reload.
+            with scalar_openevolve._lock:
+                scalar_openevolve._jobs.clear()
+            again = discovery_evidence.reload_sealed_evidence(out)
+            self.assertEqual(again["seal_identity"], sealed["content_sha256"])
+            self.assertTrue(again["inventory_verification"]["ok"])
+
     def test_benchmark_allowlist(self):
         with self.assertRaises(ValueError):
             scalar_openevolve.start_run(benchmark="unknown")

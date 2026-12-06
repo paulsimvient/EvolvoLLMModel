@@ -2,7 +2,8 @@
 
 **Branch:** `research/unified-openevolve-discovery`  
 **Baseline (P0.1–P0.5):** `082a9eb27317012ee0f609a344fe904580a4acbc`  
-**Scope:** P0.1–P0.10 complete. P1 deferred pending independent acceptance review.
+**P0.6–P0.10 tip:** `beaf0bb82f30d4577b78962477a780fb847b51db`  
+**Scope:** P0 closed after terminal-publication corrective. P1 may proceed.
 
 ## Design requirements addressed
 
@@ -67,9 +68,23 @@
 
 Export: `artifacts/review/sort-oe-f0vii89c/`. Original terminal seal was not rewritten.
 
+## P0 close corrective (terminal publication)
+
+| Fix | Result |
+|-----|--------|
+| Manifest finalized before seal; no `sealed_content_sha256` in inventored manifest | Circular manifest↔seal hashing eliminated |
+| `inspect_run_gates` + inventory verify replace optimistic flags | Actual ledger, candidate identity and required-file checks |
+| Exact numeric metric agreement | No `int()` truncation |
+| Unexpected checkpoint `*.json` detection | Inventory reload reports `unexpected` |
+| Integration test `test_terminal_publication_sequence_manifest_stable` | Covers publish sequence |
+| Diagnostic native run | `sort-oe-r4hs7u92` · seal intact immediately and after in-memory restart |
+
+Historical records (`sort-oe-f0vii89c` and earlier) remain untouched.
+
 ## Remaining limitations
 
 - Scalar benchmark still uses trusted-evaluator replay (not a second independent implementation).
 - Failed LLM generations that never reach the evaluator are still not claimed in the ledger.
 - Historical seals without `evidence_inventory` report incomplete inventory on reload; new runs seal the full inventory.
-- P1 workspace consolidation and comparative LLM-vs-evolution experiments are not part of P0.
+- Live OpenEvolve compactness improvement over the 28-comparator seed remains **unestablished**.
+- P0 is closed for this slice; P1 architectural consolidation is next.
