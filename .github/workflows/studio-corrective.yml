@@ -35,6 +35,7 @@ jobs:
             tests.test_evidence_integrity \
             tests.test_math_verification \
             tests.test_collective_game \
+            tests.test_campaigns \
             tests.test_evolution_experiments \
             tests.test_lineage_inventory \
             -v

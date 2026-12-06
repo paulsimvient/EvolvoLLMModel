@@ -87,6 +87,8 @@ app.add_middleware(
 )
 
 app.include_router(geo_router)
+from evostrategy.studio.campaign_routes import router as campaign_router
+app.include_router(campaign_router)
 from evostrategy.studio.collective_routes import router as collective_router
 app.include_router(collective_router)
 

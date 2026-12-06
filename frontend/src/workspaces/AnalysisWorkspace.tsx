@@ -1,4 +1,5 @@
 import ReactECharts from "echarts-for-react";
+import { CampaignWorkspace } from "./CampaignWorkspace";
 import { useEffect, useMemo, useState } from "react";
 import { ExperimentNarrative, SciRow, SciSection } from "../components/SciSection";
 
@@ -50,6 +51,7 @@ type Recorded = {
  * Maritime / numerical / OpenEvolve clocks remain independent.
  */
 export function AnalysisWorkspace() {
+  const [campaignMode,setCampaignMode] = useState(false);
   const [items, setItems] = useState<ExpSummary[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [records, setRecords] = useState<Recorded[]>([]);
@@ -164,6 +166,7 @@ export function AnalysisWorkspace() {
     }));
   }, [lineage]);
 
+  if (campaignMode) return <div className="campaign-host"><button className="secondary" onClick={()=>setCampaignMode(false)}>Back to experiment comparison</button><CampaignWorkspace /></div>;
   return (
     <div className="workspace-stack">
       <ExperimentNarrative
@@ -176,6 +179,7 @@ export function AnalysisWorkspace() {
     <div className="analysis-workspace-grid">
       <aside className="panel left">
         <h2>Analysis</h2>
+        <button data-testid="analysis-campaigns" onClick={()=>setCampaignMode(true)}>Scientific campaigns</button>
         <p className="hint">
           Scientific comparison of recorded mathematical results. World, Evolution, and Program
           lineage clocks stay independent — no fabricated control links.

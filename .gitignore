@@ -18,3 +18,5 @@ artifacts/sim_runs/
 artifacts/studio/math_discovery/
 artifacts/studio/openspiel/
 artifacts/studio/evolution/
+
+/artifacts/studio/campaigns/

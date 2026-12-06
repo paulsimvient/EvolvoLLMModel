@@ -263,3 +263,22 @@ test("collective game decisions and read-only replay",async({page})=>{
   await expect(page.getByTestId("collective-round")).toHaveText("2 / 12");
   await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_8_collective_screenshot.png"),fullPage:true});
 });
+
+test("scientific campaign seal execute inspect and export",async({page})=>{
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-analysis").click();
+  await page.getByTestId("analysis-campaigns").click();
+  await page.getByLabel("Predefined seeds").fill("42,43");
+  await page.getByLabel("Iterations",{exact:true}).fill("3");
+  await page.getByLabel("Population multiplier").fill("5");
+  await page.getByTestId("campaign-create").click();
+  await expect(page.getByTestId("campaign-state")).toHaveText("planned");
+  await page.getByTestId("campaign-execute").click();
+  await expect(page.getByTestId("campaign-state")).toHaveText("finished",{timeout:30000});
+  await expect(page.getByTestId("campaign-execute")).toBeDisabled();
+  await expect(page.getByRole("cell",{name:"completed",exact:true})).toHaveCount(2);
+  const download=page.waitForEvent("download");
+  await page.getByTestId("campaign-export").click();
+  expect((await download).suggestedFilename()).toMatch(/^campaign-.*\.json$/);
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_9_campaign_screenshot.png"),fullPage:true});
+});
