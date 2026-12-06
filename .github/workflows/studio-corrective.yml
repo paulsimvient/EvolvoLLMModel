@@ -44,6 +44,7 @@ jobs:
             tests.test_historical_attempts \
             tests.test_scientific_evidence_core \
             tests.test_representation_experiment \
+            tests.test_openevolve_scalar_representation \
             -v
 
       - name: Execute fixed collective validation protocol

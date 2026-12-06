@@ -1,0 +1,30 @@
+# Fixed standalone scalar representation research. Never import candidate code.
+max_iterations: 5
+checkpoint_interval: 1
+random_seed: 42
+llm:
+  primary_model: "qwen2.5-coder:7b"
+  primary_model_weight: 1.0
+  api_base: "http://127.0.0.1:11434/v1"
+  api_key: "ollama"
+  temperature: 0.7
+  max_tokens: 512
+  timeout: 120
+prompt:
+  system_message: |
+    Improve the scalar approximation of y = x*x at x = -2, -1, 0, 1, 2.
+    Return exactly one Python function def predict(x): with a single return
+    expression, using only x, finite numeric literals, +, -, *, parentheses.
+    No imports, calls, attributes, assignments, powers, loops, or other syntax.
+    The evaluator interprets the arithmetic syntax as data; it does not run Python.
+    Keep EVOLVE-BLOCK markers and provide complete revised source.
+database:
+  population_size: 8
+  archive_size: 4
+  num_islands: 2
+evaluator:
+  timeout: 5
+  parallel_evaluations: 1
+  cascade_evaluation: false
+diff_based_evolution: false
+max_code_length: 1024
