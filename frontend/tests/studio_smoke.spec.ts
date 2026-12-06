@@ -209,12 +209,13 @@ test("analysis workspace compares recorded experiments", async ({ page }) => {
   });
   const runBody = await runRes.json();
   await page.getByRole("button", { name: "Analysis", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Analysis", exact: true })).toBeVisible();
+  await expect(page.getByTestId("analysis-surface-nav")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Numerical experiment comparison", exact: true })).toBeVisible();
   await expect(page.getByText(runBody.experiment_id)).toBeVisible({ timeout: 10000 });
 
   const shot = path.resolve(
     __dirname,
-    "../../artifacts/studio/increment_7_analysis_screenshot.png",
+    "../../artifacts/studio/increment_13_analysis_screenshot.png",
   );
   await page.screenshot({ path: shot, fullPage: true });
 });
@@ -315,6 +316,7 @@ test("recorded collective validation evidence is read only",async({page})=>{
   await page.getByTestId("nav-analysis").click();
   await page.getByTestId("analysis-validation").click();
   await expect(page.getByTestId("validation-totals")).toContainText("192 / 192");
+  await expect(page.getByTestId("validation-layers")).toContainText("Verification layers");
   await expect(page.getByTestId("validation-check")).toContainText("no simulation rerun");
   await page.getByTestId("validation-counterexample").first().click();
   await expect(page.getByTestId("validation-frame")).toContainText("Round 0");
@@ -325,5 +327,44 @@ test("recorded collective validation evidence is read only",async({page})=>{
   expect((await dl).suggestedFilename()).toMatch(/^validation-.*\.json$/);
   const after=await (await page.request.get("http://127.0.0.1:8765/api/collective/validation/reports")).json();
   expect(after.items).toEqual(list.items);
-  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_12_validation_screenshot.png"),fullPage:true});
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_13_validation_screenshot.png"),fullPage:true});
+});
+
+test("increment 13 workspace screenshots and analysis surface switching", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("http://127.0.0.1:8765/");
+  const shot = (name: string) =>
+    page.screenshot({
+      path: path.resolve(__dirname, `../../artifacts/studio/increment_13_${name}_screenshot.png`),
+      fullPage: true,
+    });
+
+  await expect(page.getByTestId("collective-workspace")).toBeVisible();
+  await shot("agents");
+
+  await page.getByTestId("nav-world").click();
+  await expect(page.getByTestId("map-legend")).toBeVisible();
+  await shot("world");
+
+  await page.getByTestId("nav-evolution").click();
+  await expect(page.getByRole("heading", { name: "Evolution", exact: true })).toBeVisible();
+  await shot("evolution");
+
+  await page.getByTestId("nav-lineage").click();
+  await expect(page.getByRole("heading", { name: "Program lineage", exact: true })).toBeVisible();
+  await shot("lineage");
+
+  await page.getByTestId("nav-analysis").click();
+  await expect(page.getByTestId("analysis-surface-nav")).toBeVisible();
+  await page.getByTestId("analysis-campaigns").click();
+  await expect(page.getByTestId("campaign-workspace")).toBeVisible();
+  await shot("campaigns");
+  await page.getByTestId("analysis-validation").click();
+  await expect(page.getByTestId("validation-workspace")).toBeVisible();
+  await page.getByTestId("analysis-comparison-tab").click();
+  await expect(page.getByRole("heading", { name: "Numerical experiment comparison", exact: true })).toBeVisible();
+
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.getByTestId("nav-world").click();
+  await shot("world_narrow");
 });

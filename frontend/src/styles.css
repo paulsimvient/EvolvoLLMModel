@@ -483,6 +483,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 @media(max-width:900px){.collective-grid{grid-template-columns:1fr;}.collective-metrics{grid-template-columns:repeat(2,1fr);}}
 
 .campaign-host {grid-row:3 / -1;min-height:0;overflow:auto;padding:12px;}
+.analysis-surface-nav {display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px 0;align-items:center;}
+.analysis-surface-nav button.active {border-color:var(--accent,#559DFF);background:var(--panel-deep);}
 .campaign-workspace {display:flex;flex-direction:column;gap:12px;padding:12px 0;}
 .campaign-grid {display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,3fr);gap:12px;}
 .campaign-form {display:flex;flex-direction:column;gap:10px;padding:12px;}

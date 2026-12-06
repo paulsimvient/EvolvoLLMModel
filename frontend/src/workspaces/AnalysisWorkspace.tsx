@@ -42,6 +42,7 @@ type Recorded = {
   legacy_records_note?: string;
   characteristics?: { definitions?: Record<string, string> };
   verification?: Record<string, unknown>;
+  load_time_numerical_check?: { status?: string; note?: string; recorded_verification_status?: string };
   evidence_schema?: string;
   content_sha256?: string;
   solver?: { callback_mode?: string; scipy_version?: string };
@@ -52,8 +53,8 @@ type Recorded = {
  * Maritime / numerical / OpenEvolve clocks remain independent.
  */
 export function AnalysisWorkspace() {
-  const [campaignMode,setCampaignMode] = useState(false);
-  const [validationMode,setValidationMode] = useState(false);
+  type AnalysisSurface = "comparison" | "campaigns" | "validation";
+  const [surface, setSurface] = useState<AnalysisSurface>("comparison");
   const [items, setItems] = useState<ExpSummary[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [records, setRecords] = useState<Recorded[]>([]);
@@ -168,8 +169,6 @@ export function AnalysisWorkspace() {
     }));
   }, [lineage]);
 
-  if (validationMode) return <div className="campaign-host"><button className="secondary" onClick={()=>setValidationMode(false)}>Back to experiment comparison</button><ValidationWorkspace /></div>;
-  if (campaignMode) return <div className="campaign-host"><button className="secondary" onClick={()=>setCampaignMode(false)}>Back to experiment comparison</button><CampaignWorkspace /></div>;
   return (
     <div className="workspace-stack">
       <ExperimentNarrative
@@ -177,13 +176,19 @@ export function AnalysisWorkspace() {
         computing="Independent objective recomputation and integrity checks on sealed numerical artifacts when present (Increment 6)."
         observe="Experiment selection, objective distributions, computational effort, verification status, and structural program properties."
         supports="Only conclusions backed by recorded evidence for the selected experiments — no composite cross-track scores."
-        unknown="Campaign aggregates not yet present; maritime–math causal links (none); unavailable features stay explicit."
+        unknown="Interrupted campaigns are not auto-resumed; maritime–math causal links (none); unavailable features stay explicit."
       />
+      <nav className="analysis-surface-nav" aria-label="Analysis surfaces" data-testid="analysis-surface-nav">
+        <button type="button" className={surface==="comparison"?"active":"secondary"} data-testid="analysis-comparison-tab" onClick={()=>setSurface("comparison")}>Numerical comparison</button>
+        <button type="button" className={surface==="campaigns"?"active":"secondary"} data-testid="analysis-campaigns" onClick={()=>setSurface("campaigns")}>Scientific campaigns</button>
+        <button type="button" className={surface==="validation"?"active":"secondary"} data-testid="analysis-validation" onClick={()=>setSurface("validation")}>Collective validation evidence</button>
+      </nav>
+      {surface==="campaigns" && <div className="campaign-host" data-testid="analysis-campaigns-panel"><CampaignWorkspace /></div>}
+      {surface==="validation" && <div className="campaign-host" data-testid="analysis-validation-panel"><ValidationWorkspace /></div>}
+      {surface==="comparison" && (
     <div className="analysis-workspace-grid">
       <aside className="panel left">
-        <h2>Analysis</h2>
-        <button data-testid="analysis-campaigns" onClick={()=>setCampaignMode(true)}>Scientific campaigns</button>
-        <button data-testid="analysis-validation" onClick={()=>setValidationMode(true)}>Collective validation evidence</button>
+        <h2>Numerical experiment comparison</h2>
         <p className="hint">
           Scientific comparison of recorded mathematical results. World, Evolution, and Program
           lineage clocks stay independent — no fabricated control links.
@@ -275,7 +280,7 @@ export function AnalysisWorkspace() {
             <SciRow label="Evidence schema" value={String(primary.evidence_schema ?? "unavailable")} mono />
             <SciRow label="Content hash" value={String(primary.content_sha256 ?? "unavailable")} mono />
             <SciRow
-              label="Verification"
+              label="Recorded verification"
               value={
                 primary.verification
                   ? String(
@@ -283,6 +288,14 @@ export function AnalysisWorkspace() {
                         "recorded verification object present",
                     )
                   : "unavailable — feature explicit when missing"
+              }
+            />
+            <SciRow
+              label="Load-time numerical check"
+              value={
+                primary.load_time_numerical_check
+                  ? `${primary.load_time_numerical_check.status ?? "—"} (independent of content hash)`
+                  : "unavailable"
               }
             />
             <SciRow label="Snapshots" value={String(primary.population_snapshot_count ?? "—")} />
@@ -302,6 +315,7 @@ export function AnalysisWorkspace() {
         </SciSection>
       </aside>
     </div>
+      )}
     </div>
   );
 }
