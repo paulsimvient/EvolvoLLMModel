@@ -10,11 +10,12 @@ discovery or generated policy execution. Those existing HOLD boundaries remain.
 Can native OpenEvolve discover shorter correct computational structures?
 The eight-wire sorting-network benchmark changes the actual ordered compare/swap
 operations, rather than fitting coefficients. Its seed is a correct 28-comparator
-insertion network. Training uses 128 binary inputs; correctness dominates
-fitness, then comparator count. Post-run review uses the other 128 binary inputs,
-all 256 binary inputs and four integer examples. Exhaustive binary verification
-supports correctness of a comparator network via the zero-one principle.
-No improvement is claimed until a real recorded native run supports it.
+insertion network. Fitness requires exhaustive correctness on all 256 binary
+inputs before any compactness credit (zero-one principle). Train/held-out splits
+remain recorded for inspection. Post-run review adds integer examples and an
+independently implemented verifier. Execution completion, evidence verification
+and scientific acceptance are separate dispositions. No improvement is claimed
+until a sealed record supports a shorter exhaustively correct network versus seed.
 
 The existing scalar benchmark remains a positive integration control. The
 fixed A/B regression remains a separate scientific control, not a discovery engine.
@@ -36,9 +37,10 @@ as source but do not have verified replay in this surface.
 The same native adapter launches both fixed allowlisted benchmarks. There is
 no new simulator, model provider, database or evolutionary framework. New
 manifests record benchmark, model, budget and evaluator/config/seed hashes.
-Held-out review is shown only after a completed run with matching evaluator.
-This is deterministic replay with the same trusted evaluator, not independent
-implementation validation. Hashes detect mismatch, not authenticity.
+Held-out and integer review are shown after a completed run with matching
+evaluator hash. Sorting runs additionally apply `independent_verify.py`, a
+separate implementation of parse/apply/exhaustive check. Hashes detect
+mismatch, not authenticity. Sealed discovery records use `evidence_integrity`.
 
 ## Acceptance (pending execution)
 

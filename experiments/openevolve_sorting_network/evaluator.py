@@ -1,4 +1,9 @@
-"""Pure eight-wire sorting-network benchmark; candidate source is inert data."""
+"""Pure eight-wire sorting-network benchmark; candidate source is inert data.
+
+Fitness: exhaustive binary correctness dominates. Compactness credit is awarded
+only after all 256 binary inputs sort correctly (zero-one principle). Train-split
+metrics remain reported for inspection but never unlock compactness alone.
+"""
 from __future__ import annotations
 
 import ast
@@ -62,12 +67,31 @@ def apply(network, values):
 
 
 def _metrics(network):
-    passed = sum(apply(network, row) == sorted(row) for row in TRAINING)
-    accuracy = passed / len(TRAINING)
-    score = accuracy if passed < len(TRAINING) else 1 + (MAX_COMPARATORS - len(network)) / MAX_COMPARATORS
-    return {"combined_score": score, "train_accuracy": accuracy,
-            "train_passed": passed, "train_cases": len(TRAINING),
-            "comparators": len(network), "valid_network": 1.0}
+    """Score exhaustive binary correctness first; compactness only if fully correct."""
+    exhaustive_passed = sum(apply(network, row) == sorted(row) for row in BINARY)
+    exhaustive_accuracy = exhaustive_passed / len(BINARY)
+    train_passed = sum(apply(network, row) == sorted(row) for row in TRAINING)
+    train_accuracy = train_passed / len(TRAINING)
+    held_passed = sum(apply(network, row) == sorted(row) for row in HELD_OUT)
+    if exhaustive_passed < len(BINARY):
+        # No compactness credit without exhaustive correctness.
+        score = exhaustive_accuracy
+    else:
+        score = 1.0 + (MAX_COMPARATORS - len(network)) / MAX_COMPARATORS
+    return {
+        "combined_score": score,
+        "train_accuracy": train_accuracy,
+        "train_passed": train_passed,
+        "train_cases": len(TRAINING),
+        "held_out_accuracy": held_passed / len(HELD_OUT),
+        "held_out_passed": held_passed,
+        "held_out_cases": len(HELD_OUT),
+        "exhaustive_binary_passed": exhaustive_passed,
+        "exhaustive_binary_cases": len(BINARY),
+        "exhaustive_correct": 1.0 if exhaustive_passed == len(BINARY) else 0.0,
+        "comparators": len(network),
+        "valid_network": 1.0,
+    }
 
 
 def _record(source, metrics, error=None):
@@ -95,7 +119,7 @@ def evaluate(program_path: str) -> dict:
         metrics = _metrics(parse(source))
     except (OSError, UnicodeError, SyntaxError, ValueError, RecursionError) as exc:
         error = str(exc)
-        metrics = {"combined_score": 0.0, "valid_network": 0.0}
+        metrics = {"combined_score": 0.0, "valid_network": 0.0, "exhaustive_correct": 0.0}
     _record(source, metrics, error)
     return metrics
 

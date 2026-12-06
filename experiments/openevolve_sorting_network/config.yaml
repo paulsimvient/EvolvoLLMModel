@@ -17,8 +17,9 @@ prompt:
     Return exactly one function def sort_network(): with a single return
     of a literal list of comparator pairs. No other executable statements,
     calls, imports or syntax. The trusted evaluator interprets this list.
-    Correctness dominates fitness; correct shorter networks score higher.
-    A separate exhaustive binary and integer review follows the run.
+    Fitness requires exhaustive correctness on all 256 binary inputs before
+    any compactness credit; shorter incorrect networks never outrank a
+    fully correct network. Independent post-run verification is separate.
     Preserve EVOLVE-BLOCK markers and return complete revised source.
 database:
   population_size: 32

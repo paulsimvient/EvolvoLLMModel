@@ -131,7 +131,68 @@ def _independent_review(out: Path, evaluator: Path = EVALUATOR) -> dict[str, Any
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     review = mod.review(str(src))
-    return {"status": "reviewed", **review}
+    result: dict[str, Any] = {"status": "reviewed", **review}
+    # Sorting: add independently implemented verification (separate code path).
+    if out.name.startswith("sort-oe-"):
+        try:
+            indep = evidence.load_independent_sorting_verify().verify_file(src)
+            result["independent_implementation"] = indep
+            if indep.get("exhaustive_binary_passed") != review.get("exhaustive_binary_passed"):
+                result["independent_agreement"] = "mismatch"
+            else:
+                result["independent_agreement"] = "matched"
+        except (OSError, ValueError, TypeError) as exc:
+            result["independent_implementation"] = {
+                "status": "failed",
+                "error": str(exc),
+            }
+            result["independent_agreement"] = "unavailable"
+    return result
+
+
+def _seal_completed_run(job: ScalarOeJob, out: Path, terminal: str) -> dict[str, Any] | None:
+    """Seal dispositions + retained attempt evidence after terminal execution."""
+    attempt_count = 0
+    ledger = out / "evaluation_attempts.jsonl"
+    if ledger.is_file():
+        attempt_count = sum(1 for _ in ledger.open(encoding="utf-8") if _.strip())
+    seed_path = out / "inputs" / "initial_program.py"
+    seed_source = seed_path.read_text(encoding="utf-8") if seed_path.is_file() else None
+    review = job.independent_review if isinstance(job.independent_review, dict) else None
+    dispositions = evidence.assess_dispositions(
+        benchmark=job.benchmark,
+        execution_status=terminal,
+        best_source=job.best_source,
+        recorded_metrics=job.metrics or {},
+        evaluator_review=review,
+        attempt_count=attempt_count,
+        seed_source=seed_source,
+    )
+    record = {
+        "run_id": job.run_id,
+        "benchmark_id": job.benchmark,
+        "model": job.model,
+        "iterations": job.iterations,
+        "execution_status": dispositions["execution_status"],
+        "evidence_verification_status": dispositions["evidence_verification_status"],
+        "scientific_acceptance": dispositions["scientific_acceptance"],
+        "dispositions": dispositions,
+        "metrics": job.metrics,
+        "best_source": job.best_source,
+        "best_source_sha256": evidence.sha(job.best_source) if job.best_source else None,
+        "post_run_review": job.independent_review,
+        "attempt_ledger_path": "evaluation_attempts.jsonl" if ledger.is_file() else None,
+        "attempt_count": attempt_count,
+        "error": job.error,
+        "started_at": job.started_at,
+        "finished_at": job.finished_at,
+    }
+    try:
+        sealed = evidence.seal_experiment_record(out, record)
+        return sealed
+    except Exception as exc:  # noqa: BLE001
+        job.error = (job.error or "") + f"; seal_failed:{exc}"
+        return None
 
 
 def summarize_run(path: Path) -> dict[str, Any]:
@@ -361,11 +422,35 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
             pass
     finally:
         job.finished_at = datetime.now(timezone.utc).isoformat()
+        sealed = None
         try:
+            sealed = _seal_completed_run(job, out, terminal)
             manifest = evidence.read_json(manifest_path)
-            manifest.update(status=terminal, finished_at=job.finished_at, error=job.error,
-                            returncode=returncode, post_run_review=job.independent_review,
-                            best_source_sha256=evidence.sha(job.best_source) if job.best_source else None)
+            dispositions = (sealed or {}).get("dispositions") if sealed else None
+            if dispositions is None:
+                dispositions = evidence.assess_dispositions(
+                    benchmark=job.benchmark,
+                    execution_status=terminal,
+                    best_source=job.best_source,
+                    recorded_metrics=job.metrics or {},
+                    evaluator_review=job.independent_review if isinstance(job.independent_review, dict) else None,
+                    attempt_count=sum(1 for _ in (out / "evaluation_attempts.jsonl").open(encoding="utf-8") if _.strip())
+                    if (out / "evaluation_attempts.jsonl").is_file() else 0,
+                    seed_source=(out / "inputs" / "initial_program.py").read_text(encoding="utf-8")
+                    if (out / "inputs" / "initial_program.py").is_file() else None,
+                )
+            manifest.update(
+                status=terminal,
+                finished_at=job.finished_at,
+                error=job.error,
+                returncode=returncode,
+                post_run_review=job.independent_review,
+                best_source_sha256=evidence.sha(job.best_source) if job.best_source else None,
+                execution_status=dispositions.get("execution_status"),
+                evidence_verification_status=dispositions.get("evidence_verification_status"),
+                scientific_acceptance=dispositions.get("scientific_acceptance"),
+                sealed_content_sha256=(sealed or {}).get("content_sha256"),
+            )
             evidence.atomic_json(manifest_path, manifest)
         except (OSError, ValueError, TypeError) as exc:
             terminal = "failed"
