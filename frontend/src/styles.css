@@ -498,3 +498,14 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 .collective-grid select {width:100%;padding:6px;background:var(--panel-deep);color:var(--ink);border:1px solid var(--line);}
 .collective-history .campaign-table {margin-top:8px;}
+
+.validation-workspace {display:flex;flex-direction:column;gap:12px;padding:12px 0;min-width:0;}
+.validation-workspace h2,.validation-workspace h3 {margin:0 0 6px;}
+.validation-controls {display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.validation-workspace select {max-width:100%;background:var(--panel-deep);color:var(--ink);padding:6px;border:1px solid var(--line);}
+.validation-card {background:var(--panel-deep);border:1px solid var(--line);border-radius:6px;padding:14px;overflow-wrap:anywhere;min-width:0;}
+.validation-examples {display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;}
+.validation-examples button {margin:2px;}
+.validation-beliefs {display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;}
+.validation-beliefs>div {background:var(--panel);padding:8px;}
+.validation-download {color:#90c7ff;}

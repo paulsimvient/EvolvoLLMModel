@@ -306,3 +306,24 @@ test("collective diversity models explain actual recorded updates",async({page})
   await expect(page.getByTestId("collective-round")).toHaveText("2 / 12");
   await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_10_diversity_screenshot.png"),fullPage:true});
 });
+
+
+test("recorded collective validation evidence is read only",async({page})=>{
+  const list=await (await page.request.get("http://127.0.0.1:8765/api/collective/validation/reports")).json();
+  expect(list.items.length).toBeGreaterThan(0);
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-analysis").click();
+  await page.getByTestId("analysis-validation").click();
+  await expect(page.getByTestId("validation-totals")).toContainText("192 / 192");
+  await expect(page.getByTestId("validation-check")).toContainText("no simulation rerun");
+  await page.getByTestId("validation-counterexample").first().click();
+  await expect(page.getByTestId("validation-frame")).toContainText("Round 0");
+  await page.getByTestId("validation-round").fill("12");
+  await expect(page.getByTestId("validation-frame")).toContainText("Round 12");
+  const dl=page.waitForEvent("download");
+  await page.getByTestId("validation-download").click();
+  expect((await dl).suggestedFilename()).toMatch(/^validation-.*\.json$/);
+  const after=await (await page.request.get("http://127.0.0.1:8765/api/collective/validation/reports")).json();
+  expect(after.items).toEqual(list.items);
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_12_validation_screenshot.png"),fullPage:true});
+});

@@ -36,6 +36,7 @@ jobs:
             tests.test_math_verification \
             tests.test_collective_game \
             tests.test_collective_validation \
+            tests.test_collective_archive \
             tests.test_campaigns \
             tests.test_evolution_experiments \
             tests.test_lineage_inventory \
@@ -87,6 +88,11 @@ jobs:
       - name: Install Playwright browser
         working-directory: frontend
         run: npx playwright install --with-deps chromium
+      - name: Retrieve actual recorded validation report
+        uses: actions/download-artifact@v4
+        with:
+          name: collective-validation-evidence
+          path: artifacts/studio/collective-validation
       - name: Start Studio
         env:
           PYTHONPATH: src

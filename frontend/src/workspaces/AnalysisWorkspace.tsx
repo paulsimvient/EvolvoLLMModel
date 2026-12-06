@@ -1,5 +1,6 @@
 import ReactECharts from "echarts-for-react";
 import { CampaignWorkspace } from "./CampaignWorkspace";
+import { ValidationWorkspace } from "./ValidationWorkspace";
 import { useEffect, useMemo, useState } from "react";
 import { ExperimentNarrative, SciRow, SciSection } from "../components/SciSection";
 
@@ -52,6 +53,7 @@ type Recorded = {
  */
 export function AnalysisWorkspace() {
   const [campaignMode,setCampaignMode] = useState(false);
+  const [validationMode,setValidationMode] = useState(false);
   const [items, setItems] = useState<ExpSummary[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [records, setRecords] = useState<Recorded[]>([]);
@@ -166,6 +168,7 @@ export function AnalysisWorkspace() {
     }));
   }, [lineage]);
 
+  if (validationMode) return <div className="campaign-host"><button className="secondary" onClick={()=>setValidationMode(false)}>Back to experiment comparison</button><ValidationWorkspace /></div>;
   if (campaignMode) return <div className="campaign-host"><button className="secondary" onClick={()=>setCampaignMode(false)}>Back to experiment comparison</button><CampaignWorkspace /></div>;
   return (
     <div className="workspace-stack">
@@ -180,6 +183,7 @@ export function AnalysisWorkspace() {
       <aside className="panel left">
         <h2>Analysis</h2>
         <button data-testid="analysis-campaigns" onClick={()=>setCampaignMode(true)}>Scientific campaigns</button>
+        <button data-testid="analysis-validation" onClick={()=>setValidationMode(true)}>Collective validation evidence</button>
         <p className="hint">
           Scientific comparison of recorded mathematical results. World, Evolution, and Program
           lineage clocks stay independent — no fabricated control links.

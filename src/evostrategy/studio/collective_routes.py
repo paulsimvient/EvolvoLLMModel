@@ -1,5 +1,8 @@
 """Explicit bounded computation for the abstract collective estimation game."""
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import Response
+from evostrategy.studio import collective_archive
+from evostrategy.studio.evidence_integrity import ArtifactError, canonical_bytes
 from pydantic import BaseModel, Field
 from typing import Literal
 from evostrategy.studio.collective_game import simulate, ROUNDS
@@ -39,3 +42,37 @@ def compare_studies(body: GameRequest) -> dict:
         return compare(body.seed,body.actions)
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+
+@router.get("/validation/reports")
+def validation_inventory() -> dict:
+    return collective_archive.inventory()
+
+
+def _report(report_id: str) -> dict:
+    try:
+        r=collective_archive.load(report_id)
+    except ArtifactError as exc:
+        raise HTTPException(422,detail=str(exc)) from exc
+    if r is None:
+        raise HTTPException(404,detail="recorded validation report not found")
+    return r
+
+
+@router.get("/validation/reports/{report_id}")
+def validation_overview(report_id: str) -> dict:
+    return collective_archive.overview(_report(report_id))
+
+
+@router.get("/validation/reports/{report_id}/trial")
+def validation_trial(report_id: str,schedule: str,condition: str,seed: int) -> dict:
+    t=collective_archive.trial(_report(report_id),schedule,condition,seed)
+    if t is None:
+        raise HTTPException(404,detail="recorded trial not found")
+    return t
+
+
+@router.get("/validation/reports/{report_id}/download")
+def validation_download(report_id: str) -> Response:
+    return Response(canonical_bytes(_report(report_id)),media_type="application/json",
+                    headers={"Content-Disposition":f'attachment; filename="{report_id}.json"'})
