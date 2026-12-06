@@ -95,6 +95,11 @@ from evostrategy.studio.collective_routes import router as collective_router
 app.include_router(collective_router)
 from evostrategy.studio import representation_experiment as representation
 from evostrategy.studio import scalar_openevolve
+from evostrategy.studio import comparative_llm_sample
+from evostrategy.studio.discovery_contracts import (
+    CONDITION_EVOLUTIONARY,
+    CONDITION_LLM_SAMPLE,
+)
 
 if STATIC_DIR.is_dir():
     app.mount("/legacy-static", StaticFiles(directory=str(STATIC_DIR)), name="legacy-static")
@@ -427,13 +432,21 @@ class ScalarOeStartRequest(BaseModel):
     iterations: int = Field(default=5, ge=1, le=40)
     model: str = Field(default="qwen2.5-coder:7b")
     benchmark: str = Field(default="scalar")
+    condition: str = Field(default=CONDITION_EVOLUTIONARY)
+    samples: int | None = Field(default=None, ge=1, le=8)
 
 
 @app.get("/api/representation/openevolve/runs")
-def scalar_oe_runs(benchmark: str = "scalar") -> dict[str, Any]:
-    """Inventory of allowlisted standalone OpenEvolve research benchmarks."""
+def scalar_oe_runs(benchmark: str = "scalar", condition: str = CONDITION_EVOLUTIONARY) -> dict[str, Any]:
+    """Inventory of allowlisted discovery conditions (evolutionary or LLM sample)."""
     try:
-        return scalar_openevolve.inventory(benchmark)
+        if condition == CONDITION_LLM_SAMPLE:
+            if benchmark != "sorting":
+                raise ValueError("llm_sample is only defined for the sorting benchmark")
+            return comparative_llm_sample.inventory()
+        data = scalar_openevolve.inventory(benchmark)
+        data["condition"] = CONDITION_EVOLUTIONARY
+        return data
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -442,18 +455,30 @@ def scalar_oe_runs(benchmark: str = "scalar") -> dict[str, Any]:
 def scalar_oe_run(run_id: str) -> dict[str, Any]:
     data = scalar_openevolve.get_run(run_id)
     if data is None:
+        data = comparative_llm_sample.get_run(run_id)
+    if data is None:
         raise HTTPException(status_code=404, detail="OpenEvolve run not found")
     return data
 
 
 @app.post("/api/representation/openevolve/run")
 def scalar_oe_start(body: ScalarOeStartRequest) -> dict[str, Any]:
-    """Launch an allowlisted standalone OpenEvolve benchmark only.
+    """Launch an allowlisted discovery condition.
 
+    evolutionary → native OpenEvolve. llm_sample → independent chat proposals.
     Does not lift general /api/math/discover HOLD or untrusted policy execution.
     """
     try:
-        return scalar_openevolve.start_run(iterations=body.iterations, model=body.model, benchmark=body.benchmark)
+        if body.condition == CONDITION_LLM_SAMPLE:
+            if body.benchmark != "sorting":
+                raise ValueError("llm_sample is only defined for the sorting benchmark")
+            samples = body.samples if body.samples is not None else min(body.iterations, 8)
+            return comparative_llm_sample.start_run(samples=samples, model=body.model)
+        if body.condition not in (CONDITION_EVOLUTIONARY,):
+            raise ValueError("unsupported discovery condition")
+        return scalar_openevolve.start_run(
+            iterations=body.iterations, model=body.model, benchmark=body.benchmark
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except FileNotFoundError as exc:

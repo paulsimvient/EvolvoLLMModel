@@ -47,6 +47,7 @@ jobs:
             tests.test_openevolve_scalar_representation \
             tests.test_scalar_openevolve_studio \
             tests.test_sorting_network_discovery \
+            tests.test_comparative_llm_sample \
             -v
 
       - name: Execute fixed collective validation protocol

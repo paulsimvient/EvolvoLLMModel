@@ -2,6 +2,7 @@ import {useEffect,useState} from "react";
 import type {PerspectiveId} from "./types";
 
 type Benchmark = "sorting" | "scalar";
+type Condition = "evolutionary" | "llm_sample";
 type Metrics = Record<string,number>;
 type Observation = {input:number[];expected:number[];output:number[];held_out?:boolean;inspection_partition?:boolean};
 type Candidate = {
@@ -29,12 +30,13 @@ type Dispositions = {
   reasons?:string[];
   note?:string;
 };
-type RunSummary = {run_id:string;status:string;benchmark_id:Benchmark;model?:string|null;iterations?:number|null;error?:string|null};
+type RunSummary = {run_id:string;status:string;benchmark_id:Benchmark;condition?:Condition;evolutionary_search?:boolean;model?:string|null;iterations?:number|null;samples?:number|null;error?:string|null};
 type Run = RunSummary & {discovery_error?:string;discovery?:{
   candidates:Candidate[];attempts:Candidate[];best_candidate_id:string|null;
   warnings:string[];evaluator_matches_manifest:boolean;validation_available:boolean;
   baseline?:{source:string;source_sha256:string;inspection:{metrics:Metrics;validation?:Record<string,number|boolean>}}|null;
   attempt_ledger_present:boolean;lineage_coverage:string;manifest?:Record<string,unknown>|null;
+  condition?:Condition;evolutionary_search?:boolean;
   dispositions?:Dispositions|null;
   seal_identity?:string|null;
   evidence_inventory_verification?:{status?:string;ok?:boolean;missing?:string[];modified?:string[];inconsistent?:string[]}|null;
@@ -141,6 +143,7 @@ function DispositionPanel({detail}:{detail:NonNullable<Run["discovery"]>}){
 
 export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   const [benchmark,setBenchmark]=useState<Benchmark>("sorting");
+  const [condition,setCondition]=useState<Condition>("evolutionary");
   const [runs,setRuns]=useState<RunSummary[]>([]);
   const [runId,setRunId]=useState("");
   const [run,setRun]=useState<Run|null>(null);
@@ -154,17 +157,19 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   const [refresh,setRefresh]=useState(0);
   const [error,setError]=useState("");
   const maxIterations=benchmark==="sorting"?40:10;
+  const effectiveCondition=benchmark==="sorting"?condition:"evolutionary";
 
   useEffect(()=>{
     const controller=new AbortController();
-    void read<{items:RunSummary[];cli_available:boolean;active_job?:boolean}>(endpoint+"/runs?benchmark="+benchmark,controller.signal)
+    void read<{items:RunSummary[];cli_available:boolean;active_job?:boolean}>(
+      endpoint+"/runs?benchmark="+benchmark+"&condition="+effectiveCondition,controller.signal)
       .then(body=>{
         if(controller.signal.aborted)return;
         setRuns(body.items);setCli(body.cli_available);setGlobalActive(body.active_job??false);
         setRunId(previous=>previous||body.items[0]?.run_id||"");
       }).catch(e=>{if(!controller.signal.aborted)setError(String(e))});
     return ()=>controller.abort();
-  },[benchmark,refresh]);
+  },[benchmark,effectiveCondition,refresh]);
 
   useEffect(()=>{
     if(!runId)return;
@@ -190,6 +195,10 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
   }
   function chooseBenchmark(b:Benchmark){
     chooseRun("");setRuns([]);setCli(null);setBenchmark(b);setIterations(b==="sorting"?20:5);
+    if(b!=="sorting")setCondition("evolutionary");
+  }
+  function chooseCondition(c:Condition){
+    chooseRun("");setRuns([]);setCondition(c);setIterations(c==="llm_sample"?3:20);
   }
   function chooseCandidate(id:string){setCandidateId(id);setSample(0)}
 
@@ -197,7 +206,13 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
     setStarting(true);setError("");
     try{
       const response=await fetch(endpoint+"/run",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({benchmark,iterations,model})});
+        body:JSON.stringify({
+          benchmark,
+          iterations,
+          model,
+          condition:effectiveCondition,
+          samples:effectiveCondition==="llm_sample"?iterations:undefined,
+        })});
       if(!response.ok)throw Error("Launch failed: "+response.status+" "+await response.text());
       const data=await response.json() as Run;
       if(data.benchmark_id!==benchmark||!data.run_id)throw Error("Launch identity mismatch");
@@ -228,11 +243,16 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
           onChange={e=>chooseBenchmark(e.target.value as Benchmark)}>
           <option value="sorting">Eight-wire sorting network</option><option value="scalar">Scalar expression (control)</option>
         </select></label>
+        {benchmark==="sorting"&&<label>Condition <select data-testid="discovery-condition" value={condition} disabled={starting}
+          onChange={e=>chooseCondition(e.target.value as Condition)}>
+          <option value="evolutionary">Evolutionary (OpenEvolve)</option>
+          <option value="llm_sample">Independent LLM sampling</option>
+        </select></label>}
         <label>Ollama model <input value={model} disabled={busy} onChange={e=>setModel(e.target.value)}/></label>
-        <label>Iterations <input type="number" min={1} max={maxIterations} step={1} value={iterations} disabled={busy}
-          onChange={e=>setIterations(Math.max(1,Math.min(maxIterations,Math.trunc(Number(e.target.value)||1))))}/></label>
+        <label>{effectiveCondition==="llm_sample"?"Samples":"Iterations"} <input type="number" min={1} max={effectiveCondition==="llm_sample"?8:maxIterations} step={1} value={iterations} disabled={busy}
+          onChange={e=>setIterations(Math.max(1,Math.min(effectiveCondition==="llm_sample"?8:maxIterations,Math.trunc(Number(e.target.value)||1))))}/></label>
         <button type="button" data-testid="discovery-start" disabled={busy||cli!==true||!model.trim()} onClick={()=>void start()}>
-          {starting?"Launching…":"Run OpenEvolve"}
+          {starting?"Launching…":effectiveCondition==="llm_sample"?"Run LLM sample":"Run OpenEvolve"}
         </button>
         <button type="button" className="secondary" data-testid="discovery-refresh" onClick={()=>setRefresh(n=>n+1)}>Refresh archive</button>
         <label>Run <select data-testid="discovery-run-select" value={runId} onChange={e=>chooseRun(e.target.value)} disabled={starting}>
@@ -240,7 +260,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         </select></label>
       </div>
     </header>
-    <p className="hint">{benchmark==="sorting"?"Evolve comparator order and topology. Fitness requires exhaustive correctness on all 256 binary inputs before any compactness credit. Binary index partitions are inspection readouts only — not held-out validation datasets.":"Evolve the arithmetic expression. This is an integration control, not algorithmic general intelligence."}
+    <p className="hint">{benchmark==="sorting"?(effectiveCondition==="llm_sample"?"Independent LLM proposals under the same sorting evaluator and evidence rules. This is not evolutionary search and does not invent lineage.":"Evolutionary OpenEvolve search. Fitness requires exhaustive correctness on all 256 binary inputs before any compactness credit. Binary index partitions are inspection readouts only — not held-out validation datasets."):"Evolve the arithmetic expression. This is an integration control, not algorithmic general intelligence."}
       {" "}Candidate Python is never executed. General discovery and generated-policy execution remain HOLD.</p>
     {cli===false&&<p role="status">Native OpenEvolve is not available in the server environment.</p>}
     {globalActive&&!isActive(active?.status??"")&&<p role="status">A native job is active. Select its benchmark and run, or refresh the archive.</p>}

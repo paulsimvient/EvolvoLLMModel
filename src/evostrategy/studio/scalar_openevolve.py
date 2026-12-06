@@ -17,6 +17,7 @@ from typing import Any
 
 from evostrategy.studio.paths import ROOT
 from evostrategy.studio import discovery_evidence as evidence
+from evostrategy.studio.discovery_contracts import CONDITION_EVOLUTIONARY
 
 BENCH = ROOT / "experiments" / "openevolve_scalar_representation"
 INITIAL = BENCH / "initial_program.py"
@@ -225,6 +226,8 @@ def summarize_run(path: Path) -> dict[str, Any]:
         "run_id": path.name,
         "kind": "scalar_expression_openevolve" if benchmark == "scalar" else "sorting_network_openevolve",
         "benchmark_id": benchmark,
+        "condition": CONDITION_EVOLUTIONARY,
+        "evolutionary_search": True,
         "status": status,
         "completion_basis": "terminal_manifest_or_live_job" if isinstance(manifest, dict) or live else "legacy_best_pointer_unverified",
         "output_dir": str(path),
@@ -294,6 +297,11 @@ def start_run(*, iterations: int = 5, model: str = DEFAULT_MODEL, benchmark: str
         with _lock:
             if any(job.status in ("queued", "running") for job in _jobs.values()):
                 raise ValueError("another native discovery job is active")
+        from evostrategy.studio import comparative_llm_sample as llm
+
+        with llm._lock:
+            if any(job.status in ("queued", "running") for job in llm._jobs.values()):
+                raise ValueError("another comparative sampling job is active")
         ARTIFACT_ROOT.mkdir(parents=True, exist_ok=True)
         out = Path(tempfile.mkdtemp(prefix=prefix, dir=str(ARTIFACT_ROOT)))
         run_id = out.name
