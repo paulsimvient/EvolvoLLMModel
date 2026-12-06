@@ -1,68 +1,9 @@
 import { FRONTEND_BUILD_ID } from "../buildMeta";
-import type { PerspectiveId, ProtocolId } from "../lab/types";
+import {definition,PERSPECTIVES,type WorkbenchLocation,type NavigationAction} from "../lab/protocolCatalog";
 import { useWorkbench } from "../store/workbenchStore";
 
-const PERSPECTIVES: { id: PerspectiveId; label: string; testId: string }[] = [
-  { id: "world", label: "Experiment World", testId: "perspective-world" },
-  { id: "engineering", label: "Computational Engineering", testId: "perspective-engineering" },
-  { id: "evidence", label: "Experimental Evidence", testId: "perspective-evidence" },
-];
-
-const PROTOCOLS: { id: ProtocolId; label: string; question: string; testId: string }[] = [
-  {
-    id: "representation",
-    label: "Representation",
-    question: "How does changing computational structure change error under matched parameter counts?",
-    testId: "nav-representation",
-  },
-  {
-    id: "lineage",
-    label: "Program lineage",
-    question: "What recorded structural and evaluation changes occurred across program artifacts?",
-    testId: "nav-lineage",
-  },
-  {
-    id: "geographic",
-    label: "World",
-    question: "How does a documented synthetic current transport passive particles?",
-    testId: "nav-world",
-  },
-  {
-    id: "evolution",
-    label: "Evolution",
-    question: "How does the observed numerical candidate population change during search?",
-    testId: "nav-evolution",
-  },
-  {
-    id: "collective",
-    label: "Agents",
-    question: "How does shared evidence change collective estimates?",
-    testId: "nav-collective",
-  },
-  {
-    id: "sensing",
-    label: "Sensing",
-    question: "How does correlated measurement noise change the accuracy of an arithmetic mean?",
-    testId: "nav-sensing",
-  },
-];
-
-function defaultPerspective(protocol: ProtocolId): PerspectiveId {
-  if (protocol === "geographic" || protocol === "representation") return "world";
-  return "engineering";
-}
-
-export function HeaderBar({
-  perspective,
-  onPerspective,
-  protocol,
-  onProtocol,
-}: {
-  perspective: PerspectiveId;
-  onPerspective: (p: PerspectiveId) => void;
-  protocol: ProtocolId;
-  onProtocol: (p: ProtocolId) => void;
-}) {
+export function HeaderBar({location,onNavigate}:{location:WorkbenchLocation;onNavigate:(action:NavigationAction)=>void}) {
+  const {protocol,perspective,archive}=location;
   const geo = useWorkbench((s) => s.geo);
   const health = useWorkbench((s) => s.health);
   const playbackSpeed = useWorkbench((s) => s.playbackSpeed);
@@ -76,19 +17,7 @@ export function HeaderBar({
   const playing = !!geo?.playing;
   const pkgs = health?.packages || {};
   const depsOk = pkgs.numpy?.ok && pkgs.pyproj?.ok;
-  const active = PROTOCOLS.find((p) => p.id === protocol);
-
-  const selectProtocol = (id: ProtocolId) => {
-    onProtocol(id);
-    onPerspective(defaultPerspective(id));
-  };
-
-  // Legacy analysis entry → evidence perspective on SciPy / campaign surfaces.
-  const openAnalysis = () => {
-    onProtocol("evolution");
-    onPerspective("evidence");
-  };
-
+  const active=definition(protocol);
   return (
     <header className="header">
       <div className="header-brand">
@@ -102,10 +31,10 @@ export function HeaderBar({
           <button
             key={p.id}
             type="button"
-            className={perspective === p.id ? "tab active" : "tab"}
-            disabled={(protocol==="geographic"&&p.id!=="world")||((protocol==="collective"||protocol==="evolution")&&p.id==="world")}
-            title={(protocol==="geographic"&&p.id!=="world")?"Geographic observation and evidence inspector is in World":((protocol==="collective"||protocol==="evolution")&&p.id==="world")?"Use the existing experiment workbench":undefined}
-            onClick={() => onPerspective(p.id)}
+            className={!archive&&perspective===p.id?"tab active":"tab"} aria-pressed={!archive&&perspective===p.id}
+            disabled={active.perspectives[p.id]==="unavailable"}
+            title={active.perspectives[p.id]==="unavailable"?"Inspector is embedded in the environmental World":active.perspectives[p.id]==="separate_archive"?"Independent recorded archive; not the live selection":undefined}
+            onClick={()=>onNavigate({type:"perspective",id:p.id})}
             data-testid={p.testId}
           >
             {p.label}
@@ -115,22 +44,8 @@ export function HeaderBar({
       <div className="experiment-header" data-testid="experiment-header">
         <div className="experiment-question">
           <span className="narrative-label">Active research question</span>
-          <strong>{active?.question}</strong>
+          <strong>{archive?"Compare independently recorded experimental evidence.":active.question}</strong>
         </div>
-        <label className="protocol-picker">
-          <span className="narrative-label">Protocol</span>
-          <select
-            data-testid="protocol-select"
-            value={protocol}
-            onChange={(e) => selectProtocol(e.target.value as ProtocolId)}
-          >
-            {PROTOCOLS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        </label>
         <div className="header-meta">
           {protocol === "geographic" && perspective === "world" && (
             <>
@@ -168,27 +83,6 @@ export function HeaderBar({
           )}
         </div>
       </div>
-      <nav className="workspace-nav protocol-nav" aria-label="Protocols" data-testid="protocol-nav">
-        {PROTOCOLS.map((p) => (
-          <button
-            key={p.id}
-            type="button"
-            className={protocol === p.id ? "tab active" : "tab"}
-            onClick={() => selectProtocol(p.id)}
-            data-testid={p.testId}
-          >
-            {p.label}
-          </button>
-        ))}
-        <button
-          type="button"
-          className={protocol === "evolution" && perspective === "evidence" ? "tab active" : "tab"}
-          onClick={openAnalysis}
-          data-testid="nav-analysis"
-        >
-          Analysis
-        </button>
-      </nav>
     </header>
   );
 }

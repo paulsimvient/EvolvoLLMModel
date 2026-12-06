@@ -617,3 +617,38 @@ test("stationary instrument World and evidence retain one report across perspect
  await expect(page.getByTestId("instrument-S03")).toHaveAttribute("aria-pressed","true");
  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/unified_instrument_lab_screenshot.png"),fullPage:false});
 });
+
+test("U3 persistent experiment explorer and explicit protocol capabilities",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("http://127.0.0.1:8765/");
+ await expect(page.getByTestId("experiment-explorer")).toBeVisible();
+ await expect(page.getByTestId("nav-representation")).toHaveAttribute("aria-current","page");
+ await expect(page.getByTestId("workbench-context")).toContainText("Training / held-out observation index");
+ await page.getByTestId("perspective-evidence").click();
+ await expect(page.getByTestId("lab-world-representation")).toBeVisible();
+ await page.getByTestId("nav-sensing").click();
+ await expect(page.getByTestId("workbench-context")).toContainText("Recorded sample index");
+ await expect(page.getByTestId("sensing-workspace")).toBeVisible();
+ await page.getByTestId("nav-world").click();
+ await expect(page.getByTestId("map-legend")).toBeVisible();
+ await expect(page.getByTestId("perspective-engineering")).toBeDisabled();
+ await expect(page.getByTestId("perspective-evidence")).toBeDisabled();
+ await expect(page.getByTestId("workbench-context")).toContainText("Simulation step / time");
+ await page.getByTestId("nav-collective").click();
+ await page.getByTestId("perspective-world").click();
+ await expect(page.getByTestId("collective-workspace")).toBeVisible();
+ await expect(page.getByTestId("context-capability")).toHaveText("embedded");
+ await page.getByTestId("perspective-evidence").click();
+ await expect(page.getByTestId("validation-workspace")).toBeVisible();
+ await expect(page.getByTestId("context-capability")).toHaveText("separate archive");
+ await page.getByTestId("nav-analysis").click();
+ await expect(page.getByTestId("nav-analysis")).toHaveAttribute("aria-current","page");
+ await expect(page.getByTestId("analysis-surface-nav")).toBeVisible();
+ await page.getByTestId("nav-representation").click();
+ await expect(page.getByTestId("lab-world-representation")).toBeVisible();
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/u3_workbench_desktop_screenshot.png"),fullPage:false});
+ await page.setViewportSize({width:600,height:850});
+ await expect(page.getByTestId("experiment-explorer")).toBeVisible();
+ await expect(page.getByTestId("lab-world-representation")).toBeVisible();
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/u3_workbench_narrow_screenshot.png"),fullPage:false});
+});

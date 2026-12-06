@@ -82,13 +82,13 @@ export function SensingWorkspace(){
       </section>}
       {frame&&<div data-testid="sensing-frame"><p>Sample {frame.sample} · Synthetic reference {fmt(report.reference_c)} °C · Recorded mean {fmt(frame.mean_c)} °C</p><div className="validation-beliefs">{frame.readings_c.map((v,i)=><div key={i} data-testid="sensing-channel"><button type="button" className="secondary" aria-pressed={i===channel} onClick={()=>setChannel(i)}>{report.channels[i]} <strong>{fmt(v)} °C</strong></button></div>)}</div></div>}
       </div>
-      <div className="validation-card"><h3>Measured errors and analytical reference</h3>
+      <div className="validation-card" data-testid="sensing-computation"><h3>Measured errors and analytical reference</h3>
       <ReactECharts notMerge style={{height:300}} option={{tooltip:{trigger:"axis"},legend:{textStyle:{color:"#9db2c6"}},xAxis:{type:"category",data:report.summaries.map(s=>label(s.condition))},yAxis:{type:"value",name:"RMSE °C"},series:[{name:"Individual sensors",type:"bar",data:report.summaries.map(s=>s.individual_rmse_c)},{name:"Offline mean",type:"bar",data:report.summaries.map(s=>s.mean_rmse_c)},{name:"Analytic mean RMSE",type:"bar",data:report.summaries.map(s=>report.conditions.find(c=>c.id===s.condition)?.theoretical_mean_rmse_c)}]}}/>
       <div className="campaign-table"><table><thead><tr><th>Noise condition</th><th>Readings</th><th>Individual RMSE °C</th><th>Mean RMSE °C</th><th>Theory °C</th></tr></thead><tbody>{report.summaries.map(s=><tr key={s.condition}><td>{label(s.condition)}</td><td>{s.sensor_readings}</td><td>{fmt(s.individual_rmse_c)}</td><td>{fmt(s.mean_rmse_c)}</td><td>{fmt(report.conditions.find(c=>c.id===s.condition)!.theoretical_mean_rmse_c)}</td></tr>)}</tbody></table></div>
       <p>With N equal-variance channels and pairwise error correlation ρ, the variance of their arithmetic mean is σ²[ρ + (1−ρ)/N]. This fixed synthetic model illustrates why correlated measurement error is not removed by simple averaging. It is not a physical sensor validation.</p></div>
 
     </>}
-    <div className="validation-card"><h3>Evidence and limitations</h3><p>{report.verification.scope}</p><p>Maximum numerical discrepancy: {report.verification.max_abs_discrepancy.toExponential(3)}</p><p className="mono">{report.report_id}<br/>SHA-256: {report.content_sha256}</p>{report.limitations.map((v,i)=><p className="hint" key={i}>{v}</p>)}<button data-testid="sensing-export" className="secondary" onClick={download}>Download recorded JSON</button></div>
+    <div className="validation-card" data-testid="sensing-evidence"><h3>Evidence and limitations</h3><p>{report.verification.scope}</p><p>Maximum numerical discrepancy: {report.verification.max_abs_discrepancy.toExponential(3)}</p><p className="mono">{report.report_id}<br/>SHA-256: {report.content_sha256}</p>{report.limitations.map((v,i)=><p className="hint" key={i}>{v}</p>)}<button data-testid="sensing-export" className="secondary" onClick={download}>Download recorded JSON</button></div>
   </>}
  </section>;
 }

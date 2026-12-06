@@ -697,3 +697,32 @@ button:disabled { opacity: 0.45; cursor: default; }
 .instrument-orbit{display:flex;align-items:center;gap:9px;font-size:.73rem;color:var(--muted);padding-top:8px}
 .instrument-orbit input{max-width:160px}
 @media(max-width:1000px){.unified-experiment-grid{grid-template-columns:minmax(0,1fr)}.unified-experiment-grid .lab-world{position:static}.unified-experiment-grid .lab-chart-panel{height:400px}.instrument-lab-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* U3: permanent experiment explorer and capability-aware navigation. */
+.unified-shell{height:100%;min-height:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden}
+.unified-shell>.header{padding:8px 12px;gap:8px 14px}
+.unified-shell>.header .experiment-header{flex:1 1 270px}
+.unified-shell>.header .brand-sub{font-size:.68rem}
+.unified-shell-body{display:grid;grid-template-columns:168px minmax(0,1fr);min-height:0;min-width:0}
+.experiment-explorer{background:#101d28;border-right:1px solid var(--line);padding:11px 8px;overflow:auto;min-height:0;min-width:0}
+.explorer-label{font-size:.64rem;letter-spacing:.11em;color:var(--muted);padding:2px 5px 8px}
+.experiment-catalog{display:flex;flex-direction:column;gap:5px}
+.experiment-catalog-item{display:flex;flex-direction:column;gap:4px;text-align:left;color:#c7dae5;background:transparent;border:1px solid transparent;border-radius:5px;padding:8px;font-weight:500;min-width:0;overflow-wrap:anywhere}
+.experiment-catalog-item strong{font-size:.79rem;font-weight:600}.experiment-catalog-item small{font-size:.65rem;line-height:1.3;color:var(--muted)}
+.experiment-catalog-item:hover{background:#1c2f3b}.experiment-catalog-item.selected{background:#263e4c;border-color:#63828f;box-shadow:inset 2px 0 #92bcb1}
+.experiment-catalog-item.archive-entry{margin-top:7px;border-top:1px solid var(--line)}
+.experiment-contract{margin-top:12px;border-top:1px solid var(--line);padding:9px 5px;font-size:.72rem;color:var(--muted);overflow-wrap:anywhere}
+.experiment-contract summary{cursor:pointer;color:#c6d9e4}.experiment-contract dt{font-size:.67rem;margin-top:8px;color:#8fa8b9}.experiment-contract dd{margin:3px 0;color:#c2d3df;line-height:1.4}
+.experiment-content.workbench{min-height:0;height:100%;min-width:0;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr)}
+.experiment-content.workbench>.workspace-stack,.experiment-content.workbench>.unified-experiment,.experiment-content.workbench>.lab-world,.experiment-content.workbench>.lab-engineering,.experiment-content.workbench>.lab-evidence,.experiment-content.workbench>.collective-workspace{grid-row:1/-1;min-height:0;min-width:0}
+.experiment-content>.collective-workspace,.experiment-content>.separate-validation{overflow:auto;min-width:0;min-height:0}
+.experiment-content>.separate-validation{padding:10px}
+.experiment-content>.integrated-surface{min-width:0;min-height:0;height:100%;overflow:hidden}
+.integrated-surface>.unified-sensing-shell{height:100%;overflow:auto;grid-row:auto}
+.integrated-surface>.structural-ide{height:100%;overflow:auto;min-width:0}
+.experiment-content.geographic-content{grid-template-rows:auto minmax(0,1fr) auto}
+.experiment-content.geographic-content:has(>.error-banner){grid-template-rows:auto auto minmax(0,1fr) auto}
+.experiment-content.geographic-content>.main-grid{min-height:0}
+.workbench-context{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;background:#14232e;border-top:1px solid var(--line);padding:5px 12px;font-size:.67rem;color:var(--muted)}
+.workbench-context strong{color:var(--ink);font-weight:600}
+@media(max-width:1100px){.unified-shell-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.experiment-explorer{padding:5px 8px;border-right:0;border-bottom:1px solid var(--line);overflow:hidden}.experiment-explorer .explorer-label,.experiment-contract{display:none}.experiment-catalog{flex-direction:row;overflow:auto;gap:5px}.experiment-catalog-item{min-width:max-content;max-width:175px;padding:6px 8px}.experiment-catalog-item small{display:none}.experiment-catalog-item.archive-entry{margin-top:0;border-top:1px solid transparent}.workbench-context{font-size:.63rem}.unified-shell>.header .brand-sub{display:none}}

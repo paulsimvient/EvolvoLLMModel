@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer } from "react";
 import { FRONTEND_BUILD_ID, FRONTEND_BUILD_TIME } from "./buildMeta";
 import { ComputationalEngineering } from "./lab/ComputationalEngineering";
 import { ExperimentWorld } from "./lab/ExperimentWorld";
 import { ExperimentalEvidence } from "./lab/ExperimentalEvidence";
-import type { PerspectiveId, ProtocolId } from "./lab/types";
+import {navigate,INITIAL_LOCATION} from "./lab/protocolCatalog";
+import {ExperimentExplorer,IntegratedSurface,WorkbenchContext} from "./lab/WorkbenchShell";
+import {ValidationWorkspace} from "./workspaces/ValidationWorkspace";
+import {AnalysisWorkspace} from "./workspaces/AnalysisWorkspace";
 import { RepresentationWorkbench } from "./lab/RepresentationWorkbench";
 import { useRepresentationSession } from "./lab/useRepresentationSession";
 import { SensingWorkspace } from "./workspaces/SensingWorkspace";
@@ -15,8 +18,8 @@ import { useWorkbench } from "./store/workbenchStore";
 export type WorkspaceId = "collective" | "world" | "evolution" | "lineage" | "analysis";
 
 export default function App() {
-  const [perspective, setPerspective] = useState<PerspectiveId>("world");
-  const [protocol, setProtocol] = useState<ProtocolId>("representation");
+  const [location,dispatch]=useReducer(navigate,INITIAL_LOCATION);
+  const {protocol,perspective,archive}=location;
   const representation = useRepresentationSession();
   const refreshHealth = useWorkbench((s) => s.refreshHealth);
   const refreshGeo = useWorkbench((s) => s.refreshGeo);
@@ -46,30 +49,28 @@ export default function App() {
     return () => window.clearInterval(id);
   }, [protocol, perspective, refreshGeo, pollMs]);
 
-  const shellClass =
-    protocol === "geographic" && perspective === "world"
-      ? "workbench"
-      : "workbench workbench-alt" + (protocol === "lineage" ? " structural-shell" : "");
-
+  const geographic=protocol==="geographic";
+  const anchor=protocol==="sensing"?(perspective==="world"?'[data-testid="instrument-lab"]':perspective==="engineering"?'[data-testid="sensing-computation"]':'[data-testid="sensing-evidence"]'):
+    protocol==="lineage"?(perspective==="world"?'[data-testid="robot-lab"]':perspective==="engineering"?".ide-editor":'[data-testid="ide-evidence"]'):undefined;
   return (
-    <div className={shellClass} data-testid="lab-shell">
-      <HeaderBar
-        perspective={perspective}
-        onPerspective={setPerspective}
-        protocol={protocol}
-        onProtocol={setProtocol}
-      />
-      <div className="build-stamp mono" data-testid="frontend-build">
-        frontend build {FRONTEND_BUILD_ID} · {FRONTEND_BUILD_TIME} · integrated evidence workbench
+    <div className="unified-shell" data-testid="lab-shell">
+      <HeaderBar location={location} onNavigate={dispatch}/>
+      <div className="build-stamp mono" data-testid="frontend-build">frontend build {FRONTEND_BUILD_ID} · {FRONTEND_BUILD_TIME} · unified workbench</div>
+      <div className="unified-shell-body">
+        <ExperimentExplorer location={location} onNavigate={dispatch}/>
+        <main className={"experiment-content workbench"+(geographic?" geographic-content":" workbench-alt")+(protocol==="lineage"?" structural-shell":"")} data-testid="experiment-content">
+          {error&&geographic&&<div className="error-banner">{error}</div>}
+          {archive?<AnalysisWorkspace/>:
+           protocol==="representation"?<RepresentationWorkbench perspective={perspective} session={representation}/>:
+           protocol==="sensing"?<IntegratedSurface key="sensing" anchor={anchor}><div className="unified-sensing-shell"><SensingWorkspace/></div></IntegratedSurface>:
+           protocol==="lineage"?<IntegratedSurface key="lineage" anchor={anchor}><LineageWorkspace/></IntegratedSurface>:
+           geographic?<ExperimentWorld protocol="geographic" experiment={null}/>:
+           protocol==="collective"&&perspective==="evidence"?<section className="separate-validation"><p className="hint">Independent fixed-protocol validation archive. Not synchronized to a live trial.</p><ValidationWorkspace/></section>:
+           perspective!=="evidence"?<ComputationalEngineering protocol={protocol} experiment={null} busy={false} onRun={()=>{}} inventory={[]} onLoad={()=>{}}/>:
+           <ExperimentalEvidence protocol={protocol} experiment={null} graph={null}/>}
+        </main>
       </div>
-      {error && protocol === "geographic" && perspective === "world" && <div className="error-banner">{error}</div>}
-      {protocol==="representation"?<RepresentationWorkbench perspective={perspective} session={representation}/>:
-       protocol==="sensing"?<div className="unified-sensing-shell"><SensingWorkspace/></div>:
-       protocol==="lineage"?<LineageWorkspace/>:
-       perspective==="world"?<ExperimentWorld protocol={protocol} experiment={null}/>:
-       perspective==="engineering"?<ComputationalEngineering protocol={protocol} experiment={null} busy={false} onRun={()=>{}} inventory={[]} onLoad={()=>{}}/>:
-       <ExperimentalEvidence protocol={protocol} experiment={null} graph={null}/>}
-
+      <WorkbenchContext location={location}/>
     </div>
   );
 }
