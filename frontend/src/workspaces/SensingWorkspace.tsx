@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ReactECharts from "echarts-for-react";
+import {ObservationReadout,RecordedIndex} from "../lab/ObservationInspection";
 
 type Frame={sample:number;readings_c:number[];mean_c:number;mean_error_c:number};
 type Trial={seed:number;condition:string;frames:Frame[]};
@@ -56,7 +57,7 @@ export function SensingWorkspace(){
     {report.verification.verified&&<>
       <div className="validation-card"><h3>Inspect a recorded sample</h3>
       <div className="validation-controls"><label>Noise condition <select value={condition} onChange={e=>setCondition(e.target.value)}>{report.conditions.map(c=><option key={c.id} value={c.id}>{label(c.id)}</option>)}</select></label><label>Seed <select value={seed} onChange={e=>setSeed(Number(e.target.value))}>{Array.from(new Set(report.trials.map(t=>t.seed))).map(s=><option key={s}>{s}</option>)}</select></label></div>
-      {trial&&<label>Sample {sample}<input data-testid="sensing-sample" type="range" min={0} max={trial.frames.length-1} value={sample} onChange={e=>setSample(Number(e.target.value))}/></label>}
+      {trial&&<RecordedIndex label="Sample" index={sample} count={trial.frames.length} testId="sensing-sample" onChange={setSample}/>}
 
       {frame&&<section className="instrument-lab" data-testid="instrument-lab">
        <div className="unified-panel-title"><h3>Stationary instrument World</h3><span>Recorded channel measurements · presentation geometry</span></div>
@@ -75,7 +76,7 @@ export function SensingWorkspace(){
           </g>;
          })}
         </svg>
-        <div className="instrument-selected" data-testid="instrument-selected"><small>SELECTED CHANNEL</small><h3>{report.channels[channel]}</h3><dl className="unified-readout"><dt>Sample</dt><dd>{sample}</dd><dt>Observed</dt><dd>{fmt(frame.readings_c[channel])} °C</dd><dt>Reference</dt><dd>{fmt(report.reference_c)} °C</dd><dt>Error</dt><dd>{fmt(frame.readings_c[channel]-report.reference_c)} °C</dd><dt>Recorded mean</dt><dd>{fmt(frame.mean_c)} °C</dd></dl><p className="hint mono">{report.report_id}</p></div>
+        <div className="instrument-selected" data-testid="instrument-selected"><small>SELECTED CHANNEL</small><h3>{report.channels[channel]}</h3><ObservationReadout testId="sensing-channel-readout" identity={{protocol:"sensing",recordId:report.report_id,contentHash:report.content_sha256,condition,seed,sample:frame.sample,channel:report.channels[channel]}} fields={[{label:"Sample",value:sample},{label:"Observed",value:fmt(frame.readings_c[channel])+" °C"},{label:"Reference",value:fmt(report.reference_c)+" °C"},{label:"Error",value:fmt(frame.readings_c[channel]-report.reference_c)+" °C"},{label:"Recorded mean",value:fmt(frame.mean_c)+" °C"}]}/><p className="hint mono">{report.report_id}</p></div>
        </div>
        <label className="instrument-orbit">Camera orbit <input type="range" min="-55" max="55" value={orbit} onChange={e=>setOrbit(Number(e.target.value))}/><output>{orbit}°</output></label>
        <p className="hint">The eight meshes identify the eight recorded channels. Placement and camera are visual only; no spatial sensor model, motion, learned behavior or controller.</p>

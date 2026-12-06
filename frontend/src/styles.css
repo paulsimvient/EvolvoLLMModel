@@ -726,3 +726,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 .workbench-context{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;background:#14232e;border-top:1px solid var(--line);padding:5px 12px;font-size:.67rem;color:var(--muted)}
 .workbench-context strong{color:var(--ink);font-weight:600}
 @media(max-width:1100px){.unified-shell-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.experiment-explorer{padding:5px 8px;border-right:0;border-bottom:1px solid var(--line);overflow:hidden}.experiment-explorer .explorer-label,.experiment-contract{display:none}.experiment-catalog{flex-direction:row;overflow:auto;gap:5px}.experiment-catalog-item{min-width:max-content;max-width:175px;padding:6px 8px}.experiment-catalog-item small{display:none}.experiment-catalog-item.archive-entry{margin-top:0;border-top:1px solid transparent}.workbench-context{font-size:.63rem}.unified-shell>.header .brand-sub{display:none}}
+
+/* U4: protocol-scoped observation identity and common read-only navigation. */
+.observation-field{display:contents}
+.observation-origin{font-size:.68rem;color:var(--muted);overflow-wrap:anywhere}
+.observation-origin summary{cursor:pointer}.observation-origin p{margin:5px 0}
+.recorded-index{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0;color:var(--muted);font-size:.73rem}
+.recorded-index label{display:flex;align-items:center;gap:6px;flex:1;min-width:min(180px,100%)}
+.recorded-index input{flex:1;min-width:60px;accent-color:#8ebdb0}
+.recorded-index button{font-size:.72rem;padding:4px 8px}
+.recorded-index small{font-size:.65rem}

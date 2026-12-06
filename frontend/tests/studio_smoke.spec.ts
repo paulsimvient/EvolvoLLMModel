@@ -652,3 +652,29 @@ test("U3 persistent experiment explorer and explicit protocol capabilities",asyn
  await expect(page.getByTestId("lab-world-representation")).toBeVisible();
  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/u3_workbench_narrow_screenshot.png"),fullPage:false});
 });
+
+test("U4 observation identity and index navigation share the selected sealed record",async({page})=>{
+ await page.goto("http://127.0.0.1:8765/");
+ await expect(page.getByTestId("rep-run")).toBeEnabled();
+ await page.getByTestId("rep-run").click();
+ await page.getByTestId("rep-observation-training-0").click();
+ const readout=page.getByTestId("shared-observation-readout");
+ const before=JSON.parse((await readout.getAttribute("data-observation-key"))!);
+ expect(before[0]).toBe("representation");expect(before[2]).toMatch(/^[a-f0-9]{64}$/);
+ await page.getByRole("button",{name:"Next observation",exact:true}).click();
+ await expect(page.getByTestId("rep-selected-observation")).toContainText("training / 1");
+ const next=JSON.parse((await readout.getAttribute("data-observation-key"))!);
+ expect(next.slice(0,4)).toEqual(before.slice(0,4));expect(next[4]).toBe(1);
+ await page.getByTestId("perspective-evidence").click();
+ await expect(readout).toHaveAttribute("data-observation-key",JSON.stringify(next));
+ await page.getByTestId("nav-sensing").click();
+ await page.getByTestId("sensing-run").click();
+ await expect(page.getByTestId("instrument-lab")).toBeVisible();
+ await page.getByTestId("instrument-S03").click();
+ await page.getByRole("button",{name:"Next sample",exact:true}).click();
+ const sample=JSON.parse((await page.getByTestId("shared-observation-readout").getAttribute("data-observation-key"))!);
+ expect(sample[0]).toBe("sensing");expect(sample[2]).toMatch(/^[a-f0-9]{64}$/);
+ expect(sample[5]).toBe(1);expect(sample[6]).toBe("S03");
+ await page.getByTestId("perspective-evidence").click();
+ await expect(page.getByTestId("shared-observation-readout")).toHaveAttribute("data-observation-key",JSON.stringify(sample));
+});
