@@ -81,9 +81,11 @@ def collect_status() -> dict[str, Any]:
             "function_minimization": MATH_EXAMPLE.is_dir(),
             "vendor_tree": VENDOR_OE.is_dir(),
         },
+        # execution_policy reports launch/execution *authority*, not package
+        # install status (see packages / openevolve_example above).
         "execution_policy": {
             "generated_mpe2_eval": "HOLD",
-            "math_discovery_openevolve": "allowed_independent",
+            "math_discovery_openevolve": "HOLD",
             "trusted_fixture_sim": "allowed",
             "openspiel_reference": "verification_only",
         },

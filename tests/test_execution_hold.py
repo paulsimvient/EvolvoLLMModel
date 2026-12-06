@@ -68,3 +68,47 @@ class ExecutionHoldTests(unittest.TestCase):
             start_job(iterations=1, model="denied")
         self.assertIn("HOLD", str(ctx.exception))
         self.assertIn("HOLD", MATH_EXECUTION_HOLD)
+
+    def test_env_status_source_reports_openevolve_hold(self):
+        """DRIFT-14: health metadata source must not claim OE launch is allowed."""
+        src = (ROOT / "src" / "evostrategy" / "studio" / "env_status.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('"math_discovery_openevolve": "HOLD"', src)
+        self.assertNotIn('"math_discovery_openevolve": "allowed_independent"', src)
+
+    def test_health_execution_policy_reports_openevolve_hold(self):
+        """Health execution_policy reflects authority, not package install status."""
+        sys.path.insert(0, str(ROOT / "src"))
+        try:
+            from evostrategy.studio.env_status import collect_status
+        except ImportError as exc:  # pragma: no cover — admin CI without httpx
+            self.skipTest(f"studio health deps unavailable: {exc}")
+
+        status = collect_status()
+        policy = status["execution_policy"]
+        self.assertEqual(policy["math_discovery_openevolve"], "HOLD")
+        self.assertEqual(policy["generated_mpe2_eval"], "HOLD")
+        self.assertNotEqual(policy["math_discovery_openevolve"], "allowed_independent")
+        # Installed OpenEvolve (if present) must not imply execution permission.
+        oe_pkg = status.get("packages", {}).get("openevolve") or {}
+        if oe_pkg.get("ok"):
+            self.assertEqual(policy["math_discovery_openevolve"], "HOLD")
+
+    def test_math_discover_http_endpoint_returns_403_hold(self):
+        """Studio /api/math/discover continues to deny under HOLD."""
+        sys.path.insert(0, str(ROOT / "src"))
+        try:
+            from fastapi import HTTPException
+            from evostrategy.studio.app import MathStartRequest, math_discover
+        except ImportError as exc:  # pragma: no cover — admin CI without fastapi
+            self.skipTest(f"studio API deps unavailable: {exc}")
+
+        with self.assertRaises(HTTPException) as ctx:
+            math_discover(MathStartRequest(iterations=1, model="denied"))
+        self.assertEqual(ctx.exception.status_code, 403)
+        detail = ctx.exception.detail
+        self.assertIsInstance(detail, dict)
+        self.assertTrue(detail.get("hold"))
+        self.assertEqual(detail.get("status"), "denied")
+        self.assertIn("HOLD", str(detail.get("message", "")))
