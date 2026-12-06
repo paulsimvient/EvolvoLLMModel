@@ -1,12 +1,14 @@
-"""Recorded SciPy numerical evolution experiments (Increment 3).
+"""Recorded SciPy numerical evolution experiments (Increments 3–5).
 
 Numerical solver populations are distinct from OpenEvolve program lineages.
 Inventory listing never runs the solver; execution is an explicit operation.
+
+Increment 5 uses SciPy's OptimizeResult ``intermediate_result`` callback when
+available, copying observed population/energy arrays each generation.
 """
 from __future__ import annotations
 
 import json
-import math
 import subprocess
 import time
 import uuid
@@ -22,6 +24,11 @@ OBJECTIVE_ID = "fm_sin_cos_quad_v1"
 OBJECTIVE_FORMULA = "sin(x)*cos(y)+sin(x*y)+(x^2+y^2)/20"
 BOUNDS = [(-5.0, 5.0), (-5.0, 5.0)]
 EVOLUTION_ARTIFACTS = ROOT / "artifacts" / "studio" / "evolution"
+RECORD_SCHEMA_VERSION = "evo_population_v2"
+LEGACY_SCHEMA_NOTE = (
+    "Historical best-only records (pre-v2) remain readable; unavailable "
+    "per-generation populations are not reconstructed."
+)
 
 
 def objective_fn(xy: np.ndarray) -> float:
@@ -52,6 +59,85 @@ def _pairwise_mean_distance(coords: np.ndarray) -> float | None:
     return float(np.mean(dists[iu]))
 
 
+def _quantiles(energies: list[float]) -> dict[str, float] | None:
+    if not energies:
+        return None
+    return {
+        "q25": float(np.quantile(energies, 0.25)),
+        "q50": float(np.quantile(energies, 0.50)),
+        "q75": float(np.quantile(energies, 0.75)),
+    }
+
+
+def _population_snapshot(
+    *,
+    nit: int | None,
+    nfev: int | None,
+    pop: np.ndarray | None,
+    energies: np.ndarray | None,
+    best_x: float | None,
+    best_y: float | None,
+    best_objective: float | None,
+    convergence: float | None,
+    provenance: str,
+    missing_fields: list[str],
+) -> dict[str, Any]:
+    """Build one generation observation; arrays must already be copied."""
+    candidates: list[dict[str, Any]] | None = None
+    energies_f: list[float] | None = None
+    if pop is not None and energies is not None:
+        energies_f = [float(e) for e in energies]
+        candidates = [
+            {
+                "candidate_id": f"nit_{nit if nit is not None else 'unknown'}:{i}",
+                "native_iteration": nit,
+                "x": float(row[0]),
+                "y": float(row[1]),
+                "objective": float(e),
+                "identity_scope": "generation_population_index",
+                "note": (
+                    "Identity is scoped to this recorded generation snapshot; "
+                    "SciPy DE does not provide persistent ancestry."
+                ),
+            }
+            for i, (row, e) in enumerate(zip(pop, energies, strict=False))
+        ]
+    elif pop is None or energies is None:
+        for name, present in (("population", pop is not None), ("population_energies", energies is not None)):
+            if not present and name not in missing_fields:
+                missing_fields.append(name)
+
+    return {
+        "native_iteration": nit,
+        "nfev": nfev,
+        "best_x": best_x,
+        "best_y": best_y,
+        "best_objective": best_objective,
+        "median_objective": float(np.median(energies_f)) if energies_f else None,
+        "objective_quantiles": _quantiles(energies_f) if energies_f else None,
+        "population_dispersion": (
+            _pairwise_mean_distance(np.asarray(pop, dtype=float)) if pop is not None else None
+        ),
+        "objective_dispersion": float(np.std(energies_f)) if energies_f else None,
+        "convergence": convergence,
+        "population": candidates,
+        "population_availability": (
+            "copied_from_intermediate_result"
+            if candidates is not None
+            else "not_available_in_this_observation"
+        ),
+        "missing_fields": list(missing_fields),
+        "observation_provenance": provenance,
+        # Legacy-compatible aliases for older UI / records
+        "generation": nit,
+        "best_objective_alias": best_objective,
+    }
+
+
+def _is_optimize_result_like(obj: Any) -> bool:
+    return hasattr(obj, "x") and (hasattr(obj, "population") or hasattr(obj, "fun"))
+
+
 def run_and_record_scipy_evolution(
     *,
     seed: int = 42,
@@ -68,23 +154,121 @@ def run_and_record_scipy_evolution(
         datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     )
     generation_records: list[dict[str, Any]] = []
+    callback_mode = "intermediate_result"
+    # Fingerprints of prior population copies — verified after later callbacks mutate solver state.
+    _prior_pop_fingerprints: list[tuple[int, str]] = []
+    _copy_isolation_ok: list[bool] = []
+    _prior_records_stable: list[bool] = []
 
-    def _callback(xk: np.ndarray, convergence: float) -> bool:
-        # SciPy's supported callback exposes the best vector only — not the full
-        # population. Full population is recorded at termination when available.
-        generation_records.append(
-            {
-                "generation": len(generation_records),
-                "best_x": float(xk[0]),
-                "best_y": float(xk[1]),
-                "best_objective": float(objective_fn(xk)),
-                "convergence": float(convergence),
-                "population": None,
-                "population_availability": (
-                    "not_provided_by_scipy_callback — only best vector is exposed per generation"
-                ),
-            }
+    def _fingerprint(arr: np.ndarray) -> str:
+        return np.asarray(arr, dtype=float).tobytes().hex()
+
+    def _callback(intermediate_result: Any) -> bool:
+        """Single-argument callback so SciPy 1.17+ passes OptimizeResult.
+
+        SciPy selects intermediate_result vs legacy (xk, convergence) from the
+        callable signature arity — a second parameter forces the legacy path.
+        """
+        nonlocal callback_mode
+        missing: list[str] = []
+
+        if isinstance(intermediate_result, np.ndarray):
+            # Unexpected legacy dispatch with a 1-arg callback — record honestly.
+            callback_mode = "legacy_xk_only_unexpected"
+            xk = intermediate_result
+            generation_records.append(
+                _population_snapshot(
+                    nit=len(generation_records) + 1,
+                    nfev=None,
+                    pop=None,
+                    energies=None,
+                    best_x=float(xk[0]),
+                    best_y=float(xk[1]),
+                    best_objective=float(objective_fn(np.asarray(xk, dtype=float))),
+                    convergence=None,
+                    provenance=(
+                        f"received ndarray in 1-arg callback — population not available "
+                        f"(scipy {scipy.__version__})"
+                    ),
+                    missing_fields=[
+                        "population",
+                        "population_energies",
+                        "nfev",
+                        "convergence",
+                        "native_nit_from_solver",
+                    ],
+                )
+            )
+            return False
+
+        if not _is_optimize_result_like(intermediate_result):
+            callback_mode = "unrecognized_callback_payload"
+            generation_records.append(
+                _population_snapshot(
+                    nit=len(generation_records) + 1,
+                    nfev=None,
+                    pop=None,
+                    energies=None,
+                    best_x=None,
+                    best_y=None,
+                    best_objective=None,
+                    convergence=None,
+                    provenance=f"unrecognized callback payload type={type(intermediate_result).__name__}",
+                    missing_fields=["population", "population_energies", "x", "fun", "nit", "nfev"],
+                )
+            )
+            return False
+
+        callback_mode = "intermediate_result"
+        ir = intermediate_result
+        nit = int(ir.nit) if getattr(ir, "nit", None) is not None else None
+        nfev = int(ir.nfev) if getattr(ir, "nfev", None) is not None else None
+        conv = getattr(ir, "convergence", None)
+        if conv is not None:
+            conv = float(conv)
+        else:
+            missing.append("convergence")
+
+        pop_raw = getattr(ir, "population", None)
+        eng_raw = getattr(ir, "population_energies", None)
+        # Copy so later solver mutations cannot alter prior observations.
+        pop = np.array(pop_raw, dtype=float, copy=True) if pop_raw is not None else None
+        energies = np.array(eng_raw, dtype=float, copy=True) if eng_raw is not None else None
+        if pop is not None and pop_raw is not None:
+            _copy_isolation_ok.append(not np.shares_memory(pop, np.asarray(pop_raw)))
+        # Verify earlier recorded populations were not altered by subsequent solver steps.
+        for idx, fp in _prior_pop_fingerprints:
+            prev = generation_records[idx].get("population")
+            if prev is None:
+                continue
+            coords = np.array([[c["x"], c["y"]] for c in prev], dtype=float)
+            _prior_records_stable.append(_fingerprint(coords) == fp)
+
+        x = getattr(ir, "x", None)
+        fun = getattr(ir, "fun", None)
+        best_x = float(x[0]) if x is not None else None
+        best_y = float(x[1]) if x is not None else None
+        best_obj = float(fun) if fun is not None else (
+            float(objective_fn(np.asarray(x, dtype=float))) if x is not None else None
         )
+        snap = _population_snapshot(
+            nit=nit,
+            nfev=nfev,
+            pop=pop,
+            energies=energies,
+            best_x=best_x,
+            best_y=best_y,
+            best_objective=best_obj,
+            convergence=conv,
+            provenance=(
+                f"scipy.optimize.differential_evolution intermediate_result "
+                f"callback (scipy {scipy.__version__})"
+            ),
+            missing_fields=missing,
+        )
+        generation_records.append(snap)
+        if pop is not None:
+            _prior_pop_fingerprints.append((len(generation_records) - 1, _fingerprint(pop)))
         return False
 
     t0 = time.perf_counter()
@@ -99,60 +283,109 @@ def run_and_record_scipy_evolution(
     )
     wall = time.perf_counter() - t0
 
+    # Terminal population from final OptimizeResult (copied)
     terminal_population: list[dict[str, Any]] | None = None
     energies_f: list[float] | None = None
     pop = getattr(result, "population", None)
     energies = getattr(result, "population_energies", None)
-    if pop is not None and energies is not None:
-        energies_f = [float(e) for e in energies]
+    pop_copy = np.array(pop, dtype=float, copy=True) if pop is not None else None
+    eng_copy = np.array(energies, dtype=float, copy=True) if energies is not None else None
+    if pop_copy is not None and eng_copy is not None:
+        energies_f = [float(e) for e in eng_copy]
+        nit_term = int(getattr(result, "nit", len(generation_records)))
         terminal_population = [
             {
                 "candidate_id": f"gen_terminal:{i}",
-                "generation": int(getattr(result, "nit", len(generation_records))),
+                "native_iteration": nit_term,
+                "generation": nit_term,
                 "x": float(row[0]),
                 "y": float(row[1]),
                 "objective": float(e),
                 "identity_scope": "terminal_population_index",
-                "note": "Identity is scoped to the terminal population snapshot; SciPy DE does not provide persistent ancestry.",
+                "note": (
+                    "Identity is scoped to the terminal population snapshot; "
+                    "SciPy DE does not provide persistent ancestry."
+                ),
             }
-            for i, (row, e) in enumerate(zip(pop, energies, strict=False))
+            for i, (row, e) in enumerate(zip(pop_copy, eng_copy, strict=False))
         ]
 
-    best_hist = [g["best_objective"] for g in generation_records]
+    # Agreement between last callback population and terminal when both exist
+    terminal_vs_last: dict[str, Any] | None = None
+    if generation_records and terminal_population:
+        last = generation_records[-1]
+        last_pop = last.get("population")
+        if last_pop is not None:
+            last_coords = np.array([[c["x"], c["y"]] for c in last_pop], dtype=float)
+            term_coords = np.array([[c["x"], c["y"]] for c in terminal_population], dtype=float)
+            if last_coords.shape == term_coords.shape:
+                terminal_vs_last = {
+                    "max_abs_coord_diff": float(np.max(np.abs(last_coords - term_coords))),
+                    "max_abs_objective_diff": float(
+                        np.max(
+                            np.abs(
+                                np.array([c["objective"] for c in last_pop])
+                                - np.array([c["objective"] for c in terminal_population])
+                            )
+                        )
+                    ),
+                    "note": (
+                        "Compares last intermediate_result population copy to final "
+                        "OptimizeResult population copy."
+                    ),
+                }
+
+    best_hist = [g["best_objective"] for g in generation_records if g.get("best_objective") is not None]
+    median_hist = [g.get("median_objective") for g in generation_records]
+    disp_hist = [g.get("population_dispersion") for g in generation_records]
+    nfev_hist = [g.get("nfev") for g in generation_records]
+    native_iters = [g.get("native_iteration") for g in generation_records]
+
     char: dict[str, Any] = {
         "definitions": {
-            "best_objective": "Minimum objective among evaluated points known to the solver callback at that generation (SciPy best vector).",
-            "median_objective_terminal": "Median of terminal population_energies when SciPy exposes them.",
-            "objective_quantiles_terminal": "Empirical quantiles of terminal population energies.",
-            "population_dispersion_terminal": "Mean pairwise Euclidean distance in (x,y) of the terminal population (parameter space, units of decision variables).",
-            "objective_dispersion_terminal": "Standard deviation of terminal population energies (objective units, dimensionless for this f).",
-            "computational_effort": "SciPy nfev (actual evaluation count reported by the solver).",
+            "best_objective": (
+                "Solver-reported best objective (OptimizeResult.fun) at the callback, "
+                "or objective of best vector for legacy callbacks."
+            ),
+            "median_objective": "Median of copied population_energies at that generation when available.",
+            "objective_quantiles": "Empirical quantiles of copied population energies.",
+            "population_dispersion": (
+                "Mean pairwise Euclidean distance in (x,y) of the copied population "
+                "(parameter space, units of decision variables)."
+            ),
+            "objective_dispersion": (
+                "Standard deviation of copied population energies (objective units)."
+            ),
+            "computational_effort": "SciPy nfev when exposed by intermediate_result / final result.",
+            "native_iteration": (
+                "OptimizeResult.nit from the callback — first completed generation is "
+                "typically nit>=1, not the unevaluated initial population."
+            ),
             "normalization": "None applied — raw objective and parameter units.",
+            "convergence_vs_cost_vs_quality": (
+                "convergence (solver metric), nfev/wall_time_s (computational cost), "
+                "and best_objective (mathematical solution quality) are distinct and "
+                "are not aggregated into a composite score."
+            ),
         },
         "best_objective_history": best_hist,
+        "median_objective_history": median_hist,
+        "population_dispersion_history": disp_hist,
+        "nfev_history": nfev_hist,
+        "native_iteration_history": native_iters,
         "best_objective_final": float(result.fun),
         "median_objective_terminal": float(np.median(energies_f)) if energies_f else None,
-        "objective_quantiles_terminal": (
-            {
-                "q25": float(np.quantile(energies_f, 0.25)),
-                "q50": float(np.quantile(energies_f, 0.50)),
-                "q75": float(np.quantile(energies_f, 0.75)),
-            }
-            if energies_f
-            else None
-        ),
+        "objective_quantiles_terminal": _quantiles(energies_f) if energies_f else None,
         "population_dispersion_terminal": (
-            _pairwise_mean_distance(np.asarray(pop, dtype=float)) if pop is not None else None
+            _pairwise_mean_distance(pop_copy) if pop_copy is not None else None
         ),
-        "objective_dispersion_terminal": (
-            float(np.std(energies_f)) if energies_f else None
-        ),
+        "objective_dispersion_terminal": float(np.std(energies_f)) if energies_f else None,
         "computational_effort_nfev": int(result.nfev),
     }
 
-    # Independent recomputation check for terminal best
     recomputed = float(objective_fn(np.asarray(result.x, dtype=float)))
     record = {
+        "schema_version": RECORD_SCHEMA_VERSION,
         "experiment_id": experiment_id,
         "kind": "numerical_solver_population",
         "not_openevolve_program_lineage": True,
@@ -164,6 +397,7 @@ def run_and_record_scipy_evolution(
         "solver": {
             "name": "scipy.optimize.differential_evolution",
             "scipy_version": scipy.__version__,
+            "callback_mode": callback_mode,
             "config": {
                 "maxiter": int(maxiter),
                 "popsize": int(popsize),
@@ -178,8 +412,25 @@ def run_and_record_scipy_evolution(
         "source_revision": _source_revision(),
         "generation_records": generation_records,
         "generation_count_callback": len(generation_records),
+        "population_snapshot_count": sum(
+            1 for g in generation_records if g.get("population") is not None
+        ),
+        "candidate_observation_count": sum(
+            len(g["population"]) for g in generation_records if g.get("population")
+        ),
         "nit_solver": int(getattr(result, "nit", len(generation_records))),
         "terminal_population": terminal_population,
+        "terminal_vs_last_callback": terminal_vs_last,
+        "array_copy_integrity": {
+            "copy_isolation_probes": len(_copy_isolation_ok),
+            "copies_do_not_share_memory_with_solver": (
+                all(_copy_isolation_ok) if _copy_isolation_ok else None
+            ),
+            "prior_record_stability_checks": len(_prior_records_stable),
+            "prior_records_unchanged_after_later_iterations": (
+                all(_prior_records_stable) if _prior_records_stable else None
+            ),
+        },
         "characteristics": char,
         "result": {
             "x": float(result.x[0]),
@@ -196,12 +447,17 @@ def run_and_record_scipy_evolution(
             "reason": str(getattr(result, "message", "")),
             "nfev": int(result.nfev),
             "nit": int(getattr(result, "nit", len(generation_records))),
+            "note": (
+                "success/convergence status is distinct from nfev (cost) and "
+                "result.value (solution quality)."
+            ),
         },
         "wall_time_s": round(wall, 4),
         "recorded_at": datetime.now(timezone.utc).isoformat(),
         "engine": "scipy.optimize.differential_evolution",
         "coupled_to_maritime": False,
         "coupled_to_entity_control": False,
+        "legacy_records_note": LEGACY_SCHEMA_NOTE,
     }
 
     path = EVOLUTION_ARTIFACTS / f"{experiment_id}.json"
@@ -226,16 +482,24 @@ def list_recorded_experiments() -> list[dict[str, Any]]:
                 }
             )
             continue
+        term = data.get("termination") or {}
+        result = data.get("result") or {}
         items.append(
             {
                 "experiment_id": data.get("experiment_id", path.stem),
                 "path": str(path),
+                "schema_version": data.get("schema_version", "legacy_best_only"),
                 "objective_id": data.get("objective_id"),
                 "seed": data.get("seed"),
-                "nfev": (data.get("result") or {}).get("nfev"),
-                "value": (data.get("result") or {}).get("value"),
-                "success": (data.get("termination") or {}).get("success"),
+                "nfev": result.get("nfev"),
+                "value": result.get("value"),
+                "success": term.get("success"),
+                "termination_reason": term.get("reason"),
+                "wall_time_s": data.get("wall_time_s"),
                 "generation_count_callback": data.get("generation_count_callback"),
+                "population_snapshot_count": data.get("population_snapshot_count"),
+                "candidate_observation_count": data.get("candidate_observation_count"),
+                "callback_mode": (data.get("solver") or {}).get("callback_mode"),
                 "recorded_at": data.get("recorded_at"),
                 "kind": data.get("kind"),
             }
@@ -246,7 +510,6 @@ def list_recorded_experiments() -> list[dict[str, Any]]:
 def load_experiment(experiment_id: str) -> dict[str, Any] | None:
     path = EVOLUTION_ARTIFACTS / f"{experiment_id}.json"
     if not path.is_file():
-        # allow path stem match
         for p in EVOLUTION_ARTIFACTS.glob("*.json"):
             if p.stem == experiment_id or experiment_id in p.stem:
                 path = p
@@ -254,9 +517,71 @@ def load_experiment(experiment_id: str) -> dict[str, Any] | None:
         else:
             return None
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
+    # Annotate legacy readability without reconstructing populations.
+    if data.get("schema_version") != RECORD_SCHEMA_VERSION:
+        data.setdefault("schema_version", "legacy_best_only")
+        data["legacy_record"] = True
+        data["legacy_records_note"] = LEGACY_SCHEMA_NOTE
+        for g in data.get("generation_records") or []:
+            if "population" not in g:
+                g["population"] = None
+            if "population_availability" not in g:
+                g["population_availability"] = (
+                    "legacy_best_only — population not recorded"
+                )
+            if "native_iteration" not in g and "generation" in g:
+                g["native_iteration"] = g["generation"]
+    return data
+
+
+def compare_experiments(experiment_ids: list[str]) -> dict[str, Any]:
+    """Side-by-side recorded numerical experiments — no composite score."""
+    rows: list[dict[str, Any]] = []
+    for eid in experiment_ids:
+        data = load_experiment(eid)
+        if data is None:
+            rows.append({"experiment_id": eid, "error": "not_found"})
+            continue
+        char = data.get("characteristics") or {}
+        rows.append(
+            {
+                "experiment_id": data.get("experiment_id"),
+                "schema_version": data.get("schema_version"),
+                "seed": data.get("seed"),
+                "objective_id": data.get("objective_id"),
+                "objective_formula": data.get("objective_formula"),
+                "value": (data.get("result") or {}).get("value"),
+                "nfev": (data.get("result") or {}).get("nfev"),
+                "wall_time_s": data.get("wall_time_s"),
+                "termination_success": (data.get("termination") or {}).get("success"),
+                "termination_reason": (data.get("termination") or {}).get("reason"),
+                "nit": (data.get("termination") or {}).get("nit"),
+                "population_snapshot_count": data.get("population_snapshot_count"),
+                "candidate_observation_count": data.get("candidate_observation_count"),
+                "population_dispersion_terminal": char.get("population_dispersion_terminal"),
+                "median_objective_terminal": char.get("median_objective_terminal"),
+                "callback_mode": (data.get("solver") or {}).get("callback_mode"),
+                "dimensions": {
+                    "solution_quality": (data.get("result") or {}).get("value"),
+                    "computational_cost_nfev": (data.get("result") or {}).get("nfev"),
+                    "computational_cost_wall_s": data.get("wall_time_s"),
+                    "convergence_success": (data.get("termination") or {}).get("success"),
+                },
+            }
+        )
+    return {
+        "kind": "numerical_experiment_comparison",
+        "composite_score": None,
+        "note": (
+            "Solution quality (objective), computational cost (nfev / wall time), "
+            "and convergence success are reported separately — not aggregated."
+        ),
+        "coupled_to_maritime": False,
+        "experiments": rows,
+    }
 
 
 def objective_grid(n: int = 81) -> dict[str, Any]:

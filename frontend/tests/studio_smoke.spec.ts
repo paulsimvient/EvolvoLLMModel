@@ -121,12 +121,14 @@ test("evolution workspace inventory is read-only and run persists", async ({ pag
   const beforeCount = (before.recorded_experiments || []).length;
 
   const runRes = await page.request.post("http://127.0.0.1:8765/api/evolution/run", {
-    data: { seed: 99, maxiter: 4, popsize: 8 },
+    data: { seed: 99, maxiter: 4, popsize: 8, polish: false },
   });
   expect(runRes.ok()).toBeTruthy();
   const runBody = await runRes.json();
   expect(runBody.kind).toBe("numerical_solver_population");
   expect(runBody.not_openevolve_program_lineage).toBe(true);
+  expect(runBody.solver?.callback_mode).toBe("intermediate_result");
+  expect(runBody.population_snapshot_count).toBeGreaterThan(0);
   expect(runBody.terminal_population?.length).toBeGreaterThan(0);
 
   const after = await (await page.request.get("http://127.0.0.1:8765/api/evolution/inventory")).json();
@@ -134,10 +136,64 @@ test("evolution workspace inventory is read-only and run persists", async ({ pag
 
   await page.getByRole("button", { name: "Refresh inventory", exact: true }).click();
   await expect(page.getByText(runBody.experiment_id)).toBeVisible({ timeout: 10000 });
+});
+
+test("evolution generation playback syncs population and candidate inspector", async ({
+  page,
+}) => {
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByRole("button", { name: "Evolution", exact: true }).click();
+
+  const runA = await page.request.post("http://127.0.0.1:8765/api/evolution/run", {
+    data: { seed: 42, maxiter: 6, popsize: 10, polish: false },
+  });
+  const bodyA = await runA.json();
+  expect(bodyA.population_snapshot_count).toBe(bodyA.generation_count_callback);
+
+  const runB = await page.request.post("http://127.0.0.1:8765/api/evolution/run", {
+    data: { seed: 7, maxiter: 5, popsize: 8, polish: false },
+  });
+  const bodyB = await runB.json();
+
+  await page.getByRole("button", { name: "Refresh inventory", exact: true }).click();
+  await page.locator(`[data-testid="evo-load"]`, { hasText: bodyA.experiment_id }).click();
+  await expect(page.getByTestId("evo-gen-inspector")).toContainText(bodyA.experiment_id);
+
+  const beforeNit = await page.getByTestId("evo-gen-inspector").innerText();
+  await page.getByTestId("evo-step").click();
+  await expect
+    .poll(async () => page.getByTestId("evo-gen-inspector").innerText())
+    .not.toEqual(beforeNit);
+
+  await expect(page.getByTestId("evo-candidate").first()).toBeVisible();
+  await page.getByTestId("evo-candidate").first().click();
+  await expect(page.getByTestId("evo-inspector")).toContainText('"selection": "candidate"');
+  await expect(page.getByTestId("evo-inspector")).toContainText("not_invented");
+
+  // Switch recorded experiment — panels must follow the newly loaded record.
+  await page.locator(`[data-testid="evo-load"]`, { hasText: bodyB.experiment_id }).click();
+  await expect(page.getByTestId("evo-gen-inspector")).toContainText(bodyB.experiment_id);
 
   const shot = path.resolve(
     __dirname,
-    "../../artifacts/studio/increment_3_evolution_screenshot.png",
+    "../../artifacts/studio/increment_5_evolution_screenshot.png",
+  );
+  await page.screenshot({ path: shot, fullPage: true });
+});
+
+test("analysis workspace compares recorded experiments", async ({ page }) => {
+  await page.goto("http://127.0.0.1:8765/");
+  const runRes = await page.request.post("http://127.0.0.1:8765/api/evolution/run", {
+    data: { seed: 3, maxiter: 3, popsize: 8, polish: false },
+  });
+  const runBody = await runRes.json();
+  await page.getByRole("button", { name: "Analysis", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Analysis", exact: true })).toBeVisible();
+  await expect(page.getByText(runBody.experiment_id)).toBeVisible({ timeout: 10000 });
+
+  const shot = path.resolve(
+    __dirname,
+    "../../artifacts/studio/increment_5_analysis_screenshot.png",
   );
   await page.screenshot({ path: shot, fullPage: true });
 });

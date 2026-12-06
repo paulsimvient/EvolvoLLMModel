@@ -16,6 +16,7 @@ from evostrategy.studio.env_status import collect_status
 from evostrategy.studio.geo.maritime_lab import start_geo_runner, stop_geo_runner
 from evostrategy.studio.geo.routes import router as geo_router
 from evostrategy.studio.evolution_experiments import (
+    compare_experiments,
     list_recorded_experiments,
     load_experiment,
     objective_grid,
@@ -109,6 +110,11 @@ class EvolutionRunRequest(BaseModel):
     seed: int = Field(default=42, ge=0)
     maxiter: int = Field(default=40, ge=1, le=200)
     popsize: int = Field(default=15, ge=5, le=50)
+    polish: bool = False
+
+
+class EvolutionCompareRequest(BaseModel):
+    experiment_ids: list[str] = Field(default_factory=list, min_length=1, max_length=8)
 
 
 @app.get("/api/health")
@@ -216,7 +222,10 @@ def evolution_inventory_api() -> dict[str, Any]:
 @app.post("/api/evolution/run")
 def evolution_run(body: EvolutionRunRequest) -> dict[str, Any]:
     return run_and_record_scipy_evolution(
-        seed=body.seed, maxiter=body.maxiter, popsize=body.popsize
+        seed=body.seed,
+        maxiter=body.maxiter,
+        popsize=body.popsize,
+        polish=body.polish,
     )
 
 
@@ -231,6 +240,11 @@ def evolution_experiment(experiment_id: str) -> dict[str, Any]:
     if data is None:
         raise HTTPException(status_code=404, detail="evolution experiment not found")
     return data
+
+
+@app.post("/api/evolution/compare")
+def evolution_compare(body: EvolutionCompareRequest) -> dict[str, Any]:
+    return compare_experiments(body.experiment_ids)
 
 
 @app.get("/api/evolution/objective-grid")

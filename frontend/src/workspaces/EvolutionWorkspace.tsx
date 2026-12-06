@@ -3,39 +3,58 @@ import { useEffect, useMemo, useState } from "react";
 
 type ExperimentSummary = {
   experiment_id: string;
+  schema_version?: string;
+  seed?: number;
   value?: number;
   nfev?: number;
   success?: boolean;
+  termination_reason?: string;
+  wall_time_s?: number;
   generation_count_callback?: number;
+  population_snapshot_count?: number;
+  candidate_observation_count?: number;
+  callback_mode?: string;
   recorded_at?: string;
+};
+
+type Candidate = {
+  candidate_id: string;
+  x: number;
+  y: number;
+  objective: number;
+  native_iteration?: number;
+};
+
+type Generation = {
+  native_iteration: number | null;
+  nfev: number | null;
+  best_x: number | null;
+  best_y: number | null;
+  best_objective: number | null;
+  median_objective: number | null;
+  objective_quantiles: Record<string, number> | null;
+  population_dispersion: number | null;
+  objective_dispersion: number | null;
+  convergence: number | null;
+  population: Candidate[] | null;
+  population_availability: string;
+  missing_fields?: string[];
+  observation_provenance?: string;
 };
 
 type EvolutionRecord = {
   experiment_id: string;
+  schema_version?: string;
+  legacy_record?: boolean;
   objective_formula: string;
   seed: number;
-  generation_records: Array<{
-    generation: number;
-    best_x: number;
-    best_y: number;
-    best_objective: number;
-    convergence: number;
-    population: null;
-  }>;
-  terminal_population: Array<{
-    candidate_id: string;
-    x: number;
-    y: number;
-    objective: number;
-    generation: number;
-  }> | null;
+  generation_records: Generation[];
+  terminal_population: Candidate[] | null;
   characteristics: {
     best_objective_history: number[];
-    median_objective_terminal: number | null;
-    objective_quantiles_terminal: Record<string, number> | null;
-    population_dispersion_terminal: number | null;
-    objective_dispersion_terminal: number | null;
-    computational_effort_nfev: number;
+    median_objective_history?: Array<number | null>;
+    population_dispersion_history?: Array<number | null>;
+    nfev_history?: Array<number | null>;
     definitions: Record<string, string>;
   };
   result: { x: number; y: number; value: number; nfev: number };
@@ -43,6 +62,9 @@ type EvolutionRecord = {
   wall_time_s: number;
   dependencies: Record<string, string>;
   source_revision: string | null;
+  population_snapshot_count?: number;
+  candidate_observation_count?: number;
+  solver?: { callback_mode?: string; scipy_version?: string };
 };
 
 type Grid = { x: number[]; y: number[]; z: number[][] };
@@ -50,10 +72,12 @@ type Grid = { x: number[]; y: number[]; z: number[][] };
 export function EvolutionWorkspace() {
   const [items, setItems] = useState<ExperimentSummary[]>([]);
   const [record, setRecord] = useState<EvolutionRecord | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [comparison, setComparison] = useState<Record<string, unknown> | null>(null);
   const [grid, setGrid] = useState<Grid | null>(null);
   const [genIndex, setGenIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
+  const [selected, setSelected] = useState<Candidate | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
 
@@ -82,9 +106,14 @@ export function EvolutionWorkspace() {
         }
         return i + 1;
       });
-    }, 400);
+    }, 450);
     return () => window.clearInterval(id);
   }, [playing, record]);
+
+  // Clear candidate when generation changes — avoid stale selection from another gen.
+  useEffect(() => {
+    setSelected(null);
+  }, [genIndex, record?.experiment_id]);
 
   const load = async (id: string) => {
     setError(null);
@@ -107,7 +136,7 @@ export function EvolutionWorkspace() {
       const r = await fetch("/api/evolution/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seed: 42, maxiter: 25, popsize: 12 }),
+        body: JSON.stringify({ seed: 42, maxiter: 10, popsize: 12, polish: false }),
       });
       const body = await r.json();
       if (!r.ok) throw new Error(JSON.stringify(body));
@@ -121,6 +150,25 @@ export function EvolutionWorkspace() {
     }
   };
 
+  const toggleCompare = (id: string) => {
+    setCompareIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 4 ? [...prev, id] : prev,
+    );
+  };
+
+  const runCompare = async () => {
+    if (compareIds.length < 2) {
+      setError("Select at least two recorded experiments to compare");
+      return;
+    }
+    const r = await fetch("/api/evolution/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ experiment_ids: compareIds }),
+    });
+    setComparison(await r.json());
+  };
+
   const exportJson = () => {
     if (!record) return;
     const blob = new Blob([JSON.stringify(record, null, 2)], { type: "application/json" });
@@ -132,17 +180,22 @@ export function EvolutionWorkspace() {
     URL.revokeObjectURL(url);
   };
 
-  const gen = record?.generation_records?.[genIndex];
-  const pop = record?.terminal_population || [];
+  const gen: Generation | undefined = record?.generation_records?.[genIndex];
+  // Authoritative population for the selected generation only — never substitute terminal.
+  const pop: Candidate[] = gen?.population ?? [];
+  const populationMissing = !gen?.population;
 
   const contourOption = useMemo(() => {
     if (!grid) return {};
     const scatter = pop.map((c) => [c.x, c.y, c.objective]);
-    const best = gen ? [[gen.best_x, gen.best_y]] : [];
+    const best =
+      gen?.best_x != null && gen?.best_y != null ? [[gen.best_x, gen.best_y]] : [];
     return {
       backgroundColor: "transparent",
       title: {
-        text: "Objective surface + terminal population (recorded)",
+        text: populationMissing
+          ? `Objective surface — generation population unavailable (${gen?.population_availability || "empty"})`
+          : `Objective surface + population @ native iteration ${gen?.native_iteration ?? "—"}`,
         textStyle: { color: "#8b9aab", fontSize: 12 },
       },
       tooltip: {},
@@ -160,40 +213,61 @@ export function EvolutionWorkspace() {
       series: [
         {
           type: "heatmap",
-          data: grid.x.flatMap((x, ix) =>
-            grid.y.map((y, iy) => [x, y, grid.z[iy][ix]]),
-          ),
-          emphasis: { itemStyle: { shadowBlur: 0 } },
+          data: grid.x.flatMap((x, ix) => grid.y.map((y, iy) => [x, y, grid.z[iy][ix]])),
         },
         {
           type: "scatter",
           data: scatter,
-          symbolSize: 8,
+          symbolSize: 9,
           itemStyle: { color: "#559DFF" },
-          name: "terminal population",
+          name: "selected generation population",
         },
         {
           type: "scatter",
           data: best,
           symbolSize: 14,
           itemStyle: { color: "#E9C77A" },
-          name: "callback best @ generation",
+          name: "best @ selected generation",
         },
       ],
     };
-  }, [grid, pop, gen]);
+  }, [grid, pop, gen, populationMissing]);
 
   const histOption = useMemo(() => {
-    const hist = record?.characteristics?.best_objective_history || [];
+    const best = record?.characteristics?.best_objective_history || [];
+    const med = (record?.characteristics?.median_objective_history || []).map((v) =>
+      v == null ? null : v,
+    );
+    const disp = (record?.characteristics?.population_dispersion_history || []).map((v) =>
+      v == null ? null : v,
+    );
+    const nfev = (record?.characteristics?.nfev_history || []).map((v) => (v == null ? null : v));
+    const xs = (record?.generation_records || []).map((g) => g.native_iteration ?? "");
     return {
       backgroundColor: "transparent",
+      legend: { textStyle: { color: "#8b9aab" }, top: 0 },
       title: {
-        text: "Best objective vs generation (callback evidence)",
+        text: "Histories vs native iteration (quality ≠ cost ≠ convergence)",
         textStyle: { color: "#8b9aab", fontSize: 12 },
       },
-      xAxis: { type: "category", data: hist.map((_, i) => i) },
-      yAxis: { type: "value", name: "f" },
-      series: [{ type: "line", data: hist, itemStyle: { color: "#69BDB0" } }],
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: xs, name: "nit" },
+      yAxis: [
+        { type: "value", name: "f / dispersion" },
+        { type: "value", name: "nfev", splitLine: { show: false } },
+      ],
+      series: [
+        { type: "line", data: best, name: "best f", itemStyle: { color: "#69BDB0" } },
+        { type: "line", data: med, name: "median f", itemStyle: { color: "#559DFF" } },
+        { type: "line", data: disp, name: "pop dispersion", itemStyle: { color: "#E9C77A" } },
+        {
+          type: "line",
+          data: nfev,
+          name: "nfev",
+          yAxisIndex: 1,
+          itemStyle: { color: "#c58cff" },
+        },
+      ],
     };
   }, [record]);
 
@@ -202,26 +276,28 @@ export function EvolutionWorkspace() {
     return {
       backgroundColor: "transparent",
       title: {
-        text: "Terminal objective distribution (recorded)",
+        text: populationMissing
+          ? "Objective distribution — no population for this generation"
+          : `Objective distribution @ nit ${gen?.native_iteration ?? "—"}`,
         textStyle: { color: "#8b9aab", fontSize: 12 },
       },
       xAxis: { type: "category", data: vals.map((_, i) => i), show: false },
       yAxis: { type: "value", name: "f" },
       series: [{ type: "bar", data: vals, itemStyle: { color: "#559DFF" }, barWidth: 4 }],
     };
-  }, [pop]);
+  }, [pop, populationMissing, gen]);
 
   return (
     <div className="evolution-workspace">
       <aside className="panel left">
         <h2>Evolution</h2>
         <p className="hint">
-          Numerical SciPy differential evolution on the documented objective. Not OpenEvolve
-          lineage. Not autonomous agents. Inventory is read-only.
+          SciPy differential_evolution populations (numerical laboratory). Not OpenEvolve
+          lineage. Not maritime entity control. Inventory is read-only.
         </p>
         <div className="btn-row">
           <button type="button" onClick={() => void run()} disabled={running}>
-            {running ? "Running…" : "Run SciPy experiment"}
+            {running ? "Running…" : "Run reference (seed 42)"}
           </button>
           <button type="button" className="secondary" onClick={() => void refreshList()}>
             Refresh inventory
@@ -235,15 +311,27 @@ export function EvolutionWorkspace() {
         <ul className="evo-list">
           {items.map((it) => (
             <li key={it.experiment_id}>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => void load(it.experiment_id)}
-              >
-                {it.experiment_id}
-              </button>
+              <div className="btn-row">
+                <button
+                  type="button"
+                  className="secondary"
+                  data-testid="evo-load"
+                  onClick={() => void load(it.experiment_id)}
+                >
+                  {it.experiment_id}
+                </button>
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={compareIds.includes(it.experiment_id)}
+                    onChange={() => toggleCompare(it.experiment_id)}
+                  />
+                  compare
+                </label>
+              </div>
               <span className="mono hint">
-                f={it.value?.toFixed?.(4) ?? "—"} · nfev={it.nfev ?? "—"}
+                seed={it.seed ?? "—"} · f={it.value?.toFixed?.(4) ?? "—"} · nfev={it.nfev ?? "—"} ·
+                pops={it.population_snapshot_count ?? "—"}
               </span>
             </li>
           ))}
@@ -251,11 +339,27 @@ export function EvolutionWorkspace() {
             <li className="hint">No recorded experiments — run explicitly to create one.</li>
           )}
         </ul>
+        <div className="btn-row">
+          <button
+            type="button"
+            className="secondary"
+            data-testid="evo-compare"
+            onClick={() => void runCompare()}
+            disabled={compareIds.length < 2}
+          >
+            Compare selected
+          </button>
+        </div>
         {record && (
           <>
-            <h3>Generation timeline</h3>
+            <h3>Generation playback</h3>
             <div className="btn-row">
-              <button type="button" className="secondary" onClick={() => setPlaying(true)}>
+              <button
+                type="button"
+                className="secondary"
+                data-testid="evo-play"
+                onClick={() => setPlaying(true)}
+              >
                 Play
               </button>
               <button type="button" className="secondary" onClick={() => setPlaying(false)}>
@@ -264,6 +368,7 @@ export function EvolutionWorkspace() {
               <button
                 type="button"
                 className="secondary"
+                data-testid="evo-step"
                 onClick={() =>
                   setGenIndex((i) =>
                     Math.min(i + 1, Math.max(0, (record.generation_records?.length || 1) - 1)),
@@ -275,6 +380,7 @@ export function EvolutionWorkspace() {
             </div>
             <input
               type="range"
+              data-testid="evo-gen-slider"
               min={0}
               max={Math.max(0, (record.generation_records?.length || 1) - 1)}
               value={genIndex}
@@ -283,16 +389,26 @@ export function EvolutionWorkspace() {
                 setGenIndex(Number(e.target.value));
               }}
             />
-            <pre className="mini">
+            <pre className="mini" data-testid="evo-gen-inspector">
               {JSON.stringify(
                 {
                   experiment_id: record.experiment_id,
-                  generation: genIndex,
-                  callback_best: gen,
+                  schema_version: record.schema_version,
+                  callback_mode: record.solver?.callback_mode,
+                  selected_index: genIndex,
+                  native_iteration: gen?.native_iteration,
+                  nfev: gen?.nfev,
+                  best_objective: gen?.best_objective,
+                  median_objective: gen?.median_objective,
+                  population_dispersion: gen?.population_dispersion,
+                  objective_dispersion: gen?.objective_dispersion,
+                  convergence: gen?.convergence,
+                  population_size: pop.length,
+                  population_availability: gen?.population_availability,
+                  missing_fields: gen?.missing_fields,
                   termination: record.termination,
                   wall_time_s: record.wall_time_s,
-                  nfev: record.result.nfev,
-                  note: "Per-generation full populations are not invented — SciPy callback provides best only.",
+                  note: "All panels use this selected generation only — terminal population is not substituted for earlier gens.",
                 },
                 null,
                 2,
@@ -300,29 +416,38 @@ export function EvolutionWorkspace() {
             </pre>
           </>
         )}
+        {comparison && (
+          <pre className="mini" data-testid="evo-comparison">
+            {JSON.stringify(comparison, null, 2)}
+          </pre>
+        )}
       </aside>
 
       <section className="evo-main">
-        <div className="evo-chart">
-          <ReactECharts option={contourOption} style={{ height: "100%", width: "100%" }} />
+        <div className="evo-chart" data-testid="evo-contour">
+          <ReactECharts option={contourOption} style={{ height: "100%", width: "100%" }} notMerge />
         </div>
         <div className="evo-charts-row">
           <div className="evo-chart-sm">
-            <ReactECharts option={histOption} style={{ height: "100%", width: "100%" }} />
+            <ReactECharts option={histOption} style={{ height: "100%", width: "100%" }} notMerge />
           </div>
-          <div className="evo-chart-sm">
-            <ReactECharts option={distOption} style={{ height: "100%", width: "100%" }} />
+          <div className="evo-chart-sm" data-testid="evo-dist">
+            <ReactECharts option={distOption} style={{ height: "100%", width: "100%" }} notMerge />
           </div>
         </div>
         <div className="evo-candidates">
-          <h3>Terminal population candidates</h3>
+          <h3>
+            Candidates @ native iteration {gen?.native_iteration ?? "—"}
+            {populationMissing ? " (empty — not fabricated)" : ` (${pop.length})`}
+          </h3>
           <div className="btn-row">
-            {pop.slice(0, 24).map((c) => (
+            {pop.slice(0, 32).map((c) => (
               <button
                 key={c.candidate_id}
                 type="button"
                 className="secondary"
-                onClick={() => setSelected(c as unknown as Record<string, unknown>)}
+                data-testid="evo-candidate"
+                onClick={() => setSelected(c)}
               >
                 {c.candidate_id} · f={c.objective.toFixed(3)}
               </button>
@@ -332,20 +457,32 @@ export function EvolutionWorkspace() {
       </section>
 
       <aside className="panel right">
-        <h2>Candidate inspector</h2>
-        <pre className="inspector-body">
+        <h2>Inspector</h2>
+        <pre className="inspector-body" data-testid="evo-inspector">
           {JSON.stringify(
-            selected ||
-              (record
+            selected
+              ? {
+                  selection: "candidate",
+                  selected_generation_native_iteration: gen?.native_iteration,
+                  candidate: selected,
+                  ancestry: "not_invented — SciPy DE provides no persistent parent links",
+                }
+              : record
                 ? {
+                    selection: "generation",
                     experiment: record.experiment_id,
+                    schema_version: record.schema_version,
+                    legacy_record: record.legacy_record || false,
                     objective: record.objective_formula,
-                    characteristics: record.characteristics,
+                    generation: gen,
+                    characteristics_definitions: record.characteristics?.definitions,
                     dependencies: record.dependencies,
                     source_revision: record.source_revision,
-                    message: "Select a terminal candidate, or inspect experiment characteristics.",
+                    population_snapshot_count: record.population_snapshot_count,
+                    candidate_observation_count: record.candidate_observation_count,
+                    coupled_to_maritime: false,
                   }
-                : { message: "Load or run an experiment." }),
+                : { message: "Load or run an experiment." },
             null,
             2,
           )}

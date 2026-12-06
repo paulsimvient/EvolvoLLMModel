@@ -233,21 +233,40 @@ export function LineageWorkspace() {
         {!selected && <p className="hint">Select a program.</p>}
         {selected && (
           <>
-            <pre className="mini">
+            <pre className="mini" data-testid="lineage-inspector">
               {JSON.stringify(
                 {
                   program_id: selected.program_id,
                   run: selected.run,
                   parent_id: selected.parent_id,
                   descendants: selected.descendants,
-                  evaluation_status: selected.evaluation_status,
+                  source_generation: (selected as ProgramDetail & { source_generation?: unknown })
+                    .source_generation,
+                  parse_status: (selected as ProgramDetail & { parse_status?: string }).parse_status,
+                  recorded_execution_status: (
+                    selected as ProgramDetail & { recorded_execution_status?: unknown }
+                  ).recorded_execution_status,
+                  recorded_evaluation_status:
+                    (selected as ProgramDetail & { recorded_evaluation_status?: string })
+                      .recorded_evaluation_status || selected.evaluation_status,
+                  recorded_objective_improvement: (
+                    selected as ProgramDetail & { recorded_objective_improvement?: unknown }
+                  ).recorded_objective_improvement,
+                  independent_validation_status: (
+                    selected as ProgramDetail & { independent_validation_status?: unknown }
+                  ).independent_validation_status,
+                  benchmark_separation: (
+                    selected as ProgramDetail & { benchmark_separation?: unknown }
+                  ).benchmark_separation,
                   evaluation_history: selected.evaluation_history,
                   checkpoint_membership: selected.checkpoint_membership,
                   code_sha256: selected.code_sha256,
                   artifact_sha256: selected.artifact_sha256,
                   conflicts: selected.conflicts,
-                  native_openevolve_complexity: selected.complexity ?? selected.native_openevolve_complexity,
-                  native_openevolve_diversity: selected.diversity ?? selected.native_openevolve_diversity,
+                  native_openevolve_complexity:
+                    selected.complexity ?? selected.native_openevolve_complexity,
+                  native_openevolve_diversity:
+                    selected.diversity ?? selected.native_openevolve_diversity,
                   structural_analysis: selected.structural_analysis,
                   note: selected.structural_vs_native_note,
                   source_executed: selected.source_executed,

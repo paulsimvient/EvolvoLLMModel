@@ -153,10 +153,52 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
         if p.get("parent_id") == program_id
     ]
 
+    metrics = match.get("metrics") if isinstance(match.get("metrics"), dict) else {}
+    parent_metrics = None
+    if parent_id:
+        parent = next((p for p in inv["programs"] if p.get("program_id") == parent_id), None)
+        if parent and isinstance(parent.get("metrics"), dict):
+            parent_metrics = parent.get("metrics")
+
+    recorded_improvement = _recorded_objective_improvement(metrics, parent_metrics)
+
+    # Benchmark / experiment identity from run path — do not rank across runs.
+    run_name = match.get("run")
     return {
         **match,
         "code": code,
         "code_rendering": "text_escaped_by_client — server returns raw string as JSON text; do not eval",
+        "source_generation": {
+            "iteration_found": match.get("iteration_found"),
+            "generation": match.get("generation"),
+            "run": run_name,
+            "checkpoint_membership": match.get("checkpoint_membership"),
+        },
+        "parse_status": structural.get("parse_status"),
+        "recorded_execution_status": {
+            "source_executed_in_studio": False,
+            "hold": "HOLD — archived source is inert text; not imported, compiled, or run",
+            "archive_runs_successfully_field": (
+                metrics.get("runs_successfully") if isinstance(metrics, dict) else None
+            ),
+            "note": (
+                "Archive runs_successfully is recorded OpenEvolve evaluator evidence, "
+                "not Studio execution."
+            ),
+        },
+        "recorded_evaluation_status": match.get("evaluation_status"),
+        "recorded_objective_improvement": recorded_improvement,
+        "independent_validation_status": {
+            "status": "not_performed_in_studio",
+            "note": (
+                "Studio does not re-execute programs. Successful recorded evaluation "
+                "does not establish improvement or independent validation."
+            ),
+        },
+        "benchmark_separation": {
+            "run": run_name,
+            "ranking_across_runs": "forbidden — incompatible objectives must not be ranked together",
+        },
         "structural_analysis": structural,
         "native_openevolve_complexity": match.get("complexity"),
         "native_openevolve_diversity": match.get("diversity"),
@@ -207,6 +249,51 @@ def lineage_graph(*, run_filter: str | None = None, eval_filter: str | None = No
         "edges": edges,
         "missing_parents": inv["missing_parents"],
         "note": "No generations or descendants are manufactured beyond recorded parent_id links.",
+    }
+
+
+def _recorded_objective_improvement(
+    child_metrics: Any, parent_metrics: Any
+) -> dict[str, Any]:
+    """Compare recorded scores only — success ≠ improvement."""
+    if not isinstance(child_metrics, dict):
+        return {
+            "status": "unknown",
+            "evidence": "child_metrics_absent",
+            "note": "Successful evaluation does not establish improvement.",
+        }
+    child_score = child_metrics.get("combined_score")
+    if child_score is None:
+        return {
+            "status": "unknown",
+            "evidence": "combined_score_absent",
+            "note": "Successful evaluation does not establish improvement.",
+        }
+    if not isinstance(parent_metrics, dict) or parent_metrics.get("combined_score") is None:
+        return {
+            "status": "unknown",
+            "evidence": "parent_score_absent",
+            "child_combined_score": child_score,
+            "note": "Cannot claim improvement without a recorded parent score.",
+        }
+    parent_score = parent_metrics.get("combined_score")
+    try:
+        delta = float(child_score) - float(parent_score)
+    except (TypeError, ValueError):
+        return {
+            "status": "unknown",
+            "evidence": "non_numeric_scores",
+            "note": "Successful evaluation does not establish improvement.",
+        }
+    return {
+        "status": "improved" if delta > 0 else ("regressed" if delta < 0 else "unchanged"),
+        "child_combined_score": float(child_score),
+        "parent_combined_score": float(parent_score),
+        "delta_combined_score": delta,
+        "note": (
+            "Delta of recorded combined_score only — not an independent validation, "
+            "and not comparable across incompatible benchmarks/runs."
+        ),
     }
 
 

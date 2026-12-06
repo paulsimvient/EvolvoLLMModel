@@ -91,6 +91,26 @@ class LineageInventoryTests(unittest.TestCase):
         self.assertIn("HOLD", inv["source_execution"])
         self.assertTrue(inv["not_numerical_solver_population"])
 
+    def test_inspector_distinguishes_success_from_improvement(self) -> None:
+        inv = inventory()
+        pid = inv["programs"][0]["program_id"]
+        prog = get_program(pid)
+        assert prog is not None
+        self.assertIn("source_generation", prog)
+        self.assertIn("parse_status", prog)
+        self.assertIn("recorded_execution_status", prog)
+        self.assertFalse(prog["recorded_execution_status"]["source_executed_in_studio"])
+        self.assertIn("HOLD", prog["recorded_execution_status"]["hold"])
+        self.assertIn("recorded_objective_improvement", prog)
+        self.assertIn(
+            "does not establish improvement",
+            prog["independent_validation_status"]["note"].lower(),
+        )
+        self.assertEqual(
+            prog["benchmark_separation"]["ranking_across_runs"],
+            "forbidden — incompatible objectives must not be ranked together",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
