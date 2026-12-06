@@ -1,0 +1,7 @@
+# Increment 14B corrective review
+
+CI 47658876888: scientific-unit and frontend-build passed; browser 14/16 passed. The old lineage warning assertion became ambiguous after the attempt panel added another warning. The structural comparison browser test timed out without a precise failing step in the job log. Source inspection reveals a full-size attempt panel competing with the fixed-height lineage grid; this is a plausible layout cause, not a confirmed browser diagnosis.
+
+Correction: move historical attempts to an explicit center-pane subview, keeping Program changes as the default. A matched attempt opens the actual archived source and returns to Program changes. Scope the existing warning assertion to the original lineage sidebar. Preserve the source-comparison and historical attempt assertions. CI must independently confirm the correction.
+
+Next decision: evaluator provenance and comparability review. Historical evaluator path and upstream checkout revision are recorded, but exact executed evaluator bytes, fully pinned environment and per-candidate reproducible raw measurements have not been established. The current historical scores cannot establish independently reproduced structural learning. No generated or archived code execution, new evolutionary experiments, robot control or policy development. Main and CoAgentics unchanged.

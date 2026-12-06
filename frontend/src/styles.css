@@ -526,3 +526,5 @@ button:disabled { opacity: 0.45; cursor: default; }
 .structural-trees>div{min-width:0;overflow-wrap:anywhere}
 
 .historical-attempts{margin:8px 0;min-width:0}.historical-attempts .campaign-table{max-height:280px;overflow:auto}.historical-attempts td{vertical-align:top}.historical-attempts button{margin-top:5px}.historical-attempts .mono{overflow-wrap:anywhere}
+
+.lineage-center-nav{flex:0 0 auto;position:sticky;top:0;z-index:2;background:var(--panel-deep,#101820);padding:4px 0}.lineage-main>.historical-attempts{flex:0 0 auto}.lineage-main .structural-diff{flex:0 0 auto}

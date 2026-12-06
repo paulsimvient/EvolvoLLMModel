@@ -67,6 +67,7 @@ export function LineageWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [meta, setMeta] = useState<Record<string, unknown> | null>(null);
   const [availableRuns,setAvailableRuns]=useState<string[]>([]);
+  const [centerView,setCenterView]=useState<"source"|"attempts">("source");
   const listRequest=useRef<AbortController|null>(null);
   const detailRequest=useRef<AbortController|null>(null);
 
@@ -111,6 +112,7 @@ export function LineageWorkspace() {
   }, []);
 
   const loadProgram = async (p: ProgramSummary) => {
+    setCenterView("source");
     detailRequest.current?.abort();
     const c=new AbortController();detailRequest.current=c;
     setSelected(null);setError(null);
@@ -141,7 +143,6 @@ export function LineageWorkspace() {
         supports="Checkpoint membership, recorded metrics, and parse-time structure for a single benchmark family at a time."
         unknown="Independent validation; ranking across incompatible objectives; any execution of archived code."
       />
-    <HistoricalAttempts onSelect={(run,program_id)=>void loadProgram({run,program_id})}/>
     <div className="lineage-workspace">
       <aside className="panel left">
         <h2>Program lineage</h2>
@@ -201,6 +202,11 @@ export function LineageWorkspace() {
       </aside>
 
       <section className="lineage-main">
+        <nav className="analysis-surface-nav lineage-center-nav" aria-label="Lineage research views">
+          <button type="button" className={centerView==="source"?"active":"secondary"} data-testid="lineage-source-tab" onClick={()=>setCenterView("source")}>Program changes</button>
+          <button type="button" className={centerView==="attempts"?"active":"secondary"} data-testid="lineage-attempts-tab" onClick={()=>setCenterView("attempts")}>Historical attempts</button>
+        </nav>
+        {centerView==="attempts" ? <HistoricalAttempts onSelect={(run,program_id)=>void loadProgram({run,program_id})}/> : <>
         <h3>Lineage (iteration axis)</h3>
         <div className="lineage-graph">
           {byIteration.map(([iter, nodes]) => (
@@ -260,6 +266,7 @@ export function LineageWorkspace() {
         {selected?.parent_source_diff?.error && (
           <p className="hint">Diff: {selected.parent_source_diff.error}</p>
         )}
+        </>}
       </section>
 
       <aside className="panel right">

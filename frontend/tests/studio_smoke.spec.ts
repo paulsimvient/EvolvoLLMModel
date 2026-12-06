@@ -224,7 +224,7 @@ test("program lineage workspace loads artifacts without execution", async ({ pag
   await page.goto("http://127.0.0.1:8765/");
   await page.getByRole("button", { name: "Program lineage", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Program lineage", exact: true })).toBeVisible();
-  await expect(page.getByText(/never executed/i)).toBeVisible();
+  await expect(page.locator(".lineage-workspace .panel.left").getByText(/never executed/i)).toBeVisible();
 
   const inv = await (await page.request.get("http://127.0.0.1:8765/api/lineage/inventory")).json();
   expect(inv.source_execution).toMatch(/HOLD/i);
@@ -406,11 +406,13 @@ test("historical mathematical source comparison preserves failed evaluation evid
 test("historical mathematical attempts include missing candidate records",async({page})=>{
   await page.goto("http://127.0.0.1:8765/");
   await page.getByTestId("nav-lineage").click();
+  await page.getByTestId("lineage-attempts-tab").click();
   await expect(page.getByTestId("historical-status")).toHaveText("Log reconciliation: reconciled");
   await expect(page.getByTestId("historical-totals")).toContainText("5,902");
   await expect(page.getByTestId("historical-attempt")).toHaveCount(3);
   await page.getByRole("button",{name:"Inspect recorded source",exact:true}).first().click();
   await expect(page.getByTestId("structural-comparison")).toBeVisible();
+  await page.getByTestId("lineage-attempts-tab").click();
   await page.getByTestId("historical-run").selectOption("openevolve_diff_run");
   await expect(page.getByTestId("historical-totals")).toContainText("6,411");
   await expect(page.getByTestId("historical-attempt").first()).toContainText("No candidate generated");
