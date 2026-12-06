@@ -94,6 +94,7 @@ app.include_router(campaign_router)
 from evostrategy.studio.collective_routes import router as collective_router
 app.include_router(collective_router)
 from evostrategy.studio import representation_experiment as representation
+from evostrategy.studio import scalar_openevolve
 
 if STATIC_DIR.is_dir():
     app.mount("/legacy-static", StaticFiles(directory=str(STATIC_DIR)), name="legacy-static")
@@ -140,6 +141,7 @@ def health() -> dict[str, Any]:
         "mathematical_openevolve": "independent",
         "mpe2_trusted": "legacy_available",
         "representation_structure": "primary_demonstrator",
+        "scalar_expression_openevolve": "allowed_bounded",
         "coupled": False,
     }
     status["lab"] = {
@@ -211,6 +213,8 @@ def math_discover(body: MathStartRequest) -> dict[str, Any]:
                     "GET /api/math/lineage-inventory",
                     "GET /api/math/evolution-inventory",
                     "POST /api/math/scipy-baseline",
+                    "POST /api/representation/openevolve/run",
+                    "GET /api/representation/openevolve/runs",
                 ],
             },
         ) from e
@@ -416,6 +420,39 @@ def representation_graph(experiment_id: str) -> dict[str, Any]:
         detail = str(exc)
         code = 404 if "not found" in detail else 422
         raise HTTPException(status_code=code, detail=detail) from exc
+
+
+class ScalarOeStartRequest(BaseModel):
+    iterations: int = Field(default=5, ge=1, le=10)
+    model: str = Field(default="qwen2.5-coder:7b")
+
+
+@app.get("/api/representation/openevolve/runs")
+def scalar_oe_runs() -> dict[str, Any]:
+    """Inventory of bounded scalar-expression OpenEvolve runs (not general discover)."""
+    return scalar_openevolve.inventory()
+
+
+@app.get("/api/representation/openevolve/runs/{run_id}")
+def scalar_oe_run(run_id: str) -> dict[str, Any]:
+    data = scalar_openevolve.get_run(run_id)
+    if data is None:
+        raise HTTPException(status_code=404, detail="scalar OpenEvolve run not found")
+    return data
+
+
+@app.post("/api/representation/openevolve/run")
+def scalar_oe_start(body: ScalarOeStartRequest) -> dict[str, Any]:
+    """Launch the fixed scalar-expression OpenEvolve benchmark only.
+
+    Does not lift general /api/math/discover HOLD or untrusted policy execution.
+    """
+    try:
+        return scalar_openevolve.start_run(iterations=body.iterations, model=body.model)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
 @app.get("/")

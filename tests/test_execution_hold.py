@@ -89,8 +89,9 @@ class ExecutionHoldTests(unittest.TestCase):
         policy = status["execution_policy"]
         self.assertEqual(policy["math_discovery_openevolve"], "HOLD")
         self.assertEqual(policy["generated_mpe2_eval"], "HOLD")
+        self.assertEqual(policy["scalar_expression_openevolve"], "allowed_bounded")
         self.assertNotEqual(policy["math_discovery_openevolve"], "allowed_independent")
-        # Installed OpenEvolve (if present) must not imply execution permission.
+        # Installed OpenEvolve (if present) must not imply general discovery permission.
         oe_pkg = status.get("packages", {}).get("openevolve") or {}
         if oe_pkg.get("ok"):
             self.assertEqual(policy["math_discovery_openevolve"], "HOLD")

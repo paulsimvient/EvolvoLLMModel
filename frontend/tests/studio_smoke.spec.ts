@@ -131,6 +131,31 @@ test("math discover remains on HOLD", async ({ page }) => {
   expect(body.detail?.hold).toBe(true);
 });
 
+test("representation engineering exposes working bounded OpenEvolve panel", async ({ page }) => {
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-representation").click();
+  await page.getByTestId("perspective-engineering").click();
+  const panel = page.getByTestId("scalar-oe-panel");
+  await expect(panel).toBeVisible({ timeout: 15000 });
+  await expect(panel.getByTestId("scalar-oe-run")).toBeVisible();
+  await expect(panel.getByText(/remains HOLD/i)).toBeVisible();
+
+  const inv = await (await page.request.get("http://127.0.0.1:8765/api/representation/openevolve/runs")).json();
+  expect(inv.authority).toBe("allowed_bounded_scalar_expression");
+  expect(inv.general_math_discover).toBe("HOLD");
+
+  const hold = await page.request.post("http://127.0.0.1:8765/api/math/discover", {
+    data: { iterations: 1, model: "qwen2.5-coder:7b" },
+  });
+  expect(hold.status()).toBe(403);
+
+  if ((inv.items || []).length > 0) {
+    await page.getByTestId("scalar-oe-refresh").click();
+    await expect(page.getByTestId("scalar-oe-result")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("scalar-oe-source")).not.toHaveText("(not yet recorded)");
+  }
+});
+
 test("E1: no obsolete discovery boot request; geo timeline is geographic-only", async ({ page }) => {
   const mathHistoricalHits: string[] = [];
   const discoverHits: string[] = [];

@@ -40,7 +40,7 @@ export function ComputationalEngineering({
       <h2>Computational representations</h2>
       <p className="hint">
         Both representations have exactly two adjustable parameters. Structure differs; coefficient count does not.
-        This is a least-squares demonstration — not an OpenEvolve run.
+        Sealed least-squares A vs B is below; native bounded OpenEvolve for the same y=x² task is in the panel beneath.
       </p>
       {!embedded&&<div className="lab-controls">
         <button type="button" data-testid="rep-run" disabled={busy} onClick={onRun}>
