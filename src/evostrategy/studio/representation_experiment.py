@@ -16,7 +16,6 @@ import numpy as np
 from evostrategy.studio.evidence_integrity import (
     ArtifactError,
     atomic_record,
-    content_hash,
     provenance,
     read_record,
 )
@@ -87,7 +86,9 @@ def fit_numpy(rep: str, xs: list[float], ys: list[float]) -> dict[str, Any]:
 def fit_reference(rep: str, xs: list[float], ys: list[float]) -> dict[str, Any]:
     """Independent stdlib normal-equation fit (not NumPy)."""
     # Solve 2x2 normal equations X^T X beta = X^T y with pure Python.
-    rows = [_design_A(x) if rep == "A" else _design_B(x) for x in xs]
+    if rep not in ("A", "B"):
+        raise ArtifactError("unknown reference representation")
+    rows = [(1.0, x if rep == "A" else x ** 2) for x in xs]
     xtx = [[0.0, 0.0], [0.0, 0.0]]
     xty = [0.0, 0.0]
     for row, y in zip(rows, ys):
@@ -100,13 +101,13 @@ def fit_reference(rep: str, xs: list[float], ys: list[float]) -> dict[str, Any]:
         raise ArtifactError("singular design matrix in reference fit")
     a = (xty[0] * xtx[1][1] - xty[1] * xtx[0][1]) / det
     b = (xtx[0][0] * xty[1] - xtx[1][0] * xty[0]) / det
-    preds = [_predict(rep, a, b, x) for x in xs]
+    preds = [a + b * (x if rep == "A" else x ** 2) for x in xs]
     return {
         "representation_id": rep,
         "a": a,
         "b": b,
         "predictions": preds,
-        "train_rmse": _rmse(preds, ys),
+        "train_rmse": math.sqrt(math.fsum((p-y)**2 for p,y in zip(preds,ys))/len(ys)),
         "fit_backend": "stdlib_normal_equations",
     }
 
@@ -121,70 +122,122 @@ def evaluate_held_out(rep: str, a: float, b: float, xs: list[float], ys: list[fl
 
 
 def verify_record(record: dict[str, Any]) -> dict[str, Any]:
-    """Independent recomputation of fits and RMSEs."""
+    """Check the full fixed protocol, not just its aggregate metrics."""
     issues: list[str] = []
     errors: list[float] = []
-
-    def close(u: Any, v: Any) -> bool:
-        return isinstance(u, (int, float)) and isinstance(v, (int, float)) and math.isclose(
-            float(u), float(v), rel_tol=0.0, abs_tol=TOLERANCE
-        )
-
-    if record.get("protocol_id") != PROTOCOL_ID:
-        issues.append("protocol mismatch")
-    train = record.get("training_observations") or []
-    held = record.get("held_out_observations") or []
-    train_x = [o["x"] for o in train]
-    train_y = [o["y"] for o in train]
-    held_x = [o["x"] for o in held]
-    held_y = [o["y"] for o in held]
-    if train_x != list(TRAIN_X) or held_x != list(HELD_OUT_X):
-        issues.append("observation grid mismatch")
-    if any(not close(o["y"], truth(o["x"])) for o in train + held):
-        issues.append("truth mismatch")
-
     derived = []
-    for fit in record.get("fits") or []:
-        rid = fit.get("representation_id")
-        if rid not in ("A", "B"):
-            issues.append("unknown representation")
-            continue
-        if fit.get("parameter_count") != 2:
-            issues.append(f"{rid}: parameter_count")
-        ref = fit_reference(rid, train_x, train_y)
-        for key in ("a", "b", "train_rmse"):
-            err = abs(float(fit.get(key, math.nan)) - float(ref[key]))
-            errors.append(err)
-            if err > TOLERANCE:
-                issues.append(f"{rid}: inconsistent {key}")
-        held_eval = evaluate_held_out(rid, ref["a"], ref["b"], held_x, held_y)
-        err = abs(float(fit.get("held_out_rmse", math.nan)) - held_eval["held_out_rmse"])
+
+    def check(actual: Any, expected: float, label: str) -> None:
+        if type(actual) not in (int, float) or not math.isfinite(actual):
+            issues.append(label + ": invalid numerical value")
+            return
+        err = abs(actual - expected)
         errors.append(err)
         if err > TOLERANCE:
-            issues.append(f"{rid}: inconsistent held_out_rmse")
-        derived.append({"representation_id": rid, **{k: ref[k] for k in ("a", "b", "train_rmse")},
-                        "held_out_rmse": held_eval["held_out_rmse"]})
+            issues.append(label + ": inconsistent value")
 
-    fits = {f["representation_id"]: f for f in (record.get("fits") or []) if "representation_id" in f}
-    if "A" in fits and "B" in fits:
-        if not (fits["B"]["train_rmse"] < fits["A"]["train_rmse"] - 1e-12):
-            issues.append("structure B did not improve training RMSE vs A")
-        if not (fits["B"]["held_out_rmse"] < fits["A"]["held_out_rmse"] - 1e-12):
-            issues.append("structure B did not improve held-out RMSE vs A")
+    def vector(actual: Any, expected: list[float], label: str) -> None:
+        if not isinstance(actual, list) or len(actual) != len(expected):
+            issues.append(label + ": incomplete vector")
+            return
+        for i, (u, v) in enumerate(zip(actual, expected)):
+            check(u, v, f"{label}[{i}]")
 
-    max_err = max(errors) if errors else None
-    status = "verified" if not issues and max_err is not None and max_err <= TOLERANCE else "failed"
+    try:
+        for key, expected in {
+            "protocol_id": PROTOCOL_ID, "evidence_schema": EVIDENCE_SCHEMA,
+            "kind": "representation_structure_comparison", "truth": "y = x^2",
+        }.items():
+            if record.get(key) != expected:
+                issues.append(key + ": identity mismatch")
+        for key in ("coupled_to_maritime", "coupled_to_openevolve", "generated_source_executed"):
+            if record.get(key) is not False:
+                issues.append(key + ": invalid scope")
+        for name, xs in (("training_observations", TRAIN_X), ("held_out_observations", HELD_OUT_X)):
+            obs = record.get(name)
+            if not isinstance(obs, list) or len(obs) != len(xs):
+                issues.append(name + ": incomplete observation set")
+                continue
+            for i, (o, x) in enumerate(zip(obs, xs)):
+                if not isinstance(o, dict):
+                    issues.append(name + ": invalid observation")
+                    continue
+                # The fixed grid is exact, rather than a fuzzy identity.
+                if type(o.get("x")) not in (int, float) or o["x"] != x:
+                    issues.append(f"{name}[{i}]: grid mismatch")
+                check(o.get("y"), x*x, f"{name}[{i}].y")
+        fits = record.get("fits")
+        if not isinstance(fits, list) or len(fits) != 2 or any(not isinstance(f, dict) for f in fits):
+            issues.append("exactly two representation records required")
+        elif {f.get("representation_id") for f in fits} != {"A", "B"}:
+            issues.append("exactly one A and one B required")
+        else:
+            train_x, held_x = list(TRAIN_X), list(HELD_OUT_X)
+            train_y, held_y = [x*x for x in train_x], [x*x for x in held_x]
+            for fit in fits:
+                rid = fit["representation_id"]
+                if type(fit.get("parameter_count")) is not int or fit["parameter_count"] != 2:
+                    issues.append(rid + ": parameter count")
+                if fit.get("formula") != ("a + b*x" if rid == "A" else "a + b*x^2"):
+                    issues.append(rid + ": formula mismatch")
+                if fit.get("fit_backend") != "numpy.linalg.lstsq":
+                    issues.append(rid + ": fit backend mismatch")
+                ref = fit_reference(rid, train_x, train_y)
+                a, b = ref["a"], ref["b"]
+                train_pred = ref["predictions"]
+                held_pred = [a+b*(x if rid == "A" else x**2) for x in held_x]
+                train_res = [p-y for p,y in zip(train_pred,train_y)]
+                held_res = [p-y for p,y in zip(held_pred,held_y)]
+                train_rmse = math.sqrt(math.fsum(e*e for e in train_res)/len(train_res))
+                held_rmse = math.sqrt(math.fsum(e*e for e in held_res)/len(held_res))
+                for key, expected in (("a", a), ("b", b), ("train_rmse", train_rmse), ("held_out_rmse", held_rmse)):
+                    check(fit.get(key), expected, f"{rid}.{key}")
+                for key, expected in (("predictions",train_pred), ("residuals",train_res),
+                                      ("held_out_predictions",held_pred), ("held_out_residuals",held_res)):
+                    vector(fit.get(key), expected, f"{rid}.{key}")
+                derived.append({"representation_id":rid,"a":a,"b":b,"train_rmse":train_rmse,"held_out_rmse":held_rmse})
+            by_id = {f["representation_id"]: f for f in derived}
+            summary = record.get("comparison")
+            if not isinstance(summary, dict):
+                issues.append("comparison missing")
+            else:
+                if type(summary.get("matched_parameter_count")) is not int or summary["matched_parameter_count"] != 2:
+                    issues.append("comparison parameter count")
+                for metric in ("train_rmse", "held_out_rmse"):
+                    for rid in ("A", "B"):
+                        check(summary.get(f"{metric}_{rid}"),by_id[rid][metric],f"comparison.{metric}_{rid}")
+                    flag = "structure_improves_train" if metric == "train_rmse" else "structure_improves_held_out"
+                    expected = by_id["B"][metric] < by_id["A"][metric]
+                    if summary.get(flag) is not expected:
+                        issues.append("comparison." + flag)
+        timing = record.get("wall_time_s")
+        if type(timing) not in (int,float) or not math.isfinite(timing) or timing < 0:
+            issues.append("invalid recorded duration")
+        claims = record.get("claims")
+        if claims != protocol_claims():
+            issues.append("claims outside fixed protocol")
+    except (TypeError, ValueError, KeyError, IndexError, OverflowError, AttributeError) as exc:
+        issues.append("malformed record: " + type(exc).__name__)
+    maximum = max(errors) if errors else None
+    return {"method":"independent stdlib normal-equation recomputation",
+            "tolerance_abs":TOLERANCE,"max_abs_error":maximum,"issues":issues,
+            "derived_fits":derived,
+            "status":"verified" if not issues and maximum is not None and maximum <= TOLERANCE else "failed",
+            "note":"Numerical consistency of the sealed least-squares demonstration. Not proof of evolutionary discovery or empirical physical validity."}
+
+
+def protocol_claims() -> dict[str, Any]:
     return {
-        "method": "independent stdlib normal-equation recomputation",
-        "tolerance_abs": TOLERANCE,
-        "max_abs_error": max_err,
-        "issues": issues,
-        "derived_fits": derived,
-        "status": status,
-        "note": (
-            "Numerical consistency of the sealed least-squares demonstration. "
-            "Not proof of evolutionary discovery or empirical physical validity."
+        "established": (
+            "Under matched adjustable-parameter count, different computational "
+            "structures can produce different training and held-out errors on this synthetic problem."
         ),
+        "not_established": [
+            "Autonomous robot learning",
+            "OpenEvolve discovered representation B",
+            "Generated-code execution",
+            "Geographic or instrument control by evolved programs",
+        ],
     }
 
 
@@ -225,18 +278,7 @@ def run_and_record() -> dict[str, Any]:
             "structure_improves_train": fits[1]["train_rmse"] < fits[0]["train_rmse"],
             "structure_improves_held_out": fits[1]["held_out_rmse"] < fits[0]["held_out_rmse"],
         },
-        "claims": {
-            "established": (
-                "Under matched adjustable-parameter count, different computational "
-                "structures can produce different training and held-out errors on this synthetic problem."
-            ),
-            "not_established": [
-                "Autonomous robot learning",
-                "OpenEvolve discovered representation B",
-                "Generated-code execution",
-                "Geographic or instrument control by evolved programs",
-            ],
-        },
+        "claims": protocol_claims(),
         "wall_time_s": round(wall, 6),
         "provenance": provenance(ROOT),
         "coupled_to_maritime": False,
@@ -254,7 +296,7 @@ def list_experiments() -> list[dict[str, Any]]:
     items = []
     for path in sorted(ARCHIVE.glob("*.json"), reverse=True):
         try:
-            data = read_record(ARCHIVE, path.stem, "experiment_id")
+            data = load_experiment(path.stem)
             if data is None:
                 continue
             items.append({
@@ -277,6 +319,9 @@ def load_experiment(experiment_id: str) -> dict[str, Any] | None:
         return None
     if data.get("evidence_schema") != EVIDENCE_SCHEMA:
         raise ArtifactError("unsupported representation evidence schema")
+    seal = data.get("content_sha256")
+    if not isinstance(seal, str) or len(seal) != 64 or any(c not in "0123456789abcdef" for c in seal):
+        raise ArtifactError("missing or invalid representation content hash")
     live = verify_record(data)
     data["load_time_numerical_check"] = {
         "status": live.get("status"),
@@ -289,14 +334,16 @@ def load_experiment(experiment_id: str) -> dict[str, Any] | None:
             "numerical inconsistency on load despite matching content hash: "
             + str(live.get("issues"))
         )
+    recorded = data.get("verification")
+    if not isinstance(recorded, dict) or recorded.get("status") != "verified" or recorded.get("issues") != []:
+        raise ArtifactError("invalid recorded verification status")
+    # Recorded verifier metadata is historical; the separate load-time result is authoritative
+    # for the current numerical check. No claim of authenticity is made.
     return data
 
 
-def evidence_graph(experiment_id: str) -> dict[str, Any]:
-    """Thin read-only evidence graph. Does not refit."""
-    data = load_experiment(experiment_id)
-    if data is None:
-        raise ArtifactError("experiment not found")
+def graph_from_record(data: dict[str, Any]) -> dict[str, Any]:
+    """Build graph from one already validated record; no second filesystem read."""
     eid = data["experiment_id"]
     nodes = [
         {"id": f"experiment:{eid}", "kind": "experiment", "label": PROTOCOL_ID},
@@ -314,6 +361,8 @@ def evidence_graph(experiment_id: str) -> dict[str, Any]:
         {"from": f"experiment:{eid}", "to": f"observations:held:{eid}", "rel": "observes"},
         {"from": f"representation:A:{eid}", "to": f"observations:train:{eid}", "rel": "fits"},
         {"from": f"representation:B:{eid}", "to": f"observations:train:{eid}", "rel": "fits"},
+        {"from": f"evaluation:{eid}", "to": f"observations:held:{eid}", "rel": "evaluates_on"},
+        {"from": f"evaluation:{eid}", "to": f"observations:train:{eid}", "rel": "evaluates_on"},
         {"from": f"evaluation:{eid}", "to": f"representation:A:{eid}", "rel": "evaluates"},
         {"from": f"evaluation:{eid}", "to": f"representation:B:{eid}", "rel": "evaluates"},
         {"from": f"verification:{eid}", "to": f"evaluation:{eid}", "rel": "verifies"},
@@ -322,6 +371,7 @@ def evidence_graph(experiment_id: str) -> dict[str, Any]:
     return {
         "experiment_id": eid,
         "protocol_id": PROTOCOL_ID,
+        "content_sha256": data["content_sha256"],
         "nodes": nodes,
         "edges": edges,
         "unavailable": [
@@ -330,7 +380,22 @@ def evidence_graph(experiment_id: str) -> dict[str, Any]:
         ],
         "read_only": True,
         "refit_performed": False,
+        "independent_reference_recomputation_on_load": True,
     }
+
+
+def evidence_graph(experiment_id: str) -> dict[str, Any]:
+    data = load_experiment(experiment_id)
+    if data is None:
+        raise ArtifactError("experiment not found")
+    return graph_from_record(data)
+
+
+def evidence_bundle(experiment_id: str) -> dict[str, Any] | None:
+    data = load_experiment(experiment_id)
+    if data is None:
+        return None
+    return {"experiment": data, "graph": graph_from_record(data)}
 
 
 def protocol_manifest() -> dict[str, Any]:

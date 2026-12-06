@@ -46,6 +46,42 @@ class RepresentationExperimentTests(unittest.TestCase):
             with self.assertRaises(ArtifactError):
                 rep.load_experiment(eid)
 
+    def test_incomplete_or_corrupt_records_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(rep, "ARCHIVE", Path(tmp)):
+            record = rep.run_and_record()
+            eid = record["experiment_id"]
+            path = Path(tmp) / f"{eid}.json"
+            def write(bad, seal=True):
+                bad.pop("content_sha256", None)
+                if seal:
+                    bad["content_sha256"] = content_hash(bad)
+                path.write_text(json.dumps(bad, allow_nan=False))
+            for case in ("missing_hash","missing_B","duplicate_A","prediction","residual","held_prediction",
+                         "held_residual","summary","formula","bad_type","bad_observation","claim","scope"):
+                with self.subTest(case=case):
+                    bad = copy.deepcopy(record)
+                    if case == "missing_B": bad["fits"].pop()
+                    elif case == "duplicate_A": bad["fits"][1] = copy.deepcopy(bad["fits"][0])
+                    elif case == "prediction": bad["fits"][0]["predictions"][0] += 10
+                    elif case == "residual": bad["fits"][0]["residuals"][0] += 10
+                    elif case == "held_prediction": bad["fits"][1]["held_out_predictions"][0] += 10
+                    elif case == "held_residual": bad["fits"][1]["held_out_residuals"][0] += 10
+                    elif case == "summary": bad["comparison"]["held_out_rmse_A"] = 0
+                    elif case == "formula": bad["fits"][1]["formula"] = "a + b*x"
+                    elif case == "bad_type": bad["fits"][1]["a"] = "0"
+                    elif case == "bad_observation": bad["training_observations"][0] = None
+                    elif case == "claim": bad["claims"]["established"] = "unsupported"
+                    elif case == "scope": bad["coupled_to_maritime"] = True
+                    write(bad, seal=case != "missing_hash")
+                    with self.assertRaises(ArtifactError):
+                        rep.load_experiment(eid)
+                    self.assertIn("error",rep.list_experiments()[0])
+            write(copy.deepcopy(record))
+            bundle = rep.evidence_bundle(eid)
+            self.assertEqual(bundle["experiment"]["experiment_id"],bundle["graph"]["experiment_id"])
+            self.assertEqual(bundle["experiment"]["content_sha256"],bundle["graph"]["content_sha256"])
+            self.assertTrue(bundle["graph"]["independent_reference_recomputation_on_load"])
+
     def test_reference_independent_of_numpy_path(self):
         xs = list(rep.TRAIN_X)
         ys = [rep.truth(x) for x in xs]

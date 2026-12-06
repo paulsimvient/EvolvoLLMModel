@@ -397,6 +397,17 @@ def representation_experiment(experiment_id: str) -> dict[str, Any]:
     return data
 
 
+@app.get("/api/representation/experiments/{experiment_id}/bundle")
+def representation_bundle(experiment_id: str) -> dict[str, Any]:
+    try:
+        bundle = representation.evidence_bundle(experiment_id)
+    except ArtifactError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if bundle is None:
+        raise HTTPException(status_code=404, detail="representation experiment not found")
+    return bundle
+
+
 @app.get("/api/representation/experiments/{experiment_id}/graph")
 def representation_graph(experiment_id: str) -> dict[str, Any]:
     try:
