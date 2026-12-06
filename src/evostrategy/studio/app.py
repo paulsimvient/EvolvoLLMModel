@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from evostrategy.studio import STUDIO_VERSION
+from evostrategy.studio.evidence_integrity import ArtifactError
 from evostrategy.studio.env_status import collect_status
 from evostrategy.studio.geo.maritime_lab import start_geo_runner, stop_geo_runner
 from evostrategy.studio.geo.routes import router as geo_router
@@ -236,7 +237,10 @@ def evolution_experiments() -> dict[str, Any]:
 
 @app.get("/api/evolution/experiments/{experiment_id}")
 def evolution_experiment(experiment_id: str) -> dict[str, Any]:
-    data = load_experiment(experiment_id)
+    try:
+        data = load_experiment(experiment_id)
+    except ArtifactError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if data is None:
         raise HTTPException(status_code=404, detail="evolution experiment not found")
     return data

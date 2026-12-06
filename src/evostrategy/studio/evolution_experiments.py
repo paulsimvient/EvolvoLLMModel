@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 
 from evostrategy.studio.paths import ROOT
+from evostrategy.studio.evidence_integrity import (ArtifactError, EVIDENCE_SCHEMA, atomic_record, read_record, provenance, validate_population, validate_experiment)
 
 OBJECTIVE_ID = "fm_sin_cos_quad_v1"
 OBJECTIVE_FORMULA = "sin(x)*cos(y)+sin(x*y)+(x^2+y^2)/20"
@@ -85,6 +86,7 @@ def _population_snapshot(
     """Build one generation observation; arrays must already be copied."""
     candidates: list[dict[str, Any]] | None = None
     energies_f: list[float] | None = None
+    validate_population(pop, energies, BOUNDS)
     if pop is not None and energies is not None:
         energies_f = [float(e) for e in energies]
         candidates = [
@@ -100,7 +102,7 @@ def _population_snapshot(
                     "SciPy DE does not provide persistent ancestry."
                 ),
             }
-            for i, (row, e) in enumerate(zip(pop, energies, strict=False))
+            for i, (row, e) in enumerate(zip(pop, energies, strict=True))
         ]
     elif pop is None or energies is None:
         for name, present in (("population", pop is not None), ("population_energies", energies is not None)):
@@ -157,13 +159,14 @@ def run_and_record_scipy_evolution(
     callback_mode = "intermediate_result"
     # Fingerprints of prior population copies — verified after later callbacks mutate solver state.
     _prior_pop_fingerprints: list[tuple[int, str]] = []
+    callback_elapsed = 0.0
     _copy_isolation_ok: list[bool] = []
     _prior_records_stable: list[bool] = []
 
     def _fingerprint(arr: np.ndarray) -> str:
         return np.asarray(arr, dtype=float).tobytes().hex()
 
-    def _callback(intermediate_result: Any) -> bool:
+    def _capture(intermediate_result: Any) -> bool:
         """Single-argument callback so SciPy 1.17+ passes OptimizeResult.
 
         SciPy selects intermediate_result vs legacy (xk, convergence) from the
@@ -178,7 +181,7 @@ def run_and_record_scipy_evolution(
             xk = intermediate_result
             generation_records.append(
                 _population_snapshot(
-                    nit=len(generation_records) + 1,
+                    nit=None,
                     nfev=None,
                     pop=None,
                     energies=None,
@@ -205,7 +208,7 @@ def run_and_record_scipy_evolution(
             callback_mode = "unrecognized_callback_payload"
             generation_records.append(
                 _population_snapshot(
-                    nit=len(generation_records) + 1,
+                    nit=None,
                     nfev=None,
                     pop=None,
                     energies=None,
@@ -236,14 +239,6 @@ def run_and_record_scipy_evolution(
         energies = np.array(eng_raw, dtype=float, copy=True) if eng_raw is not None else None
         if pop is not None and pop_raw is not None:
             _copy_isolation_ok.append(not np.shares_memory(pop, np.asarray(pop_raw)))
-        # Verify earlier recorded populations were not altered by subsequent solver steps.
-        for idx, fp in _prior_pop_fingerprints:
-            prev = generation_records[idx].get("population")
-            if prev is None:
-                continue
-            coords = np.array([[c["x"], c["y"]] for c in prev], dtype=float)
-            _prior_records_stable.append(_fingerprint(coords) == fp)
-
         x = getattr(ir, "x", None)
         fun = getattr(ir, "fun", None)
         best_x = float(x[0]) if x is not None else None
@@ -271,6 +266,15 @@ def run_and_record_scipy_evolution(
             _prior_pop_fingerprints.append((len(generation_records) - 1, _fingerprint(pop)))
         return False
 
+    def _callback(intermediate_result: Any) -> bool:
+        nonlocal callback_elapsed
+        started = time.perf_counter()
+        try:
+            return _capture(intermediate_result)
+        finally:
+            generation_records[-1]["callback_sequence"] = len(generation_records)
+            callback_elapsed += time.perf_counter() - started
+
     t0 = time.perf_counter()
     result = differential_evolution(
         objective_fn,
@@ -282,6 +286,13 @@ def run_and_record_scipy_evolution(
         polish=bool(polish),
     )
     wall = time.perf_counter() - t0
+    analysis_start = time.perf_counter()
+    # Verify each retained snapshot once, after solver termination.
+    for idx, fp in _prior_pop_fingerprints:
+        prev = generation_records[idx].get("population")
+        if prev is not None:
+            coords = np.array([[c["x"], c["y"]] for c in prev], dtype=float)
+            _prior_records_stable.append(_fingerprint(coords) == fp)
 
     # Terminal population from final OptimizeResult (copied)
     terminal_population: list[dict[str, Any]] | None = None
@@ -290,6 +301,7 @@ def run_and_record_scipy_evolution(
     energies = getattr(result, "population_energies", None)
     pop_copy = np.array(pop, dtype=float, copy=True) if pop is not None else None
     eng_copy = np.array(energies, dtype=float, copy=True) if energies is not None else None
+    validate_population(pop_copy, eng_copy, BOUNDS)
     if pop_copy is not None and eng_copy is not None:
         energies_f = [float(e) for e in eng_copy]
         nit_term = int(getattr(result, "nit", len(generation_records)))
@@ -307,7 +319,7 @@ def run_and_record_scipy_evolution(
                     "SciPy DE does not provide persistent ancestry."
                 ),
             }
-            for i, (row, e) in enumerate(zip(pop_copy, eng_copy, strict=False))
+            for i, (row, e) in enumerate(zip(pop_copy, eng_copy, strict=True))
         ]
 
     # Agreement between last callback population and terminal when both exist
@@ -386,6 +398,8 @@ def run_and_record_scipy_evolution(
     recomputed = float(objective_fn(np.asarray(result.x, dtype=float)))
     record = {
         "schema_version": RECORD_SCHEMA_VERSION,
+        "evidence_schema": EVIDENCE_SCHEMA,
+        "provenance": provenance(ROOT),
         "experiment_id": experiment_id,
         "kind": "numerical_solver_population",
         "not_openevolve_program_lineage": True,
@@ -460,10 +474,14 @@ def run_and_record_scipy_evolution(
         "legacy_records_note": LEGACY_SCHEMA_NOTE,
     }
 
-    path = EVOLUTION_ARTIFACTS / f"{experiment_id}.json"
-    path.write_text(json.dumps(record, indent=2), encoding="utf-8")
-    record["artifact_path"] = str(path)
-    return record
+    record["timing"] = {"solver_including_callback_s": wall, "callback_recording_s": callback_elapsed,
+                        "solver_excluding_callback_estimate_s": max(0.0, wall-callback_elapsed),
+                        "post_solver_analysis_s": time.perf_counter()-analysis_start}
+    validate_experiment(record)
+    persist_start = time.perf_counter()
+    sealed = atomic_record(EVOLUTION_ARTIFACTS, experiment_id, record)
+    return {**sealed, "artifact_path": str(EVOLUTION_ARTIFACTS / f"{experiment_id}.json"),
+            "persistence_elapsed_s_response_only": time.perf_counter()-persist_start}
 
 
 def list_recorded_experiments() -> list[dict[str, Any]]:
@@ -472,8 +490,11 @@ def list_recorded_experiments() -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for path in sorted(EVOLUTION_ARTIFACTS.glob("*.json"), reverse=True):
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as e:
+            data = read_record(EVOLUTION_ARTIFACTS, path.stem, "experiment_id")
+            if data is None:
+                continue
+            validate_experiment(data)
+        except (ArtifactError, TypeError, KeyError) as e:
             items.append(
                 {
                     "path": str(path),
@@ -508,18 +529,10 @@ def list_recorded_experiments() -> list[dict[str, Any]]:
 
 
 def load_experiment(experiment_id: str) -> dict[str, Any] | None:
-    path = EVOLUTION_ARTIFACTS / f"{experiment_id}.json"
-    if not path.is_file():
-        for p in EVOLUTION_ARTIFACTS.glob("*.json"):
-            if p.stem == experiment_id or experiment_id in p.stem:
-                path = p
-                break
-        else:
-            return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    data = read_record(EVOLUTION_ARTIFACTS, experiment_id, "experiment_id")
+    if data is None:
         return None
+    validate_experiment(data)
     # Annotate legacy readability without reconstructing populations.
     if data.get("schema_version") != RECORD_SCHEMA_VERSION:
         data.setdefault("schema_version", "legacy_best_only")
@@ -541,7 +554,11 @@ def compare_experiments(experiment_ids: list[str]) -> dict[str, Any]:
     """Side-by-side recorded numerical experiments — no composite score."""
     rows: list[dict[str, Any]] = []
     for eid in experiment_ids:
-        data = load_experiment(eid)
+        try:
+            data = load_experiment(eid)
+        except ArtifactError as exc:
+            rows.append({"experiment_id": eid, "error": str(exc)})
+            continue
         if data is None:
             rows.append({"experiment_id": eid, "error": "not_found"})
             continue
@@ -553,6 +570,9 @@ def compare_experiments(experiment_ids: list[str]) -> dict[str, Any]:
                 "seed": data.get("seed"),
                 "objective_id": data.get("objective_id"),
                 "objective_formula": data.get("objective_formula"),
+                "bounds": data.get("bounds"),
+                "solver_config": {k:v for k,v in (data.get("solver") or {}).get("config", {}).items() if k != "seed"},
+                "dependencies": data.get("dependencies"),
                 "value": (data.get("result") or {}).get("value"),
                 "nfev": (data.get("result") or {}).get("nfev"),
                 "wall_time_s": data.get("wall_time_s"),
@@ -572,7 +592,12 @@ def compare_experiments(experiment_ids: list[str]) -> dict[str, Any]:
                 },
             }
         )
+    valid = [r for r in rows if "error" not in r]
+    keys = ("objective_id", "objective_formula", "bounds", "solver_config", "dependencies")
+    compatibility = {k: len(valid) >= 2 and all(r.get(k) is not None and r.get(k) == valid[0].get(k) for r in valid) for k in keys}
     return {
+        "compatibility": compatibility,
+        "comparison_design": "descriptive only; no paired inference",
         "kind": "numerical_experiment_comparison",
         "composite_score": None,
         "note": (
