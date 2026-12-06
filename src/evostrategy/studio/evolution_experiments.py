@@ -19,6 +19,7 @@ from typing import Any
 import numpy as np
 
 from evostrategy.studio.paths import ROOT
+from evostrategy.studio.math_verification import verify_record
 from evostrategy.studio.evidence_integrity import (ArtifactError, EVIDENCE_SCHEMA, atomic_record, read_record, provenance, validate_population, validate_experiment)
 
 OBJECTIVE_ID = "fm_sin_cos_quad_v1"
@@ -270,9 +271,10 @@ def run_and_record_scipy_evolution(
         nonlocal callback_elapsed
         started = time.perf_counter()
         try:
-            return _capture(intermediate_result)
-        finally:
+            outcome = _capture(intermediate_result)
             generation_records[-1]["callback_sequence"] = len(generation_records)
+            return outcome
+        finally:
             callback_elapsed += time.perf_counter() - started
 
     t0 = time.perf_counter()
@@ -474,6 +476,7 @@ def run_and_record_scipy_evolution(
         "legacy_records_note": LEGACY_SCHEMA_NOTE,
     }
 
+    record["verification"] = verify_record(record)
     record["timing"] = {"solver_including_callback_s": wall, "callback_recording_s": callback_elapsed,
                         "solver_excluding_callback_estimate_s": max(0.0, wall-callback_elapsed),
                         "post_solver_analysis_s": time.perf_counter()-analysis_start}
@@ -545,8 +548,8 @@ def load_experiment(experiment_id: str) -> dict[str, Any] | None:
                 g["population_availability"] = (
                     "legacy_best_only — population not recorded"
                 )
-            if "native_iteration" not in g and "generation" in g:
-                g["native_iteration"] = g["generation"]
+            if "native_iteration" not in g:
+                g["native_iteration"] = None  # legacy index is not a native solver iteration
     return data
 
 

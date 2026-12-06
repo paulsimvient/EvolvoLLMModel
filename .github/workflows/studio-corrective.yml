@@ -33,6 +33,7 @@ jobs:
             tests.test_maritime_lab \
             tests.test_maritime_analytical \
             tests.test_evidence_integrity \
+            tests.test_math_verification \
             tests.test_evolution_experiments \
             tests.test_lineage_inventory \
             -v

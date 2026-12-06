@@ -130,6 +130,8 @@ def validate_experiment(record: dict[str, Any]) -> None:
     """Strict validation for new evidence; legacy format is read without rewriting."""
     validate_json(record)
     if record.get("evidence_schema") != EVIDENCE_SCHEMA:
+        if record.get("evidence_schema") is not None:
+            raise ArtifactError("unknown evidence schema")
         return
     required = ("experiment_id", "schema_version", "objective_id", "bounds", "seed",
                 "solver", "dependencies", "provenance", "generation_records", "result",
@@ -144,7 +146,7 @@ def validate_experiment(record: dict[str, Any]) -> None:
         raise ArtifactError("invalid generation records")
     prior_nit, prior_nfev = 0, 0
     for seq, gen in enumerate(record["generation_records"], 1):
-        if gen.get("callback_sequence") != seq:
+        if not isinstance(gen, dict) or gen.get("callback_sequence") != seq:
             raise ArtifactError("invalid callback sequence")
         nit, nfev = gen.get("native_iteration"), gen.get("nfev")
         if nit is not None:
