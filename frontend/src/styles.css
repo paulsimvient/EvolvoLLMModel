@@ -736,3 +736,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 .recorded-index input{flex:1;min-width:60px;accent-color:#8ebdb0}
 .recorded-index button{font-size:.72rem;padding:4px 8px}
 .recorded-index small{font-size:.65rem}
+
+/* U5: common orthographic view and recorded residual scene. */
+.world-view-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.world-view-controls button[aria-pressed=true]{outline:1px solid #90bdaf;background:#2b414e}
+.residual-world{background:var(--panel-deep);border:1px solid var(--line);border-radius:6px;padding:9px;min-width:0}
+.residual-world svg{display:block;width:100%;aspect-ratio:760/400;max-height:480px}
+.residual-world .hint{margin:8px 0 0}

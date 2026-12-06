@@ -1,5 +1,6 @@
 import ReactECharts from "echarts-for-react";
-import { useMemo } from "react";
+import { useMemo,useState } from "react";
+import {ResidualWorld} from "./viewport/ResidualWorld";
 import { MapWorkbench } from "../map/MapWorkbench";
 import { LeftConfig } from "../panels/LeftConfig";
 import { Inspector } from "../panels/Inspector";
@@ -8,6 +9,7 @@ import { ExperimentNarrative } from "../components/SciSection";
 import type { ProtocolId, RepExperiment, RepresentationSelection } from "./types";
 
 function RepresentationWorld({ experiment,selection,onSelect }: { experiment: RepExperiment | null;selection?:RepresentationSelection;onSelect?:(s:RepresentationSelection)=>void }) {
+  const [view,setView]=useState<"curve"|"residual">("curve");
   const option = useMemo(() => {
     const train = experiment?.training_observations || [];
     const held = experiment?.held_out_observations || [];
@@ -47,13 +49,14 @@ function RepresentationWorld({ experiment,selection,onSelect }: { experiment: Re
         supports="Sealed RMSE comparison with independent stdlib recomputation."
         unknown="Evolutionary discovery of B; robot or geographic control (none)."
       />
-      <div className="lab-chart-panel">
+      <div className="world-view-controls"><button type="button" className="secondary" aria-pressed={view==="curve"} onClick={()=>setView("curve")}>Fit curves</button><button type="button" className="secondary" data-testid="rep-residual-view" disabled={!experiment||!selection||!onSelect} aria-pressed={view==="residual"} onClick={()=>setView("residual")}>3D residuals</button></div>
+      {view==="residual"&&experiment&&selection&&onSelect?<ResidualWorld experiment={experiment} selection={selection} onSelect={onSelect}/>:<div className="lab-chart-panel">
         {experiment ? (
           <ReactECharts notMerge option={option} style={{ height: "100%", width: "100%" }} onEvents={{click:(p:{seriesName?:string;dataIndex?:number})=>{if(selection&&onSelect&&typeof p.dataIndex==="number"&&(p.seriesName==="Train"||p.seriesName==="Held-out"))onSelect({...selection,observation:{split:p.seriesName==="Train"?"training":"held_out",index:p.dataIndex}});}}}/>
         ) : (
           <p className="hint" data-testid="lab-world-empty">Run or load a representation experiment to populate the problem World.</p>
         )}
-      </div>
+      </div>}
     </section>
   );
 }

@@ -678,3 +678,36 @@ test("U4 observation identity and index navigation share the selected sealed rec
  await page.getByTestId("perspective-evidence").click();
  await expect(page.getByTestId("shared-observation-readout")).toHaveAttribute("data-observation-key",JSON.stringify(sample));
 });
+
+test("U5 shared camera renders actual representation residuals and preserves selection",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("http://127.0.0.1:8765/");
+ await expect(page.getByTestId("rep-run")).toBeEnabled();
+ await page.getByTestId("rep-run").click();
+ await page.getByTestId("rep-residual-view").click();
+ await expect(page.getByTestId("residual-world")).toBeVisible();
+ await page.getByTestId("rep-model").selectOption("A");
+ const p=page.getByTestId("residual-point-training-0");
+ await p.focus();await page.keyboard.press("Enter");
+ await expect(page.getByTestId("rep-selected-observation")).toContainText("-2.00000");
+ await expect(p).toHaveAttribute("aria-pressed","true");
+ const before=await p.locator("circle").getAttribute("cx");
+ await page.getByLabel("Camera orbit",{exact:true}).fill("35");
+ await expect.poll(()=>p.locator("circle").getAttribute("cx")).not.toBe(before);
+ await page.getByRole("button",{name:"Reset camera",exact:true}).click();
+ await expect.poll(()=>p.locator("circle").getAttribute("cx")).toBe(before);
+ await page.getByTestId("perspective-evidence").click();
+ await expect(p).toHaveAttribute("aria-pressed","true");
+ await page.getByTestId("rep-model").selectOption("B");
+ await expect(page.getByTestId("rep-selected-observation")).toContainText("0.00000");
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/u5_residual_world_screenshot.png"),fullPage:false});
+ await page.getByTestId("nav-sensing").click();
+ await page.getByTestId("sensing-run").click();
+ const polygon=page.getByTestId("instrument-mesh-S03").locator("polygon").first();
+ await expect(polygon).toBeVisible();
+ const original=await polygon.getAttribute("points");
+ await page.getByLabel("Camera orbit",{exact:true}).fill("40");
+ await expect.poll(()=>polygon.getAttribute("points")).not.toBe(original);
+ await page.getByRole("button",{name:"Reset camera",exact:true}).click();
+ await expect.poll(()=>polygon.getAttribute("points")).toBe(original);
+});

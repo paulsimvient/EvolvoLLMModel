@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
-type Vec = [number, number, number];
-type Face = { vertices: Vec[]; color: string; stroke?: string };
+import {box,cylinder,mix,projectedLine,type Vec,type Face,type Camera} from "../lab/viewport/geometry";
+import {MeshFaces,CameraControls,useOrbit} from "../lab/viewport/Viewport3D";
 type RecordSummary = {program_id:string;run:string;parent_id?:string|null;iteration_found?:number;evaluation_status?:string;conflicts?:string[]|null};
 type SelectedRecord = RecordSummary & {snapshot_id?:string;metrics?:Record<string,unknown>;scalar_verification?:{status:string;x?:number;y?:number;recorded_objective?:number;independent_objective?:number};recorded_objective_improvement?:{status:string};load_error?:string};
 type Props = {programs:RecordSummary[];selected:SelectedRecord|null;loading:boolean;snapshotId?:string;onSelect:(p:RecordSummary)=>void;onInspect:()=>void};
@@ -10,27 +10,6 @@ const mathRuns = new Set(["openevolve_full_rewrite_run","openevolve_diff_run"]);
 const id=(p:RecordSummary)=>p.run+"/"+p.program_id;
 const objective=(x:number,y:number)=>Math.sin(x)*Math.cos(y)+Math.sin(x*y)+(x*x+y*y)/20;
 const palette={metal:"#78949f",light:"#b8cbd0",dark:"#273d48",edge:"#54717b",screen:"#142b34",accent:"#82cbb7",floor:"#172630"};
-function mix(hex:string,factor:number){
- const v=parseInt(hex.slice(1),16);
- const part=(n:number)=>Math.max(0,Math.min(255,Math.round(n*factor))).toString(16).padStart(2,"0");
- return "#"+part((v>>16)&255)+part((v>>8)&255)+part(v&255);
-}
-function box(faces:Face[],center:Vec,size:Vec,color:string){
- const [x,y,z]=center,[a,b,c]=size.map(v=>v/2);
- const v:Vec[]=[[x-a,y-b,z-c],[x+a,y-b,z-c],[x+a,y+b,z-c],[x-a,y+b,z-c],[x-a,y-b,z+c],[x+a,y-b,z+c],[x+a,y+b,z+c],[x-a,y+b,z+c]];
- const sides=[[0,1,2,3],[1,5,6,2],[5,4,7,6],[4,0,3,7],[3,2,6,7],[0,4,5,1]];
- sides.forEach((indices,i)=>faces.push({vertices:indices.map(j=>v[j]),color:mix(color,[.70,.84,1,.78,1.15,.52][i]),stroke:mix(color,.59)}));
-}
-function cylinder(faces:Face[],center:Vec,r:number,length:number,axis:"x"|"y"|"z",color:string){
- const n=20;
- const rings:Vec[][]=[-1,1].map(sign=>Array.from({length:n},(_,i)=>{
-  const a=i*2*Math.PI/n,u=Math.cos(a)*r,v=Math.sin(a)*r,w=sign*length/2;
-  const p:Vec=axis==="x"?[w,u,v]:axis==="y"?[u,w,v]:[u,v,w];
-  return [center[0]+p[0],center[1]+p[1],center[2]+p[2]];
- }));
- for(let i=0;i<n;i++){const j=(i+1)%n;faces.push({vertices:[rings[0][i],rings[0][j],rings[1][j],rings[1][i]],color:mix(color,.68+.32*(1+Math.sin(i*2*Math.PI/n))/2)});}
- for(const ring of rings)faces.push({vertices:ring,color:mix(color,.86),stroke:mix(color,.60)});
-}
 function scene(math:boolean,point:{x:number;y:number}|null,status:string){
  const f:Face[]=[];
  // Architectural props have no dynamics or physical meaning.
@@ -77,14 +56,9 @@ function scene(math:boolean,point:{x:number;y:number}|null,status:string){
  }else box(f,[2.10,1.28,0],[2.8,.07,2.5],palette.screen);
  return f;
 }
-function project(v:Vec,yaw:number,pitch:number){
- const a=yaw*Math.PI/180,b=pitch*Math.PI/180;
- const x=Math.cos(a)*v[0]-Math.sin(a)*v[2],z=Math.sin(a)*v[0]+Math.cos(a)*v[2],y=v[1]-.8;
- return {x:450+66*x,y:258-66*(Math.cos(b)*y-Math.sin(b)*z),depth:Math.cos(b)*z+Math.sin(b)*y};
-}
-const rounded=(n:number)=>Number.isFinite(n)?n.toFixed(2):"0";
 export function RobotLaboratory({programs,selected,loading,snapshotId,onSelect,onInspect}:Props){
- const [yaw,setYaw]=useState(-18),[pitch,setPitch]=useState(24);
+ const orbit=useOrbit(-18,24);
+ const camera:Camera=useMemo(()=>({yaw:orbit.yaw,pitch:orbit.pitch,cx:450,cy:258,scale:66,centerY:.8}),[orbit.yaw,orbit.pitch]);
  const [collapsed,setCollapsed]=useState(false);
  const scope=selected?.run||programs[0]?.run;
  const math=!!scope&&mathRuns.has(scope);
@@ -93,11 +67,7 @@ export function RobotLaboratory({programs,selected,loading,snapshotId,onSelect,o
  const point=math&&usable&&scalar?.status==="consistent_with_reported_rounding"&&typeof scalar.x==="number"&&typeof scalar.y==="number"&&Number.isFinite(scalar.x)&&Number.isFinite(scalar.y)&&Math.abs(scalar.x)<=5&&Math.abs(scalar.y)<=5?{x:scalar.x,y:scalar.y}:null;
  const status=usable?selected.evaluation_status||"unknown":"unknown";
  const faces=useMemo(()=>scene(math,point,status),[math,point?.x,point?.y,status]);
- const projected=useMemo(()=>faces.map((face,i)=>{
-  const points=face.vertices.map(v=>project(v,yaw,pitch));
-  return {i,face,points:points.map(p=>rounded(p.x)+","+rounded(p.y)).join(" "),depth:points.reduce((s,p)=>s+p.depth,0)/points.length};
- }).sort((a,b)=>a.depth-b.depth||a.i-b.i),[faces,yaw,pitch]);
- const line=(a:Vec,b:Vec)=>{const p=project(a,yaw,pitch),q=project(b,yaw,pitch);return {x1:p.x,y1:p.y,x2:q.x,y2:q.y};};
+ const line=(a:Vec,b:Vec)=>projectedLine(a,b,camera);
  const ordered=[...programs].sort((a,b)=>a.run.localeCompare(b.run)||(a.iteration_found??Infinity)-(b.iteration_found??Infinity)||id(a).localeCompare(id(b)));
  const index=selected?ordered.findIndex(p=>id(p)===id(selected)):-1;
  const step=(delta:number)=>{const next=ordered[index+delta];if(next&&!loading)onSelect(next);};
@@ -112,11 +82,11 @@ export function RobotLaboratory({programs,selected,loading,snapshotId,onSelect,o
       <defs><linearGradient id="robot-lab-bg" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#12212b"/><stop offset="100%" stopColor="#1a2c36"/></linearGradient></defs>
       <rect width="900" height="395" fill="url(#robot-lab-bg)"/>
       <g stroke="#37515e" strokeWidth=".7" opacity=".68">{Array.from({length:13},(_,i)=><g key={i}><line {...line([i-6,0,-5],[i-6,0,5])}/><line {...line([-6,0,i-6],[6,0,i-6])}/></g>)}</g>
-      <g data-testid="robot-mesh">{projected.map(p=><polygon key={p.i} points={p.points} fill={p.face.color} stroke={p.face.stroke||p.face.color} strokeWidth=".55" strokeLinejoin="round"/>)}</g>
+      <MeshFaces faces={faces} camera={camera} testId="robot-mesh"/>
       <text x="25" y="373" fill="#9fb5c3" fontSize="11" fontFamily="monospace">STATIONARY MODEL / NO PHYSICAL DYNAMICS</text>
       <text x="875" y="373" textAnchor="end" fill="#9fb5c3" fontSize="11" fontFamily="monospace">{math?"FIXED FORMULA SURFACE":"NO MATHEMATICAL SURFACE IN THIS SCOPE"}</text>
      </svg>
-     <div className="robot-camera"><label>Camera orbit <input aria-label="Camera orbit" type="range" min="-60" max="60" step="1" value={yaw} onChange={e=>setYaw(Number(e.target.value))}/><output>{yaw}°</output></label><label>Elevation <input aria-label="Camera elevation" type="range" min="12" max="48" step="1" value={pitch} onChange={e=>setPitch(Number(e.target.value))}/><output>{pitch}°</output></label><button className="secondary" type="button" onClick={()=>{setYaw(-18);setPitch(24);}}>Reset camera</button></div>
+     <CameraControls orbit={orbit}/>
      <p className="robot-scene-caption">{math?"Surface computed from the fixed documented mathematical formula, not from archived source. ":"No objective surface for this archive scope. "}{point?"Marker: independently checked rounded historical point.":"No verified point for the selected record."}</p>
     </div>
     <aside className="robot-readout" aria-live="polite" data-testid="robot-readout">

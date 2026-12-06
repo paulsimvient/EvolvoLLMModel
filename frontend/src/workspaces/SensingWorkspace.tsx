@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import ReactECharts from "echarts-for-react";
 import {ObservationReadout,RecordedIndex} from "../lab/ObservationInspection";
+import {box,project,projectedLine,type Vec,type Face,type Camera} from "../lab/viewport/geometry";
+import {MeshFaces,CameraControls,useOrbit} from "../lab/viewport/Viewport3D";
 
 type Frame={sample:number;readings_c:number[];mean_c:number;mean_error_c:number};
 type Trial={seed:number;condition:string;frames:Frame[]};
@@ -8,21 +10,6 @@ type Summary={condition:string;samples:number;sensor_readings:number;individual_
 type Report={report_id:string;protocol_id:string;content_sha256:string;reference_c:number;channels:string[];trials:Trial[];summaries:Summary[];conditions:{id:string;nominal_pairwise_correlation:number;theoretical_mean_rmse_c:number}[];verification:{verified:boolean;numerical_checks:number;max_abs_discrepancy:number;issues:string[];scope:string};limitations:string[]};
 const fmt=(v:number)=>v.toFixed(3);
 const label=(s:string)=>s==="independent"?"Independent noise":"Shared noise";
-
-type V=[number,number,number];
-function project(v:V,orbit:number):V{
- const a=orbit*Math.PI/180,b=.39;
- const x=Math.cos(a)*v[0]-Math.sin(a)*v[2],z=Math.sin(a)*v[0]+Math.cos(a)*v[2];
- return [410+x*57,211-57*(v[1]*Math.cos(b)-z*Math.sin(b)),z*Math.cos(b)+v[1]*Math.sin(b)];
-}
-function mesh(c:V,s:V,color:string,orbit:number){
- const [x,y,z]=c,[a,b,d]=s.map(v=>v/2);
- const v:V[]=[[x-a,y-b,z-d],[x+a,y-b,z-d],[x+a,y+b,z-d],[x-a,y+b,z-d],[x-a,y-b,z+d],[x+a,y-b,z+d],[x+a,y+b,z+d],[x-a,y+b,z+d]];
- const tint=(f:number)=>"#"+[1,3,5].map(i=>Math.min(255,Math.round(parseInt(color.slice(i,i+2),16)*f)).toString(16).padStart(2,"0")).join("");
- return [[0,1,2,3],[1,5,6,2],[5,4,7,6],[4,0,3,7],[3,2,6,7],[0,4,5,1]].map((side,i)=>{
-  const p=side.map(j=>project(v[j],orbit));return {points:p.map(k=>k[0].toFixed(2)+","+k[1].toFixed(2)).join(" "),depth:p.reduce((a,k)=>a+k[2],0)/p.length,color:tint([.74,.87,1,.8,1.12,.5][i])};
- });
-}
 
 export function SensingWorkspace(){
  const [report,setReport]=useState<Report|null>(null);
@@ -32,7 +19,8 @@ export function SensingWorkspace(){
  const [sample,setSample]=useState(0);
  const [condition,setCondition]=useState("independent");
  const [channel,setChannel]=useState(0);
- const [orbit,setOrbit]=useState(-20);
+ const orbit=useOrbit(-20,22);
+ const camera:Camera={yaw:orbit.yaw,pitch:orbit.pitch,cx:410,cy:211,scale:57};
  const controller=useRef<AbortController|null>(null);
  useEffect(()=>()=>controller.current?.abort(),[]);
  async function run(){
@@ -64,21 +52,23 @@ export function SensingWorkspace(){
        <div className="instrument-lab-grid">
         <svg viewBox="0 0 820 345" className="instrument-scene" role="group" aria-label="Stationary measurement instruments, select a recorded channel">
          <rect width="820" height="345" fill="#142630"/>
-         {Array.from({length:13},(_,i)=>{const a=project([i-6,0,-3],orbit),b=project([i-6,0,3],orbit),c=project([-6,0,(i-6)/2],orbit),d=project([6,0,(i-6)/2],orbit);return <g key={i} stroke="#385260" strokeWidth=".8"><line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]}/><line x1={c[0]} y1={c[1]} x2={d[0]} y2={d[1]}/></g>})}
-         {report.channels.map((name,i)=>({name,i,x:(i%4-1.5)*2.6,z:i<4?-1.45:1.45})).sort((a,b)=>project([a.x,0,a.z],orbit)[2]-project([b.x,0,b.z],orbit)[2]).map(({name,i,x,z})=>{
-          const selected=i===channel,anchor=project([x,0,z],orbit),top=project([x,1.5,z],orbit);
-          const parts=[{c:[x,.20,z] as V,s:[1.6,.4,1.2] as V,color:"#3f5967"},{c:[x,.55,z] as V,s:[1.15,.55,.9] as V,color:"#7895a1"},{c:[x,1.12,z] as V,s:[.8,.65,.68] as V,color:"#a7bec6"},{c:[x,1.15,z+.36] as V,s:[.58,.34,.07] as V,color:selected?"#c8b582":"#254853"}];
+         {Array.from({length:13},(_,i)=><g key={i} stroke="#385260" strokeWidth=".8"><line {...projectedLine([i-6,0,-3],[i-6,0,3],camera)}/><line {...projectedLine([-6,0,(i-6)/2],[6,0,(i-6)/2],camera)}/></g>)}
+         {report.channels.map((name,i)=>({name,i,x:(i%4-1.5)*2.6,z:i<4?-1.45:1.45})).sort((a,b)=>project([a.x,0,a.z],camera).depth-project([b.x,0,b.z],camera).depth).map(({name,i,x,z})=>{
+          const selected=i===channel,anchor=project([x,0,z],camera),top=project([x,1.5,z],camera);
+          const faces:Face[]=[];
+          const parts:{c:Vec;s:Vec;color:string}[]=[{c:[x,.20,z],s:[1.6,.4,1.2],color:"#3f5967"},{c:[x,.55,z],s:[1.15,.55,.9],color:"#7895a1"},{c:[x,1.12,z],s:[.8,.65,.68],color:"#a7bec6"},{c:[x,1.15,z+.36],s:[.58,.34,.07],color:selected?"#c8b582":"#254853"}];
+          parts.forEach(p=>box(faces,p.c,p.s,p.color));
           return <g key={name} data-testid={"instrument-"+name} tabIndex={0} role="button" aria-label={"Inspect instrument "+name} aria-pressed={selected} onClick={()=>setChannel(i)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setChannel(i);}}} className="instrument-node">
-           <ellipse cx={anchor[0]} cy={anchor[1]} rx="43" ry="13" fill="#0c1820" stroke={selected?"#e3c88e":"#344f5c"} strokeWidth={selected?2:1}/>
-           {parts.flatMap(p=>mesh(p.c,p.s,p.color,orbit)).sort((a,b)=>a.depth-b.depth).map((p,j)=><polygon key={j} points={p.points} fill={p.color} stroke="#395460" strokeWidth=".6"/>)}
-           <text x={top[0]} y={top[1]-12} fill={selected?"#f0d6a3":"#b4cbd6"} textAnchor="middle" fontSize="11">{name}</text>
-           <text x={anchor[0]} y={anchor[1]+24} textAnchor="middle" fill="#d4e4ea" fontSize="11">{fmt(frame.readings_c[i])} °C</text>
+           <ellipse cx={anchor.x} cy={anchor.y} rx="43" ry="13" fill="#0c1820" stroke={selected?"#e3c88e":"#344f5c"} strokeWidth={selected?2:1}/>
+           <MeshFaces faces={faces} camera={camera} testId={"instrument-mesh-"+name}/>
+           <text x={top.x} y={top.y-12} fill={selected?"#f0d6a3":"#b4cbd6"} textAnchor="middle" fontSize="11">{name}</text>
+           <text x={anchor.x} y={anchor.y+24} textAnchor="middle" fill="#d4e4ea" fontSize="11">{fmt(frame.readings_c[i])} °C</text>
           </g>;
          })}
         </svg>
         <div className="instrument-selected" data-testid="instrument-selected"><small>SELECTED CHANNEL</small><h3>{report.channels[channel]}</h3><ObservationReadout testId="sensing-channel-readout" identity={{protocol:"sensing",recordId:report.report_id,contentHash:report.content_sha256,condition,seed,sample:frame.sample,channel:report.channels[channel]}} fields={[{label:"Sample",value:sample},{label:"Observed",value:fmt(frame.readings_c[channel])+" °C"},{label:"Reference",value:fmt(report.reference_c)+" °C"},{label:"Error",value:fmt(frame.readings_c[channel]-report.reference_c)+" °C"},{label:"Recorded mean",value:fmt(frame.mean_c)+" °C"}]}/><p className="hint mono">{report.report_id}</p></div>
        </div>
-       <label className="instrument-orbit">Camera orbit <input type="range" min="-55" max="55" value={orbit} onChange={e=>setOrbit(Number(e.target.value))}/><output>{orbit}°</output></label>
+       <CameraControls orbit={orbit}/>
        <p className="hint">The eight meshes identify the eight recorded channels. Placement and camera are visual only; no spatial sensor model, motion, learned behavior or controller.</p>
       </section>}
       {frame&&<div data-testid="sensing-frame"><p>Sample {frame.sample} · Synthetic reference {fmt(report.reference_c)} °C · Recorded mean {fmt(frame.mean_c)} °C</p><div className="validation-beliefs">{frame.readings_c.map((v,i)=><div key={i} data-testid="sensing-channel"><button type="button" className="secondary" aria-pressed={i===channel} onClick={()=>setChannel(i)}>{report.channels[i]} <strong>{fmt(v)} °C</strong></button></div>)}</div></div>}

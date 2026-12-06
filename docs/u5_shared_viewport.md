@@ -1,0 +1,7 @@
+# U5 — Shared 3D presentation renderer
+
+U5 extracts the existing orthographic camera projection, depth ordering, box/cylinder primitives, SVG face renderer and camera controls into reusable modules in frontend/src/lab/viewport. Both stationary instrument and historical program archive scenes use these primitives. The established representation World adds a selectable 3D residual plot: recorded input x, observed y, and recorded prediction-minus-observation form the coordinates, with a zero-residual reference plane and documented truth curve. Axis scales are fixed across representations; selection is the same observation identity as U4, and camera changes have no scientific effect.
+
+No physical robot simulation, generated program execution, adaptation, environment coupling or change in scientific protocols. The visualization is orthographic SVG with approximate painter depth ordering, not a physical or WebGL renderer. The existing 2D fit curve remains default. Evidence for the plotted points comes from the existing validated representation record. No extra experiment runs on view changes.
+
+Regression coverage exercises recorded point selection, model changes, camera reset and geometry changes for both representation and sensing; the prior robot archive camera test remains. CI and rendered visual acceptance remain separate gates. U6 should consolidate contextual computation and evidence inspection, not add another simulation.
