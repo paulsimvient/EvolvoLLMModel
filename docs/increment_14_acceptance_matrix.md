@@ -13,4 +13,4 @@
 | A14-09 | Geographic / collective / lineage / sensing reachable | Playwright | PASS |
 | A14-10 | Generated-code HOLD 403 | Playwright | PASS |
 | A14-11 | No claim evolution discovered B | UI claims + docs | PASS |
-| A14-12 | CI green on tip | Actions | pending push |
+| A14-12 | CI green on tip | Actions | PASS ([47672987685](https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47672987685)) |

@@ -6,9 +6,11 @@
 |------|-------|
 | Branch | `feature/studio-v06-geospatial` |
 | Prior tip (pre this delivery) | `39398d7` (includes structural IDE / robot lab increments) |
+| Final SHA | `5f9541950b68afe1f0d755d2128be5ade5c90b63` |
 | ADR | ADR-015 |
 | HOLD | intact |
 | main / CoAgentics | unchanged |
+| CI | https://github.com/paulsimvient/EvolvoLLMModel/actions/runs/47672987685 (all three jobs green) |
 
 ## Delivered
 
