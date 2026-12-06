@@ -3,7 +3,7 @@ import type {PerspectiveId} from "./types";
 
 type Benchmark = "sorting" | "scalar";
 type Metrics = Record<string,number>;
-type Observation = {input:number[];expected:number[];output:number[];held_out?:boolean};
+type Observation = {input:number[];expected:number[];output:number[];held_out?:boolean;inspection_partition?:boolean};
 type Candidate = {
   candidate_id:string;native_id?:string;attempt?:number;parent_id?:string|null;
   metric_check?:string;parent_unavailable?:boolean;source:string;source_sha256:string;metrics:Metrics;
@@ -11,16 +11,41 @@ type Candidate = {
   matching_native_ids?:string[];inspection_error?:string;
   inspection?:{metrics:Metrics;observations:Observation[];comparators?:number[][];validation?:Record<string,number|boolean>};
 };
+type Dispositions = {
+  execution_status?:string;
+  computational_correctness?:string;
+  evidence_completeness?:string;
+  evidence_verification_status?:string;
+  scientific_acceptance?:string;
+  recorded_improvement?:{
+    vs_seed?:boolean;
+    vs_known_reference?:boolean;
+    seed_comparators?:number|null;
+    known_reference_comparators?:number|null;
+    best_comparators?:number|null;
+  };
+  reference_comparison?:Record<string,unknown>;
+  independent_verification?:Record<string,unknown>|null;
+  reasons?:string[];
+  note?:string;
+};
 type RunSummary = {run_id:string;status:string;benchmark_id:Benchmark;model?:string|null;iterations?:number|null;error?:string|null};
 type Run = RunSummary & {discovery_error?:string;discovery?:{
   candidates:Candidate[];attempts:Candidate[];best_candidate_id:string|null;
   warnings:string[];evaluator_matches_manifest:boolean;validation_available:boolean;
   baseline?:{source:string;source_sha256:string;inspection:{metrics:Metrics;validation?:Record<string,number|boolean>}}|null;
   attempt_ledger_present:boolean;lineage_coverage:string;manifest?:Record<string,unknown>|null;
+  dispositions?:Dispositions|null;
+  seal_identity?:string|null;
+  evidence_inventory_verification?:{status?:string;ok?:boolean;missing?:string[];modified?:string[];inconsistent?:string[]}|null;
+  known_reference?:{
+    reference_id?:string;comparators?:number;construction?:string;evolutionary_discovery?:boolean;
+    source_sha256?:string;verification?:Record<string,unknown>;
+  }|null;
 }};
 const endpoint="/api/representation/openevolve";
 const isActive=(s:string)=>s==="running"||s==="queued";
-const fmt=(n:number|boolean|undefined)=>typeof n==="number"?Number(n.toPrecision(5)).toString():typeof n==="boolean"?String(n):"—";
+const fmt=(n:number|boolean|undefined|null)=>typeof n==="number"?Number(n.toPrecision(5)).toString():typeof n==="boolean"?String(n):"—";
 const label=(c:Candidate)=>c.native_id?c.native_id.slice(0,12):"Attempt "+c.attempt;
 
 async function read<T>(url:string,signal?:AbortSignal):Promise<T>{
@@ -76,6 +101,41 @@ function History({records,selected,onSelect,ledger}:{records:Candidate[];selecte
       className="secondary" aria-pressed={selected===c.candidate_id} onClick={()=>onSelect(c.candidate_id)}>
       {label(c)} · {fmt(c.metrics.combined_score)}{c.error?" · rejected":""}
     </button>)}</div>
+  </section>;
+}
+
+function DispositionPanel({detail}:{detail:NonNullable<Run["discovery"]>}){
+  const d=detail.dispositions??{};
+  const improvement=d.recorded_improvement??{};
+  const inv=detail.evidence_inventory_verification;
+  return <section className="validation-card" data-testid="discovery-dispositions">
+    <h4>Scientific dispositions</h4>
+    <dl className="unified-readout">
+      <div className="observation-field"><dt>Execution status</dt><dd data-testid="disp-execution">{d.execution_status??"—"}</dd></div>
+      <div className="observation-field"><dt>Computational correctness</dt><dd data-testid="disp-correctness">{d.computational_correctness??"—"}</dd></div>
+      <div className="observation-field"><dt>Evidence completeness</dt><dd data-testid="disp-evidence-completeness">{d.evidence_completeness??"—"}</dd></div>
+      <div className="observation-field"><dt>Evidence integrity</dt><dd data-testid="disp-evidence">{d.evidence_verification_status??"—"}</dd></div>
+      <div className="observation-field"><dt>Improvement vs seed</dt><dd data-testid="disp-improve-seed">{fmt(improvement.vs_seed)}</dd></div>
+      <div className="observation-field"><dt>Improvement vs known reference</dt><dd data-testid="disp-improve-ref">{fmt(improvement.vs_known_reference)}</dd></div>
+      <div className="observation-field"><dt>Scientific acceptance</dt><dd data-testid="disp-acceptance">{d.scientific_acceptance??"—"}</dd></div>
+      <div className="observation-field"><dt>Evidence seal identity</dt><dd className="mono" data-testid="disp-seal" style={{overflowWrap:"anywhere"}}>{detail.seal_identity??"—"}</dd></div>
+    </dl>
+    <h4>Comparator references</h4>
+    <dl className="unified-readout">
+      <div className="observation-field"><dt>Seed comparators</dt><dd>{fmt(improvement.seed_comparators)}</dd></div>
+      <div className="observation-field"><dt>Known reference</dt><dd>{detail.known_reference?.reference_id??"—"} · {fmt(detail.known_reference?.comparators??improvement.known_reference_comparators)} CE</dd></div>
+      <div className="observation-field"><dt>Native best</dt><dd>{fmt(improvement.best_comparators)}</dd></div>
+    </dl>
+    <p className="hint">Known reference is a literature Batcher construction, not an evolutionary discovery.</p>
+    {d.independent_verification&&<>
+      <h4>Independent verification</h4>
+      <MetricTable metrics={Object.fromEntries(Object.entries(d.independent_verification).filter(([,v])=>typeof v==="number"||typeof v==="boolean")) as Record<string,number|boolean>}/>
+    </>}
+    {inv&&<p className="hint" data-testid="disp-inventory">Inventory {inv.status??"unknown"}
+      {(inv.missing?.length)?` · missing ${inv.missing.length}`:""}
+      {(inv.modified?.length)?` · modified ${inv.modified.length}`:""}
+    </p>}
+    {d.reasons&&d.reasons.length>0&&<p className="hint">{d.reasons.join("; ")}</p>}
   </section>;
 }
 
@@ -180,7 +240,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         </select></label>
       </div>
     </header>
-    <p className="hint">{benchmark==="sorting"?"Evolve comparator order and topology; correctness precedes comparator count. 128 training cases, followed by 128 held-out binary cases and exhaustive zero-one verification.":"Evolve the arithmetic expression. This is an integration control, not algorithmic general intelligence."}
+    <p className="hint">{benchmark==="sorting"?"Evolve comparator order and topology. Fitness requires exhaustive correctness on all 256 binary inputs before any compactness credit. Binary index partitions are inspection readouts only — not held-out validation datasets.":"Evolve the arithmetic expression. This is an integration control, not algorithmic general intelligence."}
       {" "}Candidate Python is never executed. General discovery and generated-policy execution remain HOLD.</p>
     {cli===false&&<p role="status">Native OpenEvolve is not available in the server environment.</p>}
     {globalActive&&!isActive(active?.status??"")&&<p role="status">A native job is active. Select its benchmark and run, or refresh the archive.</p>}
@@ -192,26 +252,27 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         <h3>Candidate computation</h3>
         {candidate?<><p className="mono" data-testid="discovery-candidate-id">{candidate.candidate_id}</p>
           {observations.length>0?<><label>Observation <select data-testid="discovery-observation" value={sample} onChange={e=>setSample(Number(e.target.value))}>
-            {observations.map((o,i)=><option key={i} value={i}>{o.held_out?"Post-run review":"Training"} {i+1} · [{o.input.join(", ")}]</option>)}</select></label>
+            {observations.map((o,i)=><option key={i} value={i}>{o.held_out||o.inspection_partition?"Post-run review":"Inspection sample"} {i+1} · [{o.input.join(", ")}]</option>)}</select></label>
             {observation&&<dl className="unified-readout" data-testid="discovery-observation-readout">
               <div className="observation-field"><dt>Input</dt><dd>{observation.input.join(", ")}</dd></div>
               <div className="observation-field"><dt>Reference output</dt><dd>{observation.expected.join(", ")}</dd></div>
               <div className="observation-field"><dt>Candidate output</dt><dd>{observation.output.join(", ")}</dd></div>
             </dl>}
             <Network candidate={candidate} observation={observation}/>
-            <p className="hint">Recomputed by the trusted benchmark evaluator matching the run manifest.</p></>:<p className="hint">No verified computation replay for this record. {candidate.inspection_error??candidate.error??""}</p>}
+            <p className="hint">Recomputed by the trusted benchmark evaluator matching the run manifest. Exhaustive fitness is independent of these sample views.</p></>:<p className="hint">No verified computation replay for this record. {candidate.inspection_error??candidate.error??""}</p>}
           <History records={attempts.length?attempts:native} selected={selected} onSelect={chooseCandidate} ledger={attempts.length>0}/>
         </>:<p>No candidate evidence yet. Launch a native run or select a recorded experiment.</p>}
       </section>
       <aside className="unified-context-inspector" data-testid="discovery-inspector">
         <h3>{perspective==="world"?"Representation inspector":perspective==="engineering"?"Computational engineering":"Experimental evidence"}</h3>
+        {detail&&<DispositionPanel detail={detail}/>}
         {candidate&&<><label>Candidate <select data-testid="discovery-candidate" value={selected} onChange={e=>chooseCandidate(e.target.value)}>
           <optgroup label="Native programs">{native.map(c=><option key={c.candidate_id} value={c.candidate_id}>{label(c)}{c.candidate_id===detail?.best_candidate_id?" · recorded best":""}</option>)}</optgroup>
           <optgroup label="Evaluator invocations">{attempts.map(c=><option key={c.candidate_id} value={c.candidate_id}>{label(c)} · {fmt(c.metrics.combined_score)}{c.error?" · rejected":""}</option>)}</optgroup>
         </select></label>
         <h4>Recorded fitness</h4><MetricTable metrics={candidate.metrics}/>
-        {detail?.baseline&&<><h4>Launch seed (reference)</h4><MetricTable metrics={detail.baseline.inspection.metrics}/>
-          <p className="hint">Seed score compared with the selected candidate; improvement is not proof of held-out correctness.</p></>}
+        {detail?.baseline&&<><h4>Launch seed</h4><MetricTable metrics={detail.baseline.inspection.metrics}/>
+          <p className="hint">Seed comparison is separate from the known 19-comparator literature reference.</p></>}
         {candidate.error&&<p role="status">{candidate.error}</p>}
         <h4>Source</h4><pre className="mono" data-testid="discovery-source" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{candidate.source||"Source unavailable"}</pre>
         {perspective==="engineering"&&<section className="validation-card" data-testid="discovery-lineage">
@@ -231,7 +292,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
           {candidate.metric_check==="mismatch"&&<p role="alert">Recorded and recomputed metrics disagree; withhold acceptance.</p>}
           {detail?.baseline?.inspection.validation&&<><h4>Seed post-run validation</h4><MetricTable metrics={detail.baseline.inspection.validation}/></>}
           {candidate.inspection&&<><h4>Recomputed training metrics</h4><MetricTable metrics={candidate.inspection.metrics}/></>}
-          <p className="hint">Held-out checks do not participate in fitness. The replay uses the trusted evaluator; it is not an independent implementation or empirical validation.</p>
+          <p className="hint">Binary partitions are inspection readouts. Acceptance requires sealed evidence and verified improvement; it is never inferred from the native best pointer alone.</p>
         </section>}
         </>}
         {detail&&<details><summary>Evidence coverage and run provenance</summary>

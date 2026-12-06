@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import tempfile
 import unittest
 import sys
@@ -17,8 +18,67 @@ spec.loader.exec_module(evaluator)
 ispec = importlib.util.spec_from_file_location("sorting_independent", BENCH / "independent_verify.py")
 independent = importlib.util.module_from_spec(ispec)
 ispec.loader.exec_module(independent)
+rspec = importlib.util.spec_from_file_location("sorting_reference", BENCH / "reference_network.py")
+reference = importlib.util.module_from_spec(rspec)
+rspec.loader.exec_module(reference)
 
 from evostrategy.studio import discovery_evidence, scalar_openevolve
+
+
+def _seed_run(out: Path, source: str, *, with_checkpoint: bool = True, with_ledger: bool = True):
+    (out / "inputs").mkdir(parents=True)
+    for name in ("initial_program.py", "evaluator.py", "config.yaml"):
+        shutil.copy2(BENCH / name, out / "inputs" / name)
+    (out / "best").mkdir()
+    (out / "best" / "best_program.py").write_text(source)
+    (out / "best" / "best_program_info.json").write_text(json.dumps({
+        "id": "p1",
+        "iteration": 0,
+        "metrics": {
+            "combined_score": 1.5625,
+            "exhaustive_binary_passed": 256,
+            "exhaustive_binary_cases": 256,
+            "comparators": 28,
+            "exhaustive_correct": 1.0,
+        },
+    }))
+    if with_checkpoint:
+        programs = out / "checkpoints" / "checkpoint_1" / "programs"
+        programs.mkdir(parents=True)
+        (programs / "p1.json").write_text(json.dumps({
+            "id": "p1",
+            "code": source,
+            "parent_id": None,
+            "iteration_found": 0,
+            "metrics": {
+                "combined_score": 1.5625,
+                "exhaustive_binary_passed": 256,
+                "exhaustive_binary_cases": 256,
+                "comparators": 28,
+            },
+        }))
+    if with_ledger:
+        (out / "evaluation_attempts.jsonl").write_text(json.dumps({
+            "source": source,
+            "source_sha256": discovery_evidence.sha(source),
+            "metrics": {
+                "combined_score": 1.5625,
+                "exhaustive_binary_passed": 256,
+                "exhaustive_binary_cases": 256,
+                "comparators": 28,
+            },
+            "error": None,
+        }) + "\n")
+    discovery_evidence.atomic_json(out / "studio_manifest.json", {
+        "run_id": out.name,
+        "benchmark_id": "sorting",
+        "evaluator_sha256": discovery_evidence.file_sha(BENCH / "evaluator.py"),
+        "initial_sha256": discovery_evidence.file_sha(out / "inputs" / "initial_program.py"),
+        "config_sha256": discovery_evidence.file_sha(out / "inputs" / "config.yaml"),
+        "status": "complete",
+        "model": "qwen2.5-coder:7b",
+        "iterations": 3,
+    })
 
 
 class SortingDiscoveryTests(unittest.TestCase):
@@ -31,6 +91,7 @@ class SortingDiscoveryTests(unittest.TestCase):
         self.assertEqual(result["metrics"]["exhaustive_correct"], 1.0)
         self.assertAlmostEqual(result["metrics"]["combined_score"], 1.0 + (64 - 28) / 64)
         self.assertEqual(result["validation"]["held_out_passed"], 128)
+        self.assertEqual(result["validation"]["inspection_partition_passed"], 128)
         self.assertEqual(result["validation"]["exhaustive_binary_passed"], 256)
         self.assertTrue(result["validation"]["zero_one_verified"])
         self.assertEqual(result["validation"]["integer_passed"], 4)
@@ -44,7 +105,6 @@ class SortingDiscoveryTests(unittest.TestCase):
 
     def test_exhaustive_correctness_dominates_compactness(self):
         """P0.1: partial correctness never receives compactness bonus."""
-        # Valid syntax, far from exhaustive correctness.
         partial = "def sort_network():\n    return [(0, 1), (2, 3)]\n"
         metrics = evaluator.inspect_source(partial)["metrics"]
         self.assertLess(metrics["exhaustive_binary_passed"], 256)
@@ -68,6 +128,21 @@ class SortingDiscoveryTests(unittest.TestCase):
         )
         self.assertEqual(indep["comparators"], fitness["metrics"]["comparators"])
         self.assertEqual(indep["integer_passed"], 4)
+
+    def test_known_reference_19_verified_and_not_evolutionary(self):
+        """P0.8: separately identified 19-CE reference verifies exhaustively."""
+        meta = reference.reference_metadata()
+        self.assertEqual(meta["comparators"], 19)
+        self.assertFalse(meta["evolutionary_discovery"])
+        self.assertEqual(meta["construction"], "literature_batcher_odd_even_mergesort")
+        verified = reference.verify_reference()
+        self.assertTrue(verified["zero_one_verified"])
+        self.assertEqual(verified["exhaustive_binary_passed"], 256)
+        self.assertEqual(verified["comparators"], 19)
+        self.assertFalse(verified["evolutionary_discovery"])
+        loaded = discovery_evidence.load_known_reference()
+        self.assertEqual(loaded["reference_id"], "batcher_oddeven_n8_s19_v1")
+        self.assertTrue(loaded["verification"]["zero_one_verified"])
 
     def test_no_candidate_execution_and_attempt_ledger(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -110,49 +185,239 @@ class SortingDiscoveryTests(unittest.TestCase):
             self.assertTrue(details["candidates"][0]["inspection"]["validation"]["zero_one_verified"])
             disp = details["dispositions"]
             self.assertEqual(disp["execution_status"], "complete")
-            self.assertIn(disp["evidence_verification_status"], ("verified", "verified_incorrect"))
+            # Without ledger/seal inventory, evidence must not be classified verified.
+            self.assertNotEqual(disp["evidence_verification_status"], "verified")
             self.assertEqual(disp["scientific_acceptance"], "not_accepted")
 
     def test_seal_and_disposition_separation(self):
-        """P0.3–P0.4: completion ≠ verification ≠ scientific acceptance; sealed record."""
+        """P0.3–P0.7: completion ≠ correctness ≠ evidence ≠ acceptance; sealed inventory."""
         source = (BENCH / "initial_program.py").read_text()
         with tempfile.TemporaryDirectory(prefix="sort-oe-") as tmp:
             out = Path(tmp)
-            (out / "best").mkdir()
-            (out / "best" / "best_program.py").write_text(source)
-            ledger = out / "evaluation_attempts.jsonl"
-            ledger.write_text(json.dumps({
-                "source": source,
-                "source_sha256": discovery_evidence.sha(source),
-                "metrics": {"combined_score": 1.5625, "exhaustive_binary_passed": 256},
-                "error": None,
-            }) + "\n")
-            (out / "inputs").mkdir()
-            (out / "inputs" / "initial_program.py").write_text(source)
+            _seed_run(out, source)
             dispositions = discovery_evidence.assess_dispositions(
                 benchmark="sorting",
                 execution_status="complete",
                 best_source=source,
-                recorded_metrics={"exhaustive_binary_passed": 256, "comparators": 28},
-                evaluator_review={"exhaustive_binary_passed": 256, "zero_one_verified": True},
+                recorded_metrics={
+                    "exhaustive_binary_passed": 256,
+                    "exhaustive_binary_cases": 256,
+                    "comparators": 28,
+                },
+                evaluator_review={
+                    "exhaustive_binary_passed": 256,
+                    "exhaustive_binary_cases": 256,
+                    "zero_one_verified": True,
+                },
                 attempt_count=1,
                 seed_source=source,
+                attempt_ledger_present=True,
+                evaluator_matches_manifest=True,
+                seal_valid=True,
+                inventory_ok=True,
             )
             self.assertEqual(dispositions["execution_status"], "complete")
+            self.assertEqual(dispositions["computational_correctness"], "correct")
+            self.assertEqual(dispositions["evidence_completeness"], "complete")
             self.assertEqual(dispositions["evidence_verification_status"], "verified")
             self.assertEqual(dispositions["scientific_acceptance"], "not_accepted")
-            self.assertFalse(dispositions["reference_comparison"]["improved_compactness"])
-            sealed = discovery_evidence.seal_experiment_record(out, {
-                "run_id": out.name,
-                "benchmark_id": "sorting",
-                "dispositions": dispositions,
-                "attempt_count": 1,
-            })
+            self.assertFalse(dispositions["recorded_improvement"]["vs_seed"])
+            self.assertFalse(dispositions["recorded_improvement"]["vs_known_reference"])
+            self.assertEqual(dispositions["reference_comparison"]["known_reference_comparators"], 19)
+            self.assertFalse(dispositions["reference_comparison"]["known_reference_evolutionary_discovery"])
+            record = discovery_evidence.build_seal_record(
+                out,
+                run_id=out.name,
+                benchmark="sorting",
+                dispositions=dispositions,
+                metrics={"comparators": 28, "exhaustive_binary_passed": 256},
+                best_source=source,
+                post_run_review={"independent_agreement": "matched"},
+                attempt_count=1,
+                model="qwen2.5-coder:7b",
+                iterations=3,
+                error=None,
+                started_at=None,
+                finished_at=None,
+            )
+            self.assertTrue(record["evidence_inventory"])
+            sealed = discovery_evidence.seal_experiment_record(out, record)
             self.assertEqual(sealed["evidence_schema"], "evo_evidence_v1")
             self.assertTrue(sealed["content_sha256"])
             loaded = discovery_evidence.load_sealed_record(out)
             self.assertEqual(loaded["content_sha256"], sealed["content_sha256"])
             self.assertEqual(loaded["dispositions"]["scientific_acceptance"], "not_accepted")
+            reload = discovery_evidence.reload_sealed_evidence(out)
+            self.assertTrue(reload["seal_valid"])
+            self.assertTrue(reload["inventory_verification"]["ok"])
+
+    def test_incomplete_evidence_not_verified(self):
+        """P0.7: missing ledger / invalid seal / mismatch prevent verified + acceptance."""
+        source = (BENCH / "initial_program.py").read_text()
+        missing_ledger = discovery_evidence.assess_dispositions(
+            benchmark="sorting",
+            execution_status="complete",
+            best_source=source,
+            recorded_metrics={
+                "exhaustive_binary_passed": 256,
+                "exhaustive_binary_cases": 256,
+                "comparators": 28,
+            },
+            evaluator_review={"exhaustive_binary_passed": 256, "zero_one_verified": True},
+            attempt_count=0,
+            seed_source=source,
+            attempt_ledger_present=False,
+            evaluator_matches_manifest=True,
+            seal_valid=True,
+            inventory_ok=True,
+        )
+        self.assertNotEqual(missing_ledger["evidence_verification_status"], "verified")
+        self.assertEqual(missing_ledger["scientific_acceptance"], "not_accepted")
+        mismatch = discovery_evidence.assess_dispositions(
+            benchmark="sorting",
+            execution_status="complete",
+            best_source=source,
+            recorded_metrics={
+                "exhaustive_binary_passed": 200,
+                "exhaustive_binary_cases": 256,
+                "comparators": 28,
+            },
+            evaluator_review=None,
+            attempt_count=1,
+            seed_source=source,
+            attempt_ledger_present=True,
+            evaluator_matches_manifest=True,
+            seal_valid=True,
+            inventory_ok=True,
+        )
+        self.assertNotEqual(mismatch["evidence_verification_status"], "verified")
+        self.assertEqual(mismatch["scientific_acceptance"], "not_accepted")
+
+    def test_inventory_detects_candidate_and_ledger_tamper(self):
+        """P0.6: candidate modification, ledger modification, missing checkpoints."""
+        source = (BENCH / "initial_program.py").read_text()
+        with tempfile.TemporaryDirectory(prefix="sort-oe-") as tmp:
+            out = Path(tmp)
+            _seed_run(out, source)
+            dispositions = discovery_evidence.assess_dispositions(
+                benchmark="sorting",
+                execution_status="complete",
+                best_source=source,
+                recorded_metrics={
+                    "exhaustive_binary_passed": 256,
+                    "exhaustive_binary_cases": 256,
+                    "comparators": 28,
+                },
+                evaluator_review={"exhaustive_binary_passed": 256, "zero_one_verified": True},
+                attempt_count=1,
+                seed_source=source,
+                attempt_ledger_present=True,
+                evaluator_matches_manifest=True,
+                seal_valid=True,
+                inventory_ok=True,
+            )
+            record = discovery_evidence.build_seal_record(
+                out, run_id=out.name, benchmark="sorting", dispositions=dispositions,
+                metrics={"comparators": 28}, best_source=source, post_run_review=None,
+                attempt_count=1, model="m", iterations=1, error=None,
+                started_at=None, finished_at=None,
+            )
+            discovery_evidence.seal_experiment_record(out, record)
+
+            # Candidate modification
+            prog = next((out / "checkpoints").rglob("*.json"))
+            raw = json.loads(prog.read_text())
+            raw["code"] = raw["code"] + "\n# tampered\n"
+            prog.write_text(json.dumps(raw))
+            check = discovery_evidence.reload_sealed_evidence(out)
+            self.assertFalse(check["inventory_verification"]["ok"])
+            self.assertTrue(any("checkpoints/" in p for p in check["inventory_verification"]["modified"]))
+
+        with tempfile.TemporaryDirectory(prefix="sort-oe-") as tmp:
+            out = Path(tmp)
+            _seed_run(out, source)
+            record = discovery_evidence.build_seal_record(
+                out, run_id=out.name, benchmark="sorting", dispositions=dispositions,
+                metrics={"comparators": 28}, best_source=source, post_run_review=None,
+                attempt_count=1, model="m", iterations=1, error=None,
+                started_at=None, finished_at=None,
+            )
+            discovery_evidence.seal_experiment_record(out, record)
+            ledger = out / "evaluation_attempts.jsonl"
+            ledger.write_text(ledger.read_text() + json.dumps({
+                "source": source,
+                "source_sha256": discovery_evidence.sha(source),
+                "metrics": {"combined_score": 0.0},
+                "error": "extra",
+            }) + "\n")
+            check = discovery_evidence.reload_sealed_evidence(out)
+            self.assertIn("evaluation_attempts.jsonl", check["inventory_verification"]["modified"])
+
+        with tempfile.TemporaryDirectory(prefix="sort-oe-") as tmp:
+            out = Path(tmp)
+            _seed_run(out, source)
+            record = discovery_evidence.build_seal_record(
+                out, run_id=out.name, benchmark="sorting", dispositions=dispositions,
+                metrics={"comparators": 28}, best_source=source, post_run_review=None,
+                attempt_count=1, model="m", iterations=1, error=None,
+                started_at=None, finished_at=None,
+            )
+            discovery_evidence.seal_experiment_record(out, record)
+            shutil.rmtree(out / "checkpoints")
+            check = discovery_evidence.reload_sealed_evidence(out)
+            self.assertFalse(check["inventory_verification"]["ok"])
+            self.assertTrue(check["inventory_verification"]["missing"])
+
+    def test_duplicate_seal_and_assessment_and_reload(self):
+        """P0.6: duplicate seal publication fails; assessment stored; reload after restart."""
+        source = (BENCH / "initial_program.py").read_text()
+        with tempfile.TemporaryDirectory(prefix="sort-oe-") as tmp:
+            out = Path(tmp)
+            _seed_run(out, source)
+            dispositions = discovery_evidence.assess_dispositions(
+                benchmark="sorting",
+                execution_status="complete",
+                best_source=source,
+                recorded_metrics={
+                    "exhaustive_binary_passed": 256,
+                    "exhaustive_binary_cases": 256,
+                    "comparators": 28,
+                },
+                evaluator_review={"exhaustive_binary_passed": 256, "zero_one_verified": True},
+                attempt_count=1,
+                seed_source=source,
+                attempt_ledger_present=True,
+                evaluator_matches_manifest=True,
+                seal_valid=True,
+                inventory_ok=True,
+            )
+            record = discovery_evidence.build_seal_record(
+                out, run_id=out.name, benchmark="sorting", dispositions=dispositions,
+                metrics={"comparators": 28}, best_source=source, post_run_review=None,
+                attempt_count=1, model="m", iterations=1, error=None,
+                started_at=None, finished_at=None,
+            )
+            first = discovery_evidence.seal_experiment_record(out, record)
+            with self.assertRaises(FileExistsError):
+                discovery_evidence.seal_experiment_record(out, record)
+            assessment = discovery_evidence.store_assessment(out, {
+                "dispositions": dispositions,
+                "note": "post_restart_assessment",
+            })
+            self.assertTrue((out / "sealed" / "assessments" / (assessment["assessment_id"] + ".json")).is_file())
+            # Simulate application restart: no in-memory state; reload from disk.
+            again = discovery_evidence.reload_sealed_evidence(out)
+            self.assertEqual(again["seal_identity"], first["content_sha256"])
+            self.assertTrue(again["inventory_verification"]["ok"])
+            details = discovery_evidence.detail(
+                out, "sorting", BENCH / "evaluator.py", "complete",
+                {"program_id": "p1", "exhaustive_binary_passed": 256, "comparators": 28},
+                source,
+            )
+            self.assertEqual(details["seal_identity"], first["content_sha256"])
+            self.assertEqual(details["known_reference"]["comparators"], 19)
+            self.assertFalse(details["known_reference"]["evolutionary_discovery"])
+            self.assertEqual(details["dispositions"]["scientific_acceptance"], "not_accepted")
 
     def test_benchmark_allowlist(self):
         with self.assertRaises(ValueError):

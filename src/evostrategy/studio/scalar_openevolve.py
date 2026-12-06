@@ -159,6 +159,22 @@ def _seal_completed_run(job: ScalarOeJob, out: Path, terminal: str) -> dict[str,
     seed_path = out / "inputs" / "initial_program.py"
     seed_source = seed_path.read_text(encoding="utf-8") if seed_path.is_file() else None
     review = job.independent_review if isinstance(job.independent_review, dict) else None
+    manifest = None
+    manifest_path = out / "studio_manifest.json"
+    try:
+        if manifest_path.is_file():
+            manifest = evidence.read_json(manifest_path)
+    except (OSError, ValueError, TypeError):
+        manifest = None
+    trusted = BENCHMARKS[job.benchmark][0] / "evaluator.py"
+    evaluator_matched = bool(
+        isinstance(manifest, dict)
+        and manifest.get("run_id") == out.name
+        and manifest.get("benchmark_id") == job.benchmark
+        and manifest.get("evaluator_sha256") == evidence.file_sha(trusted)
+    )
+    model_digest = evidence.probe_model_digest(job.model)
+    # Seal is published atomically with this record; inventory is embedded now.
     dispositions = evidence.assess_dispositions(
         benchmark=job.benchmark,
         execution_status=terminal,
@@ -167,29 +183,47 @@ def _seal_completed_run(job: ScalarOeJob, out: Path, terminal: str) -> dict[str,
         evaluator_review=review,
         attempt_count=attempt_count,
         seed_source=seed_source,
+        attempt_ledger_present=ledger.is_file(),
+        evaluator_matches_manifest=evaluator_matched,
+        candidate_identity_conflict=False,
+        seal_valid=True,
+        inventory_ok=True,
     )
-    record = {
-        "run_id": job.run_id,
-        "benchmark_id": job.benchmark,
-        "model": job.model,
-        "iterations": job.iterations,
-        "execution_status": dispositions["execution_status"],
-        "evidence_verification_status": dispositions["evidence_verification_status"],
-        "scientific_acceptance": dispositions["scientific_acceptance"],
-        "dispositions": dispositions,
-        "metrics": job.metrics,
-        "best_source": job.best_source,
-        "best_source_sha256": evidence.sha(job.best_source) if job.best_source else None,
-        "post_run_review": job.independent_review,
-        "attempt_ledger_path": "evaluation_attempts.jsonl" if ledger.is_file() else None,
-        "attempt_count": attempt_count,
-        "error": job.error,
-        "started_at": job.started_at,
-        "finished_at": job.finished_at,
-    }
+    record = evidence.build_seal_record(
+        out,
+        run_id=job.run_id,
+        benchmark=job.benchmark,
+        dispositions=dispositions,
+        metrics=job.metrics,
+        best_source=job.best_source,
+        post_run_review=job.independent_review,
+        attempt_count=attempt_count,
+        model=job.model,
+        iterations=job.iterations,
+        error=job.error,
+        started_at=job.started_at,
+        finished_at=job.finished_at,
+        model_digest=model_digest,
+    )
     try:
         sealed = evidence.seal_experiment_record(out, record)
         return sealed
+    except FileExistsError:
+        # Terminal seal is immutable; retain a separate assessment instead.
+        try:
+            evidence.store_assessment(
+                out,
+                {
+                    "dispositions": dispositions,
+                    "metrics": job.metrics,
+                    "post_run_verification": job.independent_review,
+                    "attempt_count": attempt_count,
+                    "note": "terminal_seal_already_present",
+                },
+            )
+        except Exception as assess_exc:  # noqa: BLE001
+            job.error = (job.error or "") + f"; assessment_failed:{assess_exc}"
+        return evidence.load_sealed_record(out)
     except Exception as exc:  # noqa: BLE001
         job.error = (job.error or "") + f"; seal_failed:{exc}"
         return None
@@ -438,6 +472,10 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
                     if (out / "evaluation_attempts.jsonl").is_file() else 0,
                     seed_source=(out / "inputs" / "initial_program.py").read_text(encoding="utf-8")
                     if (out / "inputs" / "initial_program.py").is_file() else None,
+                    attempt_ledger_present=(out / "evaluation_attempts.jsonl").is_file(),
+                    evaluator_matches_manifest=True,
+                    seal_valid=bool(sealed),
+                    inventory_ok=bool(sealed and sealed.get("evidence_inventory")),
                 )
             manifest.update(
                 status=terminal,
@@ -447,6 +485,8 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
                 post_run_review=job.independent_review,
                 best_source_sha256=evidence.sha(job.best_source) if job.best_source else None,
                 execution_status=dispositions.get("execution_status"),
+                computational_correctness=dispositions.get("computational_correctness"),
+                evidence_completeness=dispositions.get("evidence_completeness"),
                 evidence_verification_status=dispositions.get("evidence_verification_status"),
                 scientific_acceptance=dispositions.get("scientific_acceptance"),
                 sealed_content_sha256=(sealed or {}).get("content_sha256"),

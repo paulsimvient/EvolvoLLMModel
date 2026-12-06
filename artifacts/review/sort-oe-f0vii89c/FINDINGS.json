@@ -1,0 +1,25 @@
+{
+  "computational_correctness": "correct",
+  "evaluator_attempts": 4,
+  "evidence_completeness": "inconsistent",
+  "evidence_verification_status": "inconsistent",
+  "evolutionary_improvement_claimed": false,
+  "execution_status": "complete",
+  "experiment_id": "sort-oe-f0vii89c",
+  "fitness_trajectory_combined_score": [
+    1.5625,
+    0.3125,
+    0.0,
+    0.3125
+  ],
+  "improved_vs_known_reference": false,
+  "improved_vs_seed": false,
+  "invalid_evaluations": 1,
+  "known_reference_comparators": 19,
+  "native_best_comparators": 28,
+  "note": "Unsuccessful compactness search is scientifically acceptable. Native best remains the 28-comparator seed; known reference is 19 CE and is not an evolutionary discovery.",
+  "scientific_acceptance": "not_accepted",
+  "seed_comparators": 28,
+  "unique_native_ids": 4,
+  "valid_evaluations": 3
+}

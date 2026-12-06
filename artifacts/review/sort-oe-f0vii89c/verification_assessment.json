@@ -1,0 +1,106 @@
+{
+  "assessment_kind": "p0_6_10_review_export",
+  "counts": {
+    "evaluator_attempts": 4,
+    "fitness_trajectory_combined_score": [
+      1.5625,
+      0.3125,
+      0.0,
+      0.3125
+    ],
+    "invalid_evaluations": 1,
+    "known_reference_comparators": 19,
+    "native_best_comparators": 28,
+    "native_program_artifacts": 9,
+    "seed_comparators": 28,
+    "unique_native_ids": 4,
+    "valid_evaluations": 3
+  },
+  "dispositions": {
+    "attempt_records_retained": 4,
+    "computational_correctness": "correct",
+    "evidence_completeness": "inconsistent",
+    "evidence_verification_status": "inconsistent",
+    "execution_status": "complete",
+    "independent_verification": {
+      "comparators": 28,
+      "error": null,
+      "exhaustive_binary_cases": 256,
+      "exhaustive_binary_passed": 256,
+      "implementation": "independent_verify_v1",
+      "integer_cases": 4,
+      "integer_passed": 4,
+      "status": "verified",
+      "zero_one_verified": true
+    },
+    "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+    "reasons": [
+      "evaluator_manifest_mismatch",
+      "evidence_inventory_incomplete_or_modified",
+      "no_verified_improvement_over_seed",
+      "acceptance_not_inferred_from_native_best_pointer"
+    ],
+    "recorded_improvement": {
+      "best_comparators": 28,
+      "known_reference_comparators": 19,
+      "seed_comparators": 28,
+      "vs_known_reference": false,
+      "vs_seed": false
+    },
+    "reference_comparison": {
+      "best_comparators": 28,
+      "best_zero_one_verified": true,
+      "improved_compactness": false,
+      "improved_vs_known_reference": false,
+      "improved_vs_seed": false,
+      "known_reference_comparators": 19,
+      "known_reference_construction": "literature_batcher_odd_even_mergesort",
+      "known_reference_evolutionary_discovery": false,
+      "known_reference_id": "batcher_oddeven_n8_s19_v1",
+      "known_reference_zero_one_verified": true,
+      "seed_comparators": 28,
+      "seed_zero_one_verified": true
+    },
+    "scientific_acceptance": "not_accepted"
+  },
+  "independent_verification_best": {
+    "comparators": 28,
+    "error": null,
+    "exhaustive_binary_cases": 256,
+    "exhaustive_binary_passed": 256,
+    "implementation": "independent_verify_v1",
+    "integer_cases": 4,
+    "integer_passed": 4,
+    "status": "verified",
+    "zero_one_verified": true
+  },
+  "independent_verification_seed": {
+    "comparators": 28,
+    "error": null,
+    "exhaustive_binary_cases": 256,
+    "exhaustive_binary_passed": 256,
+    "implementation": "independent_verify_v1",
+    "integer_cases": 4,
+    "integer_passed": 4,
+    "status": "verified",
+    "zero_one_verified": true
+  },
+  "known_reference": {
+    "comparators": 19,
+    "construction": "literature_batcher_odd_even_mergesort",
+    "evolutionary_discovery": false,
+    "reference_id": "batcher_oddeven_n8_s19_v1",
+    "source_sha256": "979d17602994e778dc207170a3f876d84c9a03caa8e778f25061ba100402d497",
+    "verification": {
+      "comparators": 19,
+      "exhaustive_binary_cases": 256,
+      "exhaustive_binary_passed": 256,
+      "implementation": "independent_verify_v1",
+      "status": "verified",
+      "zero_one_verified": true
+    }
+  },
+  "original_seal_content_sha256": "fa4f36533ddb904ae5b2cf5cabf12afc5ebb93898c517a75ee4cdf82008ae869",
+  "original_seal_schema_note": "Original terminal seal preserved verbatim; it predates the complete evidence_inventory schema and was not rewritten.",
+  "parent_run_id": "sort-oe-f0vii89c"
+}

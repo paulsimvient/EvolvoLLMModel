@@ -1,8 +1,9 @@
 """Pure eight-wire sorting-network benchmark; candidate source is inert data.
 
 Fitness: exhaustive binary correctness dominates. Compactness credit is awarded
-only after all 256 binary inputs sort correctly (zero-one principle). Train-split
-metrics remain reported for inspection but never unlock compactness alone.
+only after all 256 binary inputs sort correctly (zero-one principle). The binary
+index partitions labeled train/held_out are inspection readouts only — they are
+not held-out validation datasets and never unlock compactness alone.
 """
 from __future__ import annotations
 
@@ -133,12 +134,16 @@ def inspect_source(source: str, *, validation: bool = False) -> dict:
         passed = sum(apply(network, row) == sorted(row) for row in HELD_OUT)
         full = sum(apply(network, row) == sorted(row) for row in BINARY)
         integer = sum(apply(network, row) == sorted(row) for row in INTEGER_REVIEW)
+        # Partition counts retained under historical keys; fitness uses exhaustive only.
         result["validation"] = {"held_out_passed": passed, "held_out_cases": len(HELD_OUT),
+                                "inspection_partition_passed": passed,
+                                "inspection_partition_cases": len(HELD_OUT),
                                 "exhaustive_binary_passed": full, "exhaustive_binary_cases": len(BINARY),
                                 "integer_passed": integer, "integer_cases": len(INTEGER_REVIEW),
                                 "zero_one_verified": full == len(BINARY)}
         result["observations"] += [{"input": list(row), "expected": sorted(row),
-                                    "output": apply(network, row), "held_out": True}
+                                    "output": apply(network, row), "held_out": True,
+                                    "inspection_partition": True}
                                    for row in INTEGER_REVIEW]
     return result
 

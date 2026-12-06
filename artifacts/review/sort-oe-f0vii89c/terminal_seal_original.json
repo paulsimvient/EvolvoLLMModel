@@ -1,0 +1,94 @@
+{
+  "attempt_count": 4,
+  "attempt_ledger_path": "evaluation_attempts.jsonl",
+  "benchmark_id": "sorting",
+  "best_source": "# EVOLVE-BLOCK-START\ndef sort_network():\n    # Correct adjacent insertion network, 28 comparators.\n    return [\n        (0, 1),\n        (1, 2), (0, 1),\n        (2, 3), (1, 2), (0, 1),\n        (3, 4), (2, 3), (1, 2), (0, 1),\n        (4, 5), (3, 4), (2, 3), (1, 2), (0, 1),\n        (5, 6), (4, 5), (3, 4), (2, 3), (1, 2), (0, 1),\n        (6, 7), (5, 6), (4, 5), (3, 4), (2, 3), (1, 2), (0, 1),\n    ]\n# EVOLVE-BLOCK-END\n",
+  "best_source_sha256": "eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+  "content_sha256": "fa4f36533ddb904ae5b2cf5cabf12afc5ebb93898c517a75ee4cdf82008ae869",
+  "dispositions": {
+    "attempt_records_retained": 4,
+    "evidence_verification_status": "verified",
+    "execution_status": "complete",
+    "independent_verification": {
+      "comparators": 28,
+      "error": null,
+      "exhaustive_binary_cases": 256,
+      "exhaustive_binary_passed": 256,
+      "implementation": "independent_verify_v1",
+      "integer_cases": 4,
+      "integer_passed": 4,
+      "status": "verified",
+      "zero_one_verified": true
+    },
+    "note": "Execution completion, evidence verification and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+    "reasons": [
+      "no_verified_improvement_over_seed"
+    ],
+    "reference_comparison": {
+      "best_comparators": 28,
+      "best_zero_one_verified": true,
+      "improved_compactness": false,
+      "seed_comparators": 28,
+      "seed_zero_one_verified": true
+    },
+    "scientific_acceptance": "not_accepted"
+  },
+  "error": null,
+  "evidence_schema": "evo_evidence_v1",
+  "evidence_verification_status": "verified",
+  "execution_status": "complete",
+  "experiment_id": "sort-oe-f0vii89c",
+  "finished_at": "2026-12-06T19:50:28.831255+00:00",
+  "iterations": 3,
+  "kind": "native_openevolve_discovery_record",
+  "metrics": {
+    "combined_score": 1.5625,
+    "comparators": 28,
+    "exhaustive_binary_cases": 256,
+    "exhaustive_binary_passed": 256,
+    "exhaustive_correct": 1.0,
+    "held_out_accuracy": 1.0,
+    "held_out_cases": 128,
+    "held_out_passed": 128,
+    "iteration": 0,
+    "program_id": "0fd981af-9ad3-44fb-bf5e-f9714b439f34",
+    "train_accuracy": 1.0,
+    "train_cases": 128,
+    "train_passed": 128,
+    "valid_network": 1.0
+  },
+  "model": "qwen2.5-coder:7b",
+  "post_run_review": {
+    "exhaustive_binary_cases": 256,
+    "exhaustive_binary_passed": 256,
+    "held_out_cases": 128,
+    "held_out_passed": 128,
+    "independent_agreement": "matched",
+    "independent_implementation": {
+      "comparators": 28,
+      "error": null,
+      "exhaustive_binary_cases": 256,
+      "exhaustive_binary_passed": 256,
+      "implementation": "independent_verify_v1",
+      "integer_cases": 4,
+      "integer_passed": 4,
+      "status": "verified",
+      "zero_one_verified": true
+    },
+    "integer_cases": 4,
+    "integer_passed": 4,
+    "status": "reviewed",
+    "zero_one_verified": true
+  },
+  "provenance": {
+    "hash_scope": "canonical JSON excluding content_sha256; integrity, not authenticity",
+    "machine": "arm64",
+    "platform": "Darwin",
+    "python": "3.12.13",
+    "source_revision": "8c9b2b1730a32553c3b11f50837511c8770ca982",
+    "working_tree_clean": false
+  },
+  "run_id": "sort-oe-f0vii89c",
+  "scientific_acceptance": "not_accepted",
+  "started_at": "2026-12-06T19:50:13.584133+00:00"
+}
