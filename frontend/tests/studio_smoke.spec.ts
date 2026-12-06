@@ -285,3 +285,24 @@ test("scientific campaign seal execute inspect and export",async({page})=>{
   expect((await download).suggestedFilename()).toMatch(/^campaign-.*\.json$/);
   await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_9_campaign_screenshot.png"),fullPage:true});
 });
+
+
+test("collective diversity models explain actual recorded updates",async({page})=>{
+  await page.goto("http://127.0.0.1:8765/");
+  await expect(page.getByTestId("collective-round")).toHaveText("0 / 12");
+  await page.getByTestId("collective-condition").selectOption("diverse_rules");
+  await page.getByRole("button",{name:"New experiment",exact:true}).click();
+  await expect(page.getByTestId("collective-active-condition")).toContainText("Diverse fixed rules");
+  await page.getByTestId("collective-reveal").click();
+  await expect(page.getByTestId("collective-round")).toHaveText("1 / 12");
+  await page.getByTestId("collective-discuss").click();
+  await expect(page.getByTestId("collective-round")).toHaveText("2 / 12");
+  await page.getByTestId("collective-agent").nth(2).click();
+  await expect(page.getByTestId("collective-inspector")).toContainText("evidence_memory");
+  await expect(page.getByTestId("collective-update")).toContainText("mean_of_received_public_clues");
+  await page.getByTestId("collective-compare").click();
+  await expect(page.getByTestId("collective-comparison")).toContainText("Homogeneous control");
+  await expect(page.getByTestId("collective-comparison")).toContainText("Diverse rules + observation quality");
+  await expect(page.getByTestId("collective-round")).toHaveText("2 / 12");
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_10_diversity_screenshot.png"),fullPage:true});
+});

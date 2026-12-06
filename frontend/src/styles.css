@@ -495,3 +495,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 .campaign-table table {width:100%;border-collapse:collapse;font-size:.85rem;}
 .campaign-table td,.campaign-table th {padding:6px;border-bottom:1px solid var(--line);text-align:left;}
 @media(max-width:900px){.campaign-grid{grid-template-columns:1fr;}}
+
+.collective-grid select {width:100%;padding:6px;background:var(--panel-deep);color:var(--ink);border:1px solid var(--line);}
+.collective-history .campaign-table {margin-top:8px;}
