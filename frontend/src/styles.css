@@ -585,3 +585,26 @@ button:disabled { opacity: 0.45; cursor: default; }
 @media(max-width:650px){.structural-ide .ide-grid{grid-template-columns:minmax(0,1fr);grid-template-rows:140px auto minmax(380px,auto) auto auto}.ide-explorer{grid-column:1;grid-row:2;max-height:230px}.ide-editor{grid-column:1;grid-row:3}.structural-ide .ide-inspector{grid-row:4}.ide-evidence{grid-row:5}.ide-code td{font-size:10px}}
 
 .structural-ide .ide-inspector{display:block;border-left:1px solid var(--line)}
+
+
+/* Code inspection: bounded search, change-block navigation and optional wide editor. */
+.ide-diff-summary{display:flex;flex-wrap:wrap;gap:12px;font-size:.72rem;color:var(--muted)}
+.diff-removed-count{color:#e0a59d}.diff-added-count{color:#92cdb0}
+.ide-diff-navigation{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 12px;padding:6px 0;border-top:1px solid var(--line)}
+.ide-search,.ide-explorer-search{display:flex;flex-direction:column;gap:3px;font-size:.72rem;color:var(--muted);min-width:0}
+.ide-search{flex:1;min-width:min(100%,190px)}
+.ide-search input,.ide-explorer-search input{width:100%;box-sizing:border-box;background:var(--panel-deep);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:6px 8px;font:inherit}
+.ide-diff-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+.ide-diff-buttons button{padding:5px 7px;font-size:.72rem}
+.ide-code tr.ide-active-row{outline:1px solid #d8c18a;outline-offset:-1px;background:rgba(216,193,138,.09)}
+.ide-code mark{color:#101820;background:#d8c18a;border-radius:2px}
+.ide-selection{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-size:.72rem;color:var(--muted);border-bottom:1px solid var(--line);padding:5px 4px}
+.ide-status{font-size:.71rem;font-weight:600;color:var(--ink)}
+.ide-status.failed{color:#e0a59d}.ide-status.successful{color:#92cdb0}
+.ide-focus-button{margin-left:auto}
+.structural-ide .ide-grid.ide-focus{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(110px,135px) minmax(380px,1fr) minmax(112px,150px)}
+.ide-focus .ide-explorer,.ide-focus .ide-inspector{display:none}
+.ide-focus .ide-editor{grid-column:1;grid-row:2}
+.ide-focus .ide-evidence{grid-column:1;grid-row:3}
+@media(max-width:1100px){.structural-ide .ide-grid.ide-focus{grid-template-rows:135px minmax(430px,1fr) auto;min-height:720px}.structural-ide .ide-focus .ide-inspector{display:none}}
+@media(max-width:650px){.structural-ide .ide-grid.ide-focus{grid-template-rows:135px minmax(430px,auto) auto}.ide-focus-button{margin-left:0}}

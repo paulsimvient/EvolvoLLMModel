@@ -469,3 +469,48 @@ test("scientific evidence binds snapshot and verifies only a recorded scalar poi
  }
  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14c_evidence_screenshot.png"),fullPage:true});
 });
+
+
+test("structural IDE navigates real source differences and restores focus layout",async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto("http://127.0.0.1:8765/");
+ await expect(page.getByTestId("structural-comparison")).toBeVisible();
+ const all=page.getByTestId("structural-diff-row");
+ const count=await all.count();
+ expect(count).toBeGreaterThan(1);
+ await expect(page.getByTestId("diff-summary")).toContainText("change blocks");
+ await page.getByRole("button",{name:"Next change or match",exact:true}).click();
+ await expect(page.getByTestId("diff-position")).toContainText("1 /");
+ await expect(page.locator('[data-row-index][data-active="true"]')).toHaveCount(1);
+ await page.getByLabel("Changes only").check();
+ expect(await all.count()).toBeLessThan(count);
+ await page.getByLabel("Changes only").uncheck();
+ const source=await all.locator("code").allTextContents();
+ const term=source.join(" ").match(/[A-Za-z_][A-Za-z_0-9]{4,}/)?.[0];
+ expect(term).toBeTruthy();
+ await page.getByLabel("Find in visible source").fill(term!);
+ await page.getByRole("button",{name:"Next change or match",exact:true}).click();
+ await expect(page.getByTestId("diff-position")).toContainText("matches");
+ await expect(page.locator('[data-row-index][data-active="true"] mark').first()).toBeVisible();
+ await page.getByLabel("Find in visible source").fill("___no_such_archived_text___");
+ await expect(page.getByRole("button",{name:"Next change or match",exact:true})).toBeDisabled();
+ await page.getByLabel("Find in visible source").clear();
+ const before=await page.locator(".ide-editor").boundingBox();
+ await page.getByTestId("ide-focus").click();
+ await expect(page.getByTestId("lineage-inspector")).toBeHidden();
+ const after=await page.locator(".ide-editor").boundingBox();
+ expect(after!.width).toBeGreaterThan(before!.width);
+ await expect(page.getByTestId("ide-evidence")).toBeVisible();
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14d_code_focus_screenshot.png"),fullPage:true});
+ await page.getByTestId("ide-focus").click();
+ await expect(page.getByTestId("lineage-inspector")).toBeVisible();
+ await page.getByLabel("Find program",{exact:true}).fill("1202ee0b");
+ await expect(page.getByTestId("explorer-matches")).toContainText("1 of 4");
+ await expect(page.locator(".evo-list button")).toHaveCount(1);
+ await expect(page.getByTestId("ide-ancestry-node")).toHaveCount(4);
+ await page.locator(".evo-list button").click();
+ await expect(page.getByTestId("ide-selection")).toContainText("1202ee0b");
+ await expect(page.getByTestId("structural-performance")).toContainText("not_comparable");
+ await page.getByLabel("Find program",{exact:true}).clear();
+ await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14d_code_inspection_screenshot.png"),fullPage:true});
+});

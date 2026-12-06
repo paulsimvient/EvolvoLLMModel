@@ -53,16 +53,51 @@ function Ancestry({programs,graph,selected,onSelect}:{programs:Program[];graph:G
 function SourceComparison({d}:{d:Detail}){
  const c=d.structural_comparison;
  const [changedOnly,setChangedOnly]=useState(false);
- useEffect(()=>setChangedOnly(false),[d.run,d.program_id]);
+ const [query,setQuery]=useState("");
+ const [active,setActive]=useState<number|null>(null);
+ const tableRef=useRef<HTMLDivElement|null>(null);
+ const rows=c?.rows||[];
+ // Stable row identities refer to the bounded response, not rendered list offsets.
+ const indexed=rows.map((r,i)=>({...r,index:i}));
+ const visible=indexed.filter(r=>!changedOnly||r.kind!=="equal");
+ const blocks=indexed.filter((r,i)=>r.kind!=="equal"&&(i===0||indexed[i-1].kind==="equal")).map(r=>r.index);
+ const term=query.trim().toLowerCase();
+ const matches=term?visible.filter(r=>(r.parent_text||"").toLowerCase().includes(term)||(r.child_text||"").toLowerCase().includes(term)).map(r=>r.index):[];
+ const targets=term?matches:blocks;
+ const position=active===null?-1:targets.indexOf(active);
+ function go(direction:number){
+   if(!targets.length)return;
+   const next=position<0?(direction>0?0:targets.length-1):(position+direction+targets.length)%targets.length;
+   setActive(targets[next]);
+ }
+ useEffect(()=>{
+   if(active===null)return;
+   const row=tableRef.current?.querySelector('[data-row-index="'+active+'"]');
+   if(row)row.scrollIntoView({block:"nearest",inline:"nearest"});
+ },[active,changedOnly]);
+ function marked(text:string|null){
+   if(text===null)return "";
+   if(!term)return text;
+   const at=text.toLowerCase().indexOf(term);
+   if(at<0)return text;
+   return <>{text.slice(0,at)}<mark>{text.slice(at,at+term.length)}</mark>{text.slice(at+term.length)}</>;
+ }
  if(d.load_error)return <p role="alert">{d.load_error}</p>;
  if(!c)return <><h3>Source (untrusted text)</h3>{d.parent_source_diff?.error&&<p className="hint">{d.parent_source_diff.error}</p>}{d.parent_source_diff?.diff?<pre className="source-view">{clean(d.parent_source_diff.diff)}</pre>:<pre className="source-view">{clean(d.code||"")||"Source unavailable"}</pre>}</>;
- const rows=c.rows||[];
+ const changed=indexed.filter(r=>r.kind!=="equal");
+ const added=changed.filter(r=>r.child_line!==null).length,removed=changed.filter(r=>r.parent_line!==null).length;
  return <section className="structural-diff ide-code" data-testid="structural-comparison">
-  <div className="ide-section-title"><strong>Recorded parent / child source changes</strong><span>{rows.filter(r=>r.kind!=="equal").length} changed display rows{c.rows_truncated?" (bounded)":""}</span></div>
-  <div className="ide-diff-toolbar"><span data-testid="structural-classification">{classify[c.classification||""]||c.reason||"Comparison unavailable"}</span><label><input type="checkbox" checked={changedOnly} onChange={e=>setChangedOnly(e.target.checked)}/> Changes only</label></div>
-  <div className="structural-diff-scroll"><table><colgroup><col className="ide-ln"/><col/><col className="ide-ln"/><col/></colgroup><thead><tr><th colSpan={2}>Parent · {d.parent_id?.slice(0,8)||"—"}</th><th colSpan={2}>Child · {d.program_id.slice(0,8)}</th></tr></thead><tbody>{rows.filter(r=>!changedOnly||r.kind!=="equal").map((r,i)=><tr key={i} data-testid="structural-diff-row"><td className="line-number">{r.parent_line??""}</td><td className={r.kind==="equal"||r.parent_text===null?"":"structural-removed"}><code>{r.parent_text??""}</code></td><td className="line-number">{r.child_line??""}</td><td className={r.kind==="equal"||r.child_text===null?"":"structural-added"}><code>{r.child_text??""}</code></td></tr>)}</tbody></table></div>
+  <div className="ide-section-title"><strong>Recorded parent / child source changes</strong><span>{c.rows_truncated?"Bounded preview":"Recorded comparison"}</span></div>
+  <div className="ide-diff-toolbar"><span data-testid="structural-classification">{classify[c.classification||""]||c.reason||"Comparison unavailable"}</span><label><input type="checkbox" checked={changedOnly} onChange={e=>{setChangedOnly(e.target.checked);setActive(null);}}/> Changes only</label></div>
+  <div className="ide-diff-summary" data-testid="diff-summary"><span className="diff-removed-count">−{removed} parent lines</span><span className="diff-added-count">+{added} child lines</span><span>{blocks.length} change blocks{c.rows_truncated?" in preview":""}</span></div>
+  <div className="ide-diff-navigation">
+   <label className="ide-search">Find in visible source<input type="search" value={query} placeholder="Function, variable, expression…" onChange={e=>{setQuery(e.target.value);setActive(null);}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();go(e.shiftKey?-1:1);}}}/></label>
+   <div className="ide-diff-buttons"><button type="button" className="secondary" aria-label="Previous change or match" disabled={!targets.length} onClick={()=>go(-1)}>↑ Previous</button><button type="button" className="secondary" aria-label="Next change or match" disabled={!targets.length} onClick={()=>go(1)}>Next ↓</button><span className="mono hint" data-testid="diff-position" aria-live="polite">{position<0?"—":position+1} / {targets.length} {term?"matches":"blocks"}</span></div>
+  </div>
+  {term&&!matches.length&&<p className="hint">No matching lines in the visible comparison. {changedOnly?"Turn off Changes only to search unchanged lines.":""}</p>}
+  <div className="structural-diff-scroll" ref={tableRef}><table><colgroup><col className="ide-ln"/><col/><col className="ide-ln"/><col/></colgroup><thead><tr><th colSpan={2}>Parent · {d.parent_id?.slice(0,8)||"—"}</th><th colSpan={2}>Child · {d.program_id.slice(0,8)}</th></tr></thead><tbody>{visible.map(r=><tr key={r.index} data-testid="structural-diff-row" data-row-index={r.index} data-active={active===r.index?"true":"false"} className={active===r.index?"ide-active-row":""}><td className="line-number">{r.parent_line??""}</td><td className={r.kind==="equal"||r.parent_text===null?"":"structural-removed"}><code>{marked(r.parent_text)}</code></td><td className="line-number">{r.child_line??""}</td><td className={r.kind==="equal"||r.child_text===null?"":"structural-added"}><code>{marked(r.child_text)}</code></td></tr>)}</tbody></table></div>
   {!rows.length&&<p className="hint">No comparison rows available.</p>}
-  {c.rows_truncated&&<p className="hint">Comparison truncated; see archived source in inspector.</p>}
+  {c.rows_truncated&&<p className="hint">Comparison truncated; counts and search cover the displayed preview only. See archived source in inspector.</p>}
   <p data-testid="structural-performance" className="hint">Performance evidence: {d.recorded_objective_improvement?.status||"unknown"}. {d.recorded_objective_improvement?.note}</p>
   <p className="hint">{c.note}</p>
   {c.parent_outline&&c.child_outline&&<details><summary>Static syntax trees (bounded outline)</summary><Trees comparison={c}/></details>}
@@ -85,6 +120,8 @@ export function LineageWorkspace(){
  const [view,setView]=useState<"source"|"ast"|"attempts">("source");
  const [evidence,setEvidence]=useState<"evaluation"|"provenance"|"structure">("evaluation");
  const [left,setLeft]=useState(235),[right,setRight]=useState(255);
+ const [focus,setFocus]=useState(false);
+ const [explorerQuery,setExplorerQuery]=useState("");
  const listRequest=useRef<AbortController|null>(null),detailRequest=useRef<AbortController|null>(null);
  const activeSnapshot=useRef<Inventory|null>(null);
  async function loadProgram(p:Program, snapshot=activeSnapshot.current){
@@ -107,9 +144,11 @@ export function LineageWorkspace(){
  }
  useEffect(()=>{void refresh();return()=>{listRequest.current?.abort();detailRequest.current?.abort();};},[]);
  const c=selected?.structural_comparison;
+ const explorerTerm=explorerQuery.trim().toLowerCase();
+ const visiblePrograms=programs.filter(p=>!explorerTerm||[p.program_id,p.run,runName(p.run),p.evaluation_status||"",String(p.iteration_found??"")].some(v=>v.toLowerCase().includes(explorerTerm)));
  return <div className="workspace-stack structural-ide" data-testid="structural-ide">
   <div className="ide-intro"><div><h1>Structural learning laboratory</h1><p>Observe how computational programs change. Recorded evaluation is not proof of learning.</p></div><span className="chip warn">READ ONLY · HOLD</span><details><summary>Research scope</summary><ExperimentNarrative question="What recorded structural and evaluation changes occurred across historical executable program artifacts?" computing="Static inspection only; no archived code execution." observe="Native ancestry, source differences, and recorded evidence." supports="Historical observations within each benchmark." unknown="Independent evaluation validity and successful structural learning."/></details></div>
-  <div className="lineage-workspace ide-grid" style={{"--ide-left":left+"px","--ide-right":right+"px"} as CSSProperties}>
+  <div className={"lineage-workspace ide-grid"+(focus?" ide-focus":"")} style={{"--ide-left":left+"px","--ide-right":right+"px"} as CSSProperties}>
    <Ancestry programs={programs} graph={graph} selected={selected} onSelect={p=>void loadProgram(p)}/>
    <aside className="panel left ide-explorer">
     <h2>Program lineage</h2><p className="hint">Archived source is never executed.</p>
@@ -119,7 +158,9 @@ export function LineageWorkspace(){
     {error&&<p role="alert" className="error-banner">{error}</p>}
     {loading&&<p className="hint">Reading archive…</p>}
     <div className="ide-counts"><strong>{programs.length}</strong> shown · {meta?.unique_program_count??"—"} unique in scope</div><p className="hint mono" data-testid="archive-snapshot">Snapshot {meta?.snapshot_id.slice(0,12)||"—"}</p>
-    <ul className="evo-list">{programs.map(p=><li key={key(p)}><button type="button" className={"secondary ide-program "+(selected&&key(selected)===key(p)?"selected":"")} onClick={()=>void loadProgram(p)}><strong>{p.program_id.slice(0,8)}…</strong><small>Iteration {p.iteration_found??"—"} · {p.evaluation_status}</small><small>{runName(p.run)}</small>{p.conflicts&&<small>Conflicting evidence</small>}</button></li>)}</ul>
+    <label className="field ide-explorer-search">Find program<input type="search" value={explorerQuery} onChange={e=>setExplorerQuery(e.target.value)} placeholder="ID, iteration, status…"/></label>
+    {explorerTerm&&<p className="hint" data-testid="explorer-matches">{visiblePrograms.length} of {programs.length} in snapshot</p>}
+    <ul className="evo-list">{visiblePrograms.map(p=><li key={key(p)}><button type="button" className={"secondary ide-program "+(selected&&key(selected)===key(p)?"selected":"")} onClick={()=>void loadProgram(p)}><strong>{p.program_id.slice(0,8)}…</strong><small>Iteration {p.iteration_found??"—"} · {p.evaluation_status}</small><small>{runName(p.run)}</small>{p.conflicts&&<small>Conflicting evidence</small>}</button></li>)}</ul>
     <details><summary>Archive counts and layout</summary><p>Observations: {meta?.observation_count??"—"} · repeated identities: {meta?.repeated_checkpoint_membership_count??"—"}</p><label>Explorer width<input type="range" min="180" max="300" value={left} onChange={e=>setLeft(Number(e.target.value))}/></label><label>Inspector width<input type="range" min="200" max="340" value={right} onChange={e=>setRight(Number(e.target.value))}/></label></details>
    </aside>
    <section className="lineage-main ide-editor">
@@ -127,7 +168,9 @@ export function LineageWorkspace(){
       <button type="button" className={view==="source"?"active":"secondary"} data-testid="lineage-source-tab" onClick={()=>setView("source")}>Program changes</button>
       <button type="button" className={view==="ast"?"active":"secondary"} data-testid="lineage-ast-tab" onClick={()=>setView("ast")}>Syntax structure</button>
       <button type="button" className={view==="attempts"?"active":"secondary"} data-testid="lineage-attempts-tab" onClick={()=>setView("attempts")}>Historical attempts</button>
+      <button type="button" className="secondary ide-focus-button" data-testid="ide-focus" aria-pressed={focus} onClick={()=>setFocus(v=>!v)}>{focus?"Restore panels":"Focus code"}</button>
     </nav>
+    {selected&&view!=="attempts"&&<div className="ide-selection" data-testid="ide-selection"><span>{runName(selected.run)}</span><span>Iteration {selected.iteration_found??"unknown"}</span><span className="mono">{selected.program_id.slice(0,8)}</span><strong className={"ide-status "+(selected.evaluation_status||"unknown")}>{selected.evaluation_status||"unknown"}</strong></div>}
     {view==="attempts"?<HistoricalAttempts onSelect={(run,program_id,snapshot)=>{setRunFilter(run);setEvalFilter("");void refresh(run,"",program_id,snapshot);}}/>:detailLoading?<p>Reading recorded source…</p>:!selected?<p className="hint">Select an archived program. No generated source is executed.</p>:view==="source"?<SourceComparison key={key(selected)} d={selected}/>:<section data-testid="ide-ast"><h3>Static syntax structure</h3><p className="hint">Parsed syntax, not semantic equivalence or a measure of intelligence.</p>{c?.parent_outline&&c.child_outline?<Trees comparison={c}/>:<p>Parent/child AST evidence unavailable.</p>}{c?.node_type_changes&&<table><thead><tr><th>Node type</th><th>Parent</th><th>Child</th></tr></thead><tbody>{c.node_type_changes.map(n=><tr key={n.node_type}><td>{n.node_type}</td><td>{n.parent_count}</td><td>{n.child_count}</td></tr>)}</tbody></table>}</section>}
    </section>
    <aside className="panel ide-inspector" data-testid="lineage-inspector"><h2>Scientific inspector</h2>
