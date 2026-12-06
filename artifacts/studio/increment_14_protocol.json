@@ -1,0 +1,26 @@
+{
+  "protocol_id": "representation_structure_v1",
+  "increment": 14,
+  "unifying_question": "How does changing the structure of a computational program change its ability to understand and solve a problem?",
+  "truth": "y = x^2",
+  "training_x": [-2, -1, 0, 1, 2],
+  "held_out_x": [-1.5, -0.5, 0.5, 1.5],
+  "representations": [
+    {"id": "A", "formula": "a + b*x", "parameter_count": 2},
+    {"id": "B", "formula": "a + b*x^2", "parameter_count": 2}
+  ],
+  "fit_method": "ordinary_least_squares",
+  "metrics": ["train_rmse", "held_out_rmse", "coefficients", "residuals", "wall_time_s"],
+  "claims_established": [
+    "Under matched adjustable-parameter count, different computational structures can produce different training and held-out errors on this synthetic problem."
+  ],
+  "claims_not_made": [
+    "Autonomous robot learning",
+    "OpenEvolve discovered representation B",
+    "Generated-code execution",
+    "Geographic or instrument control by evolved programs",
+    "Empirical validity for real-world physical systems"
+  ],
+  "adr": "ADR-015",
+  "evidence_schema": "representation_evidence_v1"
+}

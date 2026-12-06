@@ -226,3 +226,25 @@ The following decisions are **frozen** pending only blocker-driven reconsiderati
 | ADR-014 | CoAgentics schemas now; integration later |
 
 Amendment: ADR-005 MiniGrid demoted; swarm demonstrator supersedes MiniGrid-first path.
+
+---
+
+## ADR-015: Unified computational learning laboratory (Increment 14)
+
+**Problem:** Five primary workspaces competed for attention as unrelated demos. The laboratory lacked a single experimental question binding World, observations, computational representations, evaluation, and evidence.
+
+**Selected:** Reorganize Studio around one question — *How does changing the structure of a computational program change its ability to understand and solve a problem?* — with:
+
+1. One active **experiment context** owning selected evidence.
+2. Three **perspectives** (Experiment World / Computational Engineering / Experimental Evidence), not three new applications.
+3. Existing protocols (representation comparison, collective estimation, geographic transport, SciPy search, OpenEvolve lineage archive, stationary sensing) as **experiment types** under that shell.
+4. World visualization determined by the active experiment type (mathematical surface for representation; map only for geographic).
+5. Evidence relationships as a thin JSON graph over existing seal/hash/verify primitives — no new orchestration framework.
+
+**Primary Increment 14 demonstrator:** Fixed least-squares comparison of \(A(x)=a+bx\) vs \(B(x)=a+bx^2\) on synthetic \(y=x^2\) with matched parameter counts, sealed records, and independent recomputation.
+
+**Explicit non-claims:** This demonstrator does not establish autonomous robot learning, OpenEvolve structural discovery, generated-code execution, or a geographic learning loop. Generated-code HOLD remains closed. Geographic maritime remains an independent transport protocol.
+
+**Trade-offs:** Navigation remount updates Playwright selectors; legacy five-tab muscle memory is replaced by perspective + protocol picker.
+
+**Reconsider if:** A single experiment context cannot express a required protocol without coupling unrelated clocks; or independent verification of the representation protocol fails reproducibility gates.
