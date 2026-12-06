@@ -70,8 +70,9 @@ app = FastAPI(
     version=STUDIO_VERSION,
     lifespan=lifespan,
     description=(
-        "Map-centered computational research workbench. "
-        "Geographic estuary dispersion and OpenEvolve math discovery are independent tracks."
+        "Unified computational learning laboratory. "
+        "Active experiment context drives World, Engineering, and Evidence perspectives. "
+        "Geographic transport and OpenEvolve archives remain independent protocols."
     ),
 )
 
@@ -92,6 +93,7 @@ from evostrategy.studio.campaign_routes import router as campaign_router
 app.include_router(campaign_router)
 from evostrategy.studio.collective_routes import router as collective_router
 app.include_router(collective_router)
+from evostrategy.studio import representation_experiment as representation
 
 if STATIC_DIR.is_dir():
     app.mount("/legacy-static", StaticFiles(directory=str(STATIC_DIR)), name="legacy-static")
@@ -137,7 +139,17 @@ def health() -> dict[str, Any]:
         "geographic_estuary": "independent",
         "mathematical_openevolve": "independent",
         "mpe2_trusted": "legacy_available",
+        "representation_structure": "primary_demonstrator",
         "coupled": False,
+    }
+    status["lab"] = {
+        "unifying_question": (
+            "How does changing the structure of a computational program "
+            "change its ability to understand and solve a problem?"
+        ),
+        "perspectives": ["world", "engineering", "evidence"],
+        "default_protocol": "representation",
+        "adr": "ADR-015",
     }
     return status
 
@@ -354,6 +366,45 @@ def verify_openspiel(body: OpenSpielRequest) -> dict[str, Any]:
         return kuhn_cfr_plus(iterations=body.iterations)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=str(e)) from e
+
+
+@app.get("/api/representation/protocol")
+def representation_protocol() -> dict[str, Any]:
+    return representation.protocol_manifest()
+
+
+@app.get("/api/representation/experiments")
+def representation_experiments() -> dict[str, Any]:
+    return {"items": representation.list_experiments(), "inventory_runs_fit": False}
+
+
+@app.post("/api/representation/run")
+def representation_run() -> dict[str, Any]:
+    try:
+        return representation.run_and_record()
+    except ArtifactError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/representation/experiments/{experiment_id}")
+def representation_experiment(experiment_id: str) -> dict[str, Any]:
+    try:
+        data = representation.load_experiment(experiment_id)
+    except ArtifactError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if data is None:
+        raise HTTPException(status_code=404, detail="representation experiment not found")
+    return data
+
+
+@app.get("/api/representation/experiments/{experiment_id}/graph")
+def representation_graph(experiment_id: str) -> dict[str, Any]:
+    try:
+        return representation.evidence_graph(experiment_id)
+    except ArtifactError as exc:
+        detail = str(exc)
+        code = 404 if "not found" in detail else 422
+        raise HTTPException(status_code=code, detail=detail) from exc
 
 
 @app.get("/")
