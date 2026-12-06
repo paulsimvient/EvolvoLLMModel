@@ -9,6 +9,8 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import math
+from evostrategy.studio.structural_diff import compare_source
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -37,7 +39,7 @@ def inventory(*, run_filter: str | None = None, eval_filter: str | None = None) 
     for run in RUNS:
         if not run.is_dir():
             continue
-        if run_filter and run.name != run_filter and run_filter not in str(run):
+        if run_filter and run.name != run_filter:
             continue
         for prog in sorted(run.glob("checkpoints/checkpoint_*/programs/*.json")):
             rec = _safe_program_observation(run, prog)
@@ -49,27 +51,29 @@ def inventory(*, run_filter: str | None = None, eval_filter: str | None = None) 
         if best_info.is_file():
             best_pointers.append(_best_pointer(run, best_info))
 
-    by_id: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    by_id: dict[tuple[str,str], list[dict[str, Any]]] = defaultdict(list)
     for obs in observations:
         pid = obs.get("program_id")
         if isinstance(pid, str) and pid:
-            by_id[pid].append(obs)
+            by_id[(obs['run'],pid)].append(obs)
 
     programs: list[dict[str, Any]] = []
     conflicts: list[dict[str, Any]] = []
-    for pid, obs_list in sorted(by_id.items()):
+    for (run_name,pid), obs_list in sorted(by_id.items()):
         unique = _dedupe_program(pid, obs_list)
         programs.append(unique)
         if unique.get("conflicts"):
             conflicts.append(
                 {
                     "program_id": pid,
+                    "run": run_name,
                     "conflict_fields": unique["conflicts"],
                     "observation_count": len(obs_list),
                 }
             )
 
     missing_parents = _missing_parent_refs(programs)
+    all_programs = programs
     if eval_filter:
         programs = [p for p in programs if p.get("evaluation_status") == eval_filter]
 
@@ -81,12 +85,13 @@ def inventory(*, run_filter: str | None = None, eval_filter: str | None = None) 
         "coupled_to_entity_control": False,
         "kind": "openevolve_program_lineage",
         "not_numerical_solver_population": True,
-        "runs_scanned": [str(r) for r in RUNS if r.is_dir()],
+        "runs_scanned": [str(r) for r in RUNS if r.is_dir() and (not run_filter or r.name==run_filter)],
+        "available_runs": [r.name for r in RUNS if r.is_dir()],
         "observation_count": len(observations),
         "unique_program_count": len(by_id),
         "program_count": len(programs),
         "repeated_checkpoint_membership_count": sum(
-            1 for p in programs if len(p.get("checkpoint_membership") or []) > 1
+            1 for p in all_programs if len(p.get("checkpoint_membership") or []) > 1
         ),
         "programs": programs,
         "best_pointers": best_pointers,
@@ -112,19 +117,26 @@ def inventory(*, run_filter: str | None = None, eval_filter: str | None = None) 
 def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | None:
     """Load a deduplicated program record including source text (untrusted) and analysis."""
     inv = inventory(run_filter=run)
-    match = next((p for p in inv["programs"] if p.get("program_id") == program_id), None)
-    if match is None:
+    matches = [p for p in inv["programs"] if p.get("program_id") == program_id]
+    if len(matches)!=1:
         return None
+    match=matches[0]
+    # Conflicting source/metrics records cannot support a canonical comparison.
     # Attach source from first readable observation path (not executed).
     source_path = match.get("canonical_source_path")
     code = ""
     raw: dict[str, Any] = {}
     if source_path and Path(source_path).is_file():
         try:
-            raw = json.loads(Path(source_path).read_text(encoding="utf-8"))
+            payload=Path(source_path).read_bytes()
+            if hashlib.sha256(payload).hexdigest()!=match["artifact_sha256"]:
+                return {**match,"load_error":"artifact changed since inventory","source_executed":False}
+            raw = json.loads(payload)
             if not isinstance(raw, dict):
                 raw = {"_non_object": True}
-            code = raw.get("code") if isinstance(raw.get("code"), str) else ""
+            if not isinstance(raw.get("id"),str) or not raw["id"] or raw["id"]!=path.stem:
+        return {"malformed":True,"run":run.name,"path":str(path),"error":"missing or mismatched native program identity","source_executed":False}
+    code = raw.get("code") if isinstance(raw.get("code"), str) else ""
         except (OSError, json.JSONDecodeError) as e:
             return {
                 **match,
@@ -135,14 +147,23 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
     parent_id = match.get("parent_id")
     parent_code = None
     parent_diff = None
+    parent = None
+    structural_comparison = None
     if parent_id:
-        parent = next((p for p in inv["programs"] if p.get("program_id") == parent_id), None)
-        if parent and parent.get("canonical_source_path"):
+        parent = next((p for p in inv["programs"] if p.get("program_id") == parent_id and p.get("run")==match.get("run")), None)
+        if parent and (parent.get("conflicts") or match.get("conflicts")):
+            parent_diff={"error":"conflicting archive observations; comparison withheld"}
+        elif parent and parent.get("canonical_source_path"):
             try:
-                pdata = json.loads(Path(parent["canonical_source_path"]).read_text(encoding="utf-8"))
+                payload=Path(parent["canonical_source_path"]).read_bytes()
+                if hashlib.sha256(payload).hexdigest()!=parent["artifact_sha256"]:
+                    raise ValueError("parent artifact changed since inventory")
+                pdata = json.loads(payload)
                 parent_code = pdata.get("code") if isinstance(pdata.get("code"), str) else ""
                 parent_diff = _unified_diff_summary(parent_code or "", code)
-            except (OSError, json.JSONDecodeError):
+                if match.get("run") in ("openevolve_full_rewrite_run","openevolve_diff_run"):
+                    structural_comparison=compare_source(parent_code,code)
+            except (OSError, ValueError):
                 parent_diff = {"error": "parent source unreadable"}
         else:
             parent_diff = {"error": "missing_parent", "parent_id": parent_id}
@@ -150,17 +171,19 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
     descendants = [
         p["program_id"]
         for p in inv["programs"]
-        if p.get("parent_id") == program_id
+        if p.get("parent_id") == program_id and p.get("run")==match.get("run")
     ]
 
     metrics = match.get("metrics") if isinstance(match.get("metrics"), dict) else {}
     parent_metrics = None
     if parent_id:
-        parent = next((p for p in inv["programs"] if p.get("program_id") == parent_id), None)
+        parent = next((p for p in inv["programs"] if p.get("program_id") == parent_id and p.get("run")==match.get("run")), None)
         if parent and isinstance(parent.get("metrics"), dict):
             parent_metrics = parent.get("metrics")
 
     recorded_improvement = _recorded_objective_improvement(metrics, parent_metrics)
+    if match.get("conflicts") or (parent and parent.get("conflicts")):
+        recorded_improvement={"status":"unknown","evidence":"conflicting_archive_observations"}
 
     # Benchmark / experiment identity from run path — do not rank across runs.
     run_name = match.get("run")
@@ -209,6 +232,7 @@ def get_program(program_id: str, *, run: str | None = None) -> dict[str, Any] | 
         "parent_id": parent_id,
         "descendants": descendants,
         "parent_source_diff": parent_diff,
+        "structural_comparison": structural_comparison,
         "parent_code_present": parent_code is not None,
         "source_executed": False,
         "raw_keys": sorted(raw.keys()) if isinstance(raw, dict) else [],
@@ -220,7 +244,8 @@ def lineage_graph(*, run_filter: str | None = None, eval_filter: str | None = No
     inv = inventory(run_filter=run_filter, eval_filter=eval_filter)
     nodes = []
     edges = []
-    ids = {p["program_id"] for p in inv["programs"]}
+    ids = {(p["run"],p["program_id"]) for p in inv["programs"]}
+    missing={(m["run"],m["parent_id"]) for m in inv["missing_parents"]}
     for p in inv["programs"]:
         nodes.append(
             {
@@ -236,10 +261,11 @@ def lineage_graph(*, run_filter: str | None = None, eval_filter: str | None = No
         if parent:
             edges.append(
                 {
+                    "run":p["run"],
                     "parent_id": parent,
                     "child_id": p["program_id"],
-                    "parent_present": parent in ids,
-                    "relationship": "recorded" if parent in ids else "missing_parent",
+                    "parent_present": (p["run"],parent) in ids,
+                    "relationship": "missing_parent" if (p["run"],parent) in missing else "recorded" if (p["run"],parent) in ids else "parent_filtered",
                 }
             )
     return {
@@ -262,6 +288,8 @@ def _recorded_objective_improvement(
             "evidence": "child_metrics_absent",
             "note": "Successful evaluation does not establish improvement.",
         }
+    if classify_evaluation(child_metrics)["evaluation_status"]!=EVAL_SUCCESSFUL or classify_evaluation(parent_metrics)["evaluation_status"]!=EVAL_SUCCESSFUL:
+        return {"status":"not_comparable","evidence":"both_successful_evaluations_required","note":"Failed or missing evaluations are not algorithm-quality measurements."}
     child_score = child_metrics.get("combined_score")
     if child_score is None:
         return {
@@ -278,6 +306,8 @@ def _recorded_objective_improvement(
         }
     parent_score = parent_metrics.get("combined_score")
     try:
+        if type(child_score) not in (float,int) or type(parent_score) not in (float,int) or not math.isfinite(child_score) or not math.isfinite(parent_score):
+            raise ValueError("nonfinite or invalid score")
         delta = float(child_score) - float(parent_score)
     except (TypeError, ValueError):
         return {
@@ -286,7 +316,8 @@ def _recorded_objective_improvement(
             "note": "Successful evaluation does not establish improvement.",
         }
     return {
-        "status": "improved" if delta > 0 else ("regressed" if delta < 0 else "unchanged"),
+        "status": "recorded_score_difference_only",
+        "evidence": "evaluator_protocol_comparability_not_independently_established",
         "child_combined_score": float(child_score),
         "parent_combined_score": float(parent_score),
         "delta_combined_score": delta,
@@ -387,6 +418,8 @@ def classify_evaluation(metrics: Any) -> dict[str, Any]:
             "metrics": metrics,
         }
 
+    if not math.isfinite(rs_f) or rs_f<0 or rs_f>1 or (error and rs_f==1):
+        return {"evaluation_status":EVAL_UNKNOWN,"evidence":"invalid_or_conflicting_success_metadata","metrics":metrics,"diagnostic":error}
     if rs_f >= 1.0:
         status = EVAL_SUCCESSFUL
         evidence = "runs_successfully>=1"
@@ -488,6 +521,7 @@ def _dedupe_program(pid: str, obs_list: list[dict[str, Any]]) -> dict[str, Any]:
         "iteration_found",
         "generation",
         "evaluation_status",
+        "metrics",
         "complexity",
         "diversity",
     ):
@@ -528,11 +562,11 @@ def _dedupe_program(pid: str, obs_list: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def _missing_parent_refs(programs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    ids = {p.get("program_id") for p in programs if p.get("program_id")}
+    ids = {(p.get("run"),p.get("program_id")) for p in programs if p.get("program_id")}
     missing = []
     for p in programs:
         parent = p.get("parent_id")
-        if parent and parent not in ids:
+        if parent and (p.get("run"),parent) not in ids:
             missing.append(
                 {
                     "program_id": p.get("program_id"),

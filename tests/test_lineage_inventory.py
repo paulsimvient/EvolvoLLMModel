@@ -2,6 +2,12 @@
 from __future__ import annotations
 
 import unittest
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from evostrategy.studio.structural_diff import compare_source
+from evostrategy.studio import lineage_inventory as li
 
 from evostrategy.studio.lineage_inventory import (
     EVAL_FAILED,
@@ -110,6 +116,49 @@ class LineageInventoryTests(unittest.TestCase):
             prog["benchmark_separation"]["ranking_across_runs"],
             "forbidden — incompatible objectives must not be ranked together",
         )
+
+
+class StructuralReviewTests(unittest.TestCase):
+    def test_actual_math_archive(self):
+        inv=inventory(run_filter="openevolve_full_rewrite_run")
+        self.assertEqual(inv["unique_program_count"],4)
+        self.assertEqual(inv["observation_count"],9)
+        children=[p for p in inv["programs"] if p["parent_id"]]
+        self.assertEqual(len(children),3)
+        for p in children:
+            d=get_program(p["program_id"],run=p["run"])
+            self.assertEqual(d["recorded_objective_improvement"]["status"],"not_comparable")
+            self.assertEqual(d["structural_comparison"]["classification"],"other_ast_difference")
+            self.assertFalse(d["structural_comparison"]["source_executed"])
+            self.assertTrue(d["structural_comparison"]["rows"])
+        g=lineage_graph(run_filter="openevolve_full_rewrite_run",eval_filter="failed")
+        self.assertEqual(sum(e["relationship"]=="parent_filtered" for e in g["edges"]),2)
+        self.assertEqual(g["missing_parents"],[])
+
+    def test_static_classification(self):
+        self.assertEqual(compare_source("x=1","x = 1 # comment")["classification"],"same_parsed_ast")
+        self.assertEqual(compare_source("x=1","x=2")["classification"],"numeric_literal_only_ast_difference")
+        self.assertEqual(compare_source("x=1","x=f(1)")["classification"],"other_ast_difference")
+        self.assertEqual(compare_source("x=1","def (")["classification"],"parse_unavailable")
+        self.assertEqual(compare_source("a\n"*500,"b\n"*500)["rows_truncated"],True)
+
+    def test_run_scoping_and_conflicting_metrics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs=[Path(tmp)/"first",Path(tmp)/"second"]
+            def write(run,checkpoint,pid,score,parent=None):
+                p=run/"checkpoints"/checkpoint/"programs"/(pid+".json")
+                p.parent.mkdir(parents=True,exist_ok=True)
+                p.write_text(json.dumps({"id":pid,"parent_id":parent,"code":"x=1","metrics":{"runs_successfully":1,"combined_score":score}}))
+            write(runs[0],"checkpoint_1","p",1.)
+            write(runs[0],"checkpoint_2","p",2.)
+            write(runs[1],"checkpoint_1","p",3.)
+            write(runs[1],"checkpoint_1","c",4.,"p")
+            with patch.object(li,"RUNS",tuple(runs)):
+                self.assertEqual(inventory()["unique_program_count"],3)
+                self.assertIsNone(get_program("p"))
+                self.assertIn("metrics",get_program("p",run="first")["conflicts"])
+                self.assertEqual(get_program("c",run="second")["recorded_objective_improvement"]["status"],"recorded_score_difference_only")
+                self.assertEqual(inventory(run_filter="fir")["program_count"],0)
 
 
 if __name__ == "__main__":

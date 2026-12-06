@@ -386,3 +386,18 @@ test("stationary instrument benchmark records and exports actual samples",async(
   expect((await d).suggestedFilename()).toMatch(/^sensing-.*\.json$/);
   await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/sensing_benchmark_screenshot.png"),fullPage:true});
 });
+
+
+test("historical mathematical source comparison preserves failed evaluation evidence",async({page})=>{
+  await page.goto("http://127.0.0.1:8765/");
+  await page.getByTestId("nav-lineage").click();
+  await page.getByLabel("Run filter").selectOption("openevolve_full_rewrite_run");
+  await page.getByRole("button",{name:"Apply filters"}).click();
+  await page.locator(".evo-list button").filter({hasText:"1202ee0b"}).click();
+  await expect(page.getByTestId("structural-classification")).toHaveText("Other syntactic structure changes");
+  await expect(page.getByTestId("structural-performance")).toContainText("not_comparable");
+  await expect(page.getByTestId("structural-diff-row").first()).toBeVisible();
+  await page.getByText("Static syntax trees (bounded outline)",{exact:true}).click();
+  await expect(page.locator(".structural-trees")).toBeVisible();
+  await page.screenshot({path:path.resolve(__dirname,"../../artifacts/studio/increment_14_structural_diff_screenshot.png"),fullPage:true});
+});

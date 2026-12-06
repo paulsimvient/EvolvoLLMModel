@@ -1,0 +1,9 @@
+# Increment 14A — Historical mathematical source comparison
+
+First bounded implementation of the structural-learning evidence priority. Archived programs remain inert. No new generated execution, control, training, geographic coupling, or new primary workspace.
+
+Run-scoped program identity and exact run filters; ambiguous ID-only lookup fails closed. Parent lookup and graph relationships are run-scoped. A filtered parent is distinct from a missing historical parent. Differing recorded metrics now flag conflicts. Failed or missing recorded evaluations cannot imply improvement; successful finite score differences are labeled recorded differences only (evaluator comparability not independently established).
+
+The existing lineage inspector displays actual side-by-side line differences, bounded static AST outlines, node-type count differences and conservative syntactic classification for the two archived standalone mathematical runs. Identical parsed AST is not a semantic proof; numeric-only AST differences do not prove parameter-only learning in a broader sense; other AST differences do not establish improvement. AST parse is static, no archived source execution. Root programs have no parent comparison. Conflicting records withhold comparisons. Legacy raw source/diff views remain available for historical inspection. The rest of Increment 14 remains pending, including attempt-log reconciliation, provenance completeness, atomic snapshot reads, and broader scientific acceptance.
+
+Tests include actual archived mathematical records, failed comparisons, filtered parent distinction, run-scoped identity and conflicting metrics, static classification and browser inspection. CI acceptance and screenshot inspection must be reported separately. No archived records overwritten. HOLD, main and CoAgentics unchanged.

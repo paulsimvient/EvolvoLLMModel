@@ -511,3 +511,16 @@ button:disabled { opacity: 0.45; cursor: default; }
 .validation-beliefs {display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;}
 .validation-beliefs>div {background:var(--panel);padding:8px;}
 .validation-download {color:#90c7ff;}
+
+.structural-diff{min-width:0;display:flex;flex-direction:column;gap:8px}
+.structural-diff-scroll{overflow:auto;max-height:520px;border:1px solid #42525e;border-radius:5px}
+.structural-diff table{border-collapse:collapse;width:100%;font-size:12px}
+.structural-diff-scroll table{table-layout:fixed}
+.structural-diff-scroll td{vertical-align:top;padding:3px 6px;overflow-wrap:anywhere;white-space:pre-wrap}
+.structural-diff-scroll td.line-number{width:32px;color:#95a8b7;text-align:right;user-select:none}
+.structural-diff-scroll td:nth-child(2),.structural-diff-scroll td:nth-child(4){width:calc(50% - 32px)}
+.structural-diff-scroll code{white-space:pre-wrap}
+.structural-removed{background:rgba(184,77,71,.2);border-left:2px solid #b65e59}
+.structural-added{background:rgba(64,159,116,.2);border-left:2px solid #479c7b}
+.structural-trees{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:350px;overflow:auto}
+.structural-trees>div{min-width:0;overflow-wrap:anywhere}
