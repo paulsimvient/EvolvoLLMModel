@@ -1,67 +1,36 @@
-"""Native OpenEvolve adapter for allowlisted, standalone data transformations.
-General discovery and untrusted policy execution remain HOLD.
-"""
+"""Native OpenEvolve adapter — engine-specific worker over shared discovery lifecycle."""
 from __future__ import annotations
 
-import json
-import re
-import shutil
-import tempfile
+import importlib.util
+import os
 import subprocess
 import sys
-import threading
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from evostrategy.studio.paths import ROOT
 from evostrategy.studio import discovery_evidence as evidence
-from evostrategy.studio.discovery_contracts import CONDITION_EVOLUTIONARY
+from evostrategy.studio import discovery_lifecycle as life
+from evostrategy.studio.discovery_contracts import (
+    BENCHMARK_SCALAR,
+    BENCHMARK_SORTING,
+    CONDITION_EVOLUTIONARY,
+    PREFIX_SCALAR_OE,
+    PREFIX_SORT_OE,
+)
+from evostrategy.studio.paths import ROOT
 
 BENCH = ROOT / "experiments" / "openevolve_scalar_representation"
-INITIAL = BENCH / "initial_program.py"
-EVALUATOR = BENCH / "evaluator.py"
-CONFIG = BENCH / "config.yaml"
-ARTIFACT_ROOT = ROOT / "artifacts" / "studio"
-RUN_NAME = re.compile(r"^scalar-oe-[A-Za-z0-9_-]+$")
-DEFAULT_MODEL = "qwen2.5-coder:7b"
-MAX_ITERATIONS = 10
 SORT_BENCH = ROOT / "experiments" / "openevolve_sorting_network"
-SORT_RUN_NAME = re.compile(r"^sort-oe-[A-Za-z0-9_-]+$")
-BENCHMARKS = {"scalar": (BENCH, "scalar-oe-", MAX_ITERATIONS),
-              "sorting": (SORT_BENCH, "sort-oe-", 40)}
+DEFAULT_MODEL = life.DEFAULT_MODEL
+MAX_ITERATIONS = 10
+BENCHMARKS = {
+    "scalar": (BENCH, PREFIX_SCALAR_OE, MAX_ITERATIONS),
+    "sorting": (SORT_BENCH, PREFIX_SORT_OE, 40),
+}
 
-
-def _benchmark_for(name: str) -> str | None:
-    if RUN_NAME.fullmatch(name):
-        return "scalar"
-    if SORT_RUN_NAME.fullmatch(name):
-        return "sorting"
-    return None
-
-
-@dataclass
-class ScalarOeJob:
-    run_id: str
-    status: str = "queued"
-    started_at: str | None = None
-    finished_at: str | None = None
-    output_dir: str | None = None
-    iterations: int = 5
-    model: str = DEFAULT_MODEL
-    error: str | None = None
-    metrics: dict[str, Any] = field(default_factory=dict)
-    best_source: str | None = None
-    independent_review: dict[str, Any] | None = None
-    log_tail: str = ""
-    kind: str = "scalar_expression_openevolve"
-    benchmark: str = "scalar"
-
-
-_jobs: dict[str, ScalarOeJob] = {}
-_lock = threading.Lock()
-_launch_lock = threading.Lock()
+# Shared lifecycle job table (tests may clear this dict).
+_lock = life.jobs_lock()
+_jobs = life._jobs
 
 
 def _sys_executable() -> str:
@@ -76,271 +45,77 @@ def _openevolve_cmd() -> list[str]:
 
 
 def _oe_env() -> dict[str, str]:
-    import os
-
     env = dict(os.environ)
     env.setdefault("OPENAI_API_KEY", "ollama")
     return env
 
 
-def _run_dirs(benchmark: str = "scalar") -> list[Path]:
-    if not ARTIFACT_ROOT.is_dir():
-        return []
-    return sorted(
-        (p for p in ARTIFACT_ROOT.iterdir() if p.is_dir() and _benchmark_for(p.name) == benchmark),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )
-
-
-def _read_best(out: Path, *, strict: bool = False) -> tuple[dict[str, Any], str | None]:
-    """A live native checkpoint may be temporarily incomplete while being written."""
-    try:
-        info_path = out / "best" / "best_program_info.json"
-        src_path = out / "best" / "best_program.py"
-        if not info_path.is_file() or not src_path.is_file():
-            return {}, None
-        raw = evidence.read_json(info_path)
-        if not isinstance(raw, dict):
-            raise ValueError("invalid best program metadata")
-        metrics = evidence.metrics_only(raw.get("metrics") or raw)
-        metrics.update(program_id=raw.get("id") if isinstance(raw.get("id"), str) else None,
-                       iteration=raw.get("iteration") if type(raw.get("iteration")) is int else None)
-        with src_path.open("rb") as f:
-            payload = f.read(8193)
-        if len(payload) > 8192:
-            raise ValueError("best source exceeds byte limit")
-        return metrics, payload.decode("utf-8")
-    except (OSError, ValueError, TypeError):
-        if strict:
-            raise
-        return {}, None
-
-
-def _independent_review(out: Path, evaluator: Path = EVALUATOR) -> dict[str, Any] | None:
+def _independent_review(out: Path, evaluator: Path) -> dict[str, Any] | None:
     src = out / "best" / "best_program.py"
     if not src.is_file():
         return None
-    # Import evaluator as data path — same module Studio tests use.
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "studio_scalar_oe_evaluator", evaluator
-    )
+    spec = importlib.util.spec_from_file_location("studio_scalar_oe_evaluator", evaluator)
     if spec is None or spec.loader is None:
         return {"status": "evaluator_unavailable"}
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     review = mod.review(str(src))
     result: dict[str, Any] = {"status": "reviewed", **review}
-    # Sorting: add independently implemented verification (separate code path).
     if out.name.startswith("sort-oe-"):
         try:
             indep = evidence.load_independent_sorting_verify().verify_file(src)
             result["independent_implementation"] = indep
-            if indep.get("exhaustive_binary_passed") != review.get("exhaustive_binary_passed"):
-                result["independent_agreement"] = "mismatch"
-            else:
-                result["independent_agreement"] = "matched"
+            result["independent_agreement"] = (
+                "matched"
+                if indep.get("exhaustive_binary_passed") == review.get("exhaustive_binary_passed")
+                else "mismatch"
+            )
         except (OSError, ValueError, TypeError) as exc:
-            result["independent_implementation"] = {
-                "status": "failed",
-                "error": str(exc),
-            }
+            result["independent_implementation"] = {"status": "failed", "error": str(exc)}
             result["independent_agreement"] = "unavailable"
     return result
 
 
-def _seal_completed_run(
-    job: ScalarOeJob, out: Path, terminal: str, returncode: int | None
-) -> dict[str, Any] | None:
-    """Finalize terminal manifest, then seal inventory. Manifest is not rewritten after seal."""
-    try:
-        return evidence.publish_terminal_evidence(
-            out,
-            benchmark=job.benchmark,
-            terminal=terminal,
-            finished_at=job.finished_at,
-            error=job.error,
-            returncode=returncode,
-            post_run_review=job.independent_review,
-            best_source=job.best_source,
-            metrics=job.metrics,
-            model=job.model,
-            iterations=job.iterations,
-            started_at=job.started_at,
-            model_digest=evidence.probe_model_digest(job.model),
-            evaluator_path=BENCHMARKS[job.benchmark][0] / "evaluator.py",
-        )
-    except FileExistsError:
-        return evidence.load_sealed_record(out)
-    except Exception as exc:  # noqa: BLE001
-        job.error = (job.error or "") + f"; seal_failed:{exc}"
-        return None
-
-
 def summarize_run(path: Path) -> dict[str, Any]:
-    benchmark = _benchmark_for(path.name) or "scalar"
-    bench = BENCHMARKS[benchmark][0]
-    evaluator = bench / "evaluator.py"
-    manifest_path = path / "studio_manifest.json"
-    manifest = None
-    if manifest_path.is_file():
-        try:
-            manifest = evidence.read_json(manifest_path)
-        except (OSError, ValueError):
-            manifest = None
-    metrics, source = _read_best(path)
-    on_disk_complete = (path / "best" / "best_program.py").is_file()
-    status = ("complete" if on_disk_complete else "incomplete") if benchmark == "scalar" else "incomplete"
-    if isinstance(manifest, dict):
-        status = manifest.get("status", "incomplete")
-        if status in ("running", "queued"):
-            status = "interrupted"
-    with _lock:
-        live = _jobs.get(path.name)
-    if live is not None:
-        status = live.status
-        metrics = live.metrics or metrics
-        source = live.best_source or source
-        error = live.error
-        independent = live.independent_review
-        log_tail = live.log_tail
-        iterations = live.iterations
-        model = live.model
-    else:
-        error = manifest.get("error") if isinstance(manifest, dict) else None
-        independent = manifest.get("post_run_review") if isinstance(manifest, dict) else None
-        log_tail = ""
-        log = path / "studio_run.log"
-        if log.is_file():
-            log_tail = log.read_text(encoding="utf-8")[-4000:]
-        iterations = manifest.get("iterations") if isinstance(manifest, dict) else None
-        model = manifest.get("model") if isinstance(manifest, dict) else None
-        if independent is None and status == "complete" and not manifest:
-            try:
-                independent = _independent_review(path, evaluator)
-            except Exception as exc:  # noqa: BLE001
-                independent = {"status": "review_failed", "error": str(exc)}
-    return {
-        "run_id": path.name,
-        "kind": "scalar_expression_openevolve" if benchmark == "scalar" else "sorting_network_openevolve",
-        "benchmark_id": benchmark,
-        "condition": CONDITION_EVOLUTIONARY,
-        "evolutionary_search": True,
-        "status": status,
-        "completion_basis": "terminal_manifest_or_live_job" if isinstance(manifest, dict) or live else "legacy_best_pointer_unverified",
-        "output_dir": str(path),
-        "metrics": metrics,
-        "best_source": source,
-        "independent_review": independent,
-        "error": error,
-        "log_tail": log_tail[-4000:] if log_tail else "",
-        "iterations": iterations,
-        "model": model,
-        "benchmark": str(bench.relative_to(ROOT)),
-        "arbitrary_python_execution": False,
-        "general_math_discover_hold": True,
-        "note": (
-            "Standalone bounded computational discovery. Candidate source is interpreted as data."
-        ),
-    }
+    return life.summarize_path(path)
 
 
 def inventory(benchmark: str = "scalar") -> dict[str, Any]:
     if benchmark not in BENCHMARKS:
         raise ValueError("unsupported benchmark")
-    items = [summarize_run(p) for p in _run_dirs(benchmark)]
-    with _lock:
-        active = any(job.status in ("queued", "running") for job in _jobs.values())
-    bench = BENCHMARKS[benchmark][0]
-    import importlib.util
-    return {
-        "kind": "scalar_expression_openevolve_inventory" if benchmark == "scalar" else "sorting_network_openevolve_inventory",
-        "items": items,
-        "active_job": active,
-        "benchmark": str(bench.relative_to(ROOT)),
-        "cli_available": (ROOT / ".venv" / "bin" / "openevolve-run").is_file()
-        or importlib.util.find_spec("openevolve") is not None,
-        "general_math_discover": "HOLD",
-        "authority": "allowed_bounded_scalar_expression" if benchmark == "scalar" else "allowed_bounded_sorting_network",
-    }
+    return life.inventory(benchmark=benchmark, condition=CONDITION_EVOLUTIONARY)
 
 
 def get_run(run_id: str) -> dict[str, Any] | None:
-    benchmark = _benchmark_for(run_id)
-    if benchmark is None:
+    matched = life.match_run(run_id)
+    if matched is None or matched[1] != CONDITION_EVOLUTIONARY:
         return None
-    path = ARTIFACT_ROOT / run_id
-    if not path.is_dir() or path.is_symlink():
-        return None
-    summary = summarize_run(path)
-    try:
-        summary["discovery"] = evidence.detail(path, benchmark, BENCHMARKS[benchmark][0] / "evaluator.py",
-                                                summary["status"], summary["metrics"], summary["best_source"])
-    except (OSError, ValueError, TypeError) as exc:
-        summary["discovery_error"] = str(exc)
-    return summary
+    return life.get_run(run_id)
+
 
 def start_run(*, iterations: int = 5, model: str = DEFAULT_MODEL, benchmark: str = "scalar") -> dict[str, Any]:
     if benchmark not in BENCHMARKS:
         raise ValueError("unsupported benchmark")
-    bench, prefix, limit = BENCHMARKS[benchmark]
+    _bench, prefix, limit = BENCHMARKS[benchmark]
     if type(iterations) is not int or not 1 <= iterations <= limit:
         raise ValueError(f"iterations must be 1..{limit}")
-    if not isinstance(model, str) or not re.fullmatch(r"[A-Za-z0-9._:/-]{1,128}", model):
-        raise ValueError("invalid model name")
-    if not all((bench / name).is_file() for name in ("initial_program.py", "evaluator.py", "config.yaml")):
-        raise FileNotFoundError("OpenEvolve benchmark files missing")
-
-    with _launch_lock:
-        with _lock:
-            if any(job.status in ("queued", "running") for job in _jobs.values()):
-                raise ValueError("another native discovery job is active")
-        from evostrategy.studio import comparative_llm_sample as llm
-
-        with llm._lock:
-            if any(job.status in ("queued", "running") for job in llm._jobs.values()):
-                raise ValueError("another comparative sampling job is active")
-        ARTIFACT_ROOT.mkdir(parents=True, exist_ok=True)
-        out = Path(tempfile.mkdtemp(prefix=prefix, dir=str(ARTIFACT_ROOT)))
-        run_id = out.name
-        inputs = out / "inputs"
-        inputs.mkdir()
-        for name in ("initial_program.py", "evaluator.py", "config.yaml"):
-            shutil.copyfile(bench / name, inputs / name)
-        job = ScalarOeJob(
-            run_id=run_id, status="running",
-            started_at=datetime.now(timezone.utc).isoformat(),
-            output_dir=str(out), iterations=iterations, model=model,
-            benchmark=benchmark,
-            kind="scalar_expression_openevolve" if benchmark == "scalar" else "sorting_network_openevolve",
-        )
-        manifest = {"schema": 1, "run_id": run_id, "benchmark_id": benchmark,
-                    "model": model, "iterations": iterations, "status": "running",
-                    "started_at": job.started_at,
-                    "initial_sha256": evidence.file_sha(inputs / "initial_program.py"),
-                    "evaluator_sha256": evidence.file_sha(inputs / "evaluator.py"),
-                    "config_sha256": evidence.file_sha(inputs / "config.yaml")}
-        evidence.atomic_json(out / "studio_manifest.json", manifest)
-        with _lock:
-            _jobs[run_id] = job
-        thread = threading.Thread(target=_run_job, args=(job, out, iterations, job.model),
-                                  daemon=True, name=f"native-oe-{run_id}")
-        try:
-            thread.start()
-        except RuntimeError as exc:
-            job.error = str(exc)
-            manifest.update(status="failed", error=job.error)
-            evidence.atomic_json(out / "studio_manifest.json", manifest)
-            job.status = "failed"
-            raise
-    return get_run(run_id) or summarize_run(out)
+    out, job = life.prepare_run_directory(
+        prefix=prefix,
+        benchmark=benchmark,
+        condition=CONDITION_EVOLUTIONARY,
+        model=model,
+        budget=iterations,
+        budget_key="iterations",
+    )
+    life.start_worker(job, out, _oe_worker)
+    return get_run(job.run_id) or life.summarize_path(out)
 
 
-def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
+def _oe_worker(job: life.DiscoveryJob, out: Path) -> None:
     inputs = out / "inputs"
     trusted_evaluator = BENCHMARKS[job.benchmark][0] / "evaluator.py"
+    iterations = job.budget
+    model = job.model
     cmd = _openevolve_cmd() + [
         str(inputs / "initial_program.py"),
         str(inputs / "evaluator.py"),
@@ -363,11 +138,15 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
     manifest_path = out / "studio_manifest.json"
     try:
         manifest = evidence.read_json(manifest_path)
-        for name, key in (("initial_program.py", "initial_sha256"), ("evaluator.py", "evaluator_sha256"), ("config.yaml", "config_sha256")):
+        for name, key in (
+            ("initial_program.py", "initial_sha256"),
+            ("evaluator.py", "evaluator_sha256"),
+            ("config.yaml", "config_sha256"),
+        ):
             if evidence.file_sha(inputs / name) != manifest[key]:
                 raise ValueError("launch input hash mismatch: " + name)
         env = _oe_env()
-        if job.benchmark == "sorting":
+        if job.benchmark == BENCHMARK_SORTING:
             env["EVOSTRATEGY_EVAL_LEDGER"] = str(out / "evaluation_attempts.jsonl")
         else:
             env.pop("EVOSTRATEGY_EVAL_LEDGER", None)
@@ -386,7 +165,7 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
             )
         job.log_tail = log_path.read_text(encoding="utf-8")[-8000:]
         returncode = proc.returncode
-        metrics, source = _read_best(out, strict=proc.returncode == 0)
+        metrics, source = life.read_best(out, strict=proc.returncode == 0)
         job.metrics = metrics
         job.best_source = source
         if proc.returncode != 0:
@@ -400,10 +179,7 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
                     raise ValueError("current trusted evaluator differs from launch input")
                 job.independent_review = _independent_review(out, trusted_evaluator)
             except Exception as exc:  # noqa: BLE001
-                job.independent_review = {
-                    "status": "review_failed",
-                    "error": str(exc),
-                }
+                job.independent_review = {"status": "review_failed", "error": str(exc)}
     except Exception as exc:  # noqa: BLE001
         terminal = "failed"
         job.error = str(exc)
@@ -412,56 +188,43 @@ def _run_job(job: ScalarOeJob, out: Path, iterations: int, model: str) -> None:
         except OSError:
             pass
     finally:
-        job.finished_at = datetime.now(timezone.utc).isoformat()
-        try:
-            # publish_terminal_evidence finalizes the inventored manifest before sealing
-            # and must not rewrite studio_manifest.json afterward (no seal-hash cycle).
-            sealed = _seal_completed_run(job, out, terminal, returncode)
-            if sealed is None and terminal == "complete":
-                terminal = "failed"
-                if not job.error:
-                    job.error = "terminal evidence seal failed"
-            elif sealed is None:
-                # Still record a failed/incomplete terminal manifest without a seal pointer.
-                try:
-                    evidence.finalize_terminal_manifest(
-                        out,
-                        terminal=terminal,
-                        finished_at=job.finished_at,
-                        error=job.error,
-                        returncode=returncode,
-                        post_run_review=job.independent_review,
-                        best_source_sha256=evidence.sha(job.best_source) if job.best_source else None,
-                        dispositions=evidence.assess_dispositions(
-                            benchmark=job.benchmark,
-                            execution_status=terminal,
-                            best_source=job.best_source,
-                            recorded_metrics=job.metrics or {},
-                            evaluator_review=job.independent_review
-                            if isinstance(job.independent_review, dict)
-                            else None,
-                            attempt_count=sum(
-                                1
-                                for _ in (out / "evaluation_attempts.jsonl").open(encoding="utf-8")
-                                if _.strip()
-                            )
-                            if (out / "evaluation_attempts.jsonl").is_file()
-                            else 0,
-                            seed_source=(out / "inputs" / "initial_program.py").read_text(
-                                encoding="utf-8"
-                            )
-                            if (out / "inputs" / "initial_program.py").is_file()
-                            else None,
-                            attempt_ledger_present=(out / "evaluation_attempts.jsonl").is_file(),
-                            evaluator_matches_manifest=None,
-                            seal_valid=False,
-                            inventory_ok=False,
-                        ),
-                    )
-                except (OSError, ValueError, TypeError):
-                    pass
-        except (OSError, ValueError, TypeError) as exc:
+        sealed = life.publish_terminal(job, out, terminal=terminal, returncode=returncode)
+        if sealed is None and terminal == "complete":
             terminal = "failed"
-            job.error = "terminal evidence could not be recorded: " + str(exc)
-        finally:
-            job.status = terminal
+            if not job.error:
+                job.error = "terminal evidence seal failed"
+        elif sealed is None:
+            try:
+                evidence.finalize_terminal_manifest(
+                    out,
+                    terminal=terminal,
+                    finished_at=job.finished_at,
+                    error=job.error,
+                    returncode=returncode,
+                    post_run_review=job.independent_review,
+                    best_source_sha256=evidence.sha(job.best_source) if job.best_source else None,
+                    dispositions=evidence.assess_dispositions(
+                        benchmark=job.benchmark,
+                        execution_status=terminal,
+                        best_source=job.best_source,
+                        recorded_metrics=job.metrics or {},
+                        evaluator_review=job.independent_review
+                        if isinstance(job.independent_review, dict)
+                        else None,
+                        attempt_count=sum(
+                            1
+                            for _ in (out / "evaluation_attempts.jsonl").open(encoding="utf-8")
+                            if _.strip()
+                        )
+                        if (out / "evaluation_attempts.jsonl").is_file()
+                        else 0,
+                        seed_source=(out / "inputs" / "initial_program.py").read_text(encoding="utf-8")
+                        if (out / "inputs" / "initial_program.py").is_file()
+                        else None,
+                        seal_valid=False,
+                        inventory_ok=False,
+                    ),
+                )
+            except (OSError, ValueError, TypeError):
+                pass
+        job.status = terminal

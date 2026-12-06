@@ -1,12 +1,23 @@
 import {useEffect,useState} from "react";
+import {useWorkbench} from "../store/workbenchStore";
+import {
+  CONDITION_EVOLUTIONARY,
+  CONDITION_LABELS,
+  EXPERIMENT_SCALAR,
+  EXPERIMENT_SORTING,
+  historyLabel,
+  type DiscoveryCondition,
+  type RunnableCondition,
+} from "./discoveryContracts";
 import type {PerspectiveId} from "./types";
 
 type Benchmark = "sorting" | "scalar";
-type Condition = "evolutionary" | "llm_sample";
+type Condition = RunnableCondition;
 type Metrics = Record<string,number>;
 type Observation = {input:number[];expected:number[];output:number[];held_out?:boolean;inspection_partition?:boolean};
 type Candidate = {
   candidate_id:string;native_id?:string;attempt?:number;parent_id?:string|null;
+  content_id?:string;evaluation_id?:string;lineage_kind?:string;
   metric_check?:string;parent_unavailable?:boolean;source:string;source_sha256:string;metrics:Metrics;
   iteration?:number|null;generation?:number|null;error?:string|null;checkpoints?:string[];
   matching_native_ids?:string[];inspection_error?:string;
@@ -44,7 +55,13 @@ type Run = RunSummary & {discovery_error?:string;discovery?:{
     reference_id?:string;comparators?:number;construction?:string;evolutionary_discovery?:boolean;
     source_sha256?:string;verification?:Record<string,unknown>;
   }|null;
+  lineage_kind?:string;
 }};
+type ComparisonPackage = {
+  conditions?:Record<string,{label?:string;comparators?:number;run_id?:string;status?:string;metrics?:Metrics;evolutionary_search?:boolean}>;
+  scientific_assessment?:{evolutionary_advantage_claimed?:boolean;note?:string};
+  export_path?:string;
+};
 const endpoint="/api/representation/openevolve";
 const isActive=(s:string)=>s==="running"||s==="queued";
 const fmt=(n:number|boolean|undefined|null)=>typeof n==="number"?Number(n.toPrecision(5)).toString():typeof n==="boolean"?String(n):"—";
@@ -80,7 +97,7 @@ function Network({candidate,observation}:{candidate:Candidate;observation:Observ
   </div>;
 }
 
-function History({records,selected,onSelect,ledger}:{records:Candidate[];selected:string;onSelect:(id:string)=>void;ledger:boolean}){
+function History({records,selected,onSelect,ledger,title}:{records:Candidate[];selected:string;onSelect:(id:string)=>void;ledger:boolean;title:string}){
   const ordered=ledger?records:records.filter(c=>typeof c.iteration==="number").sort((a,b)=>(a.iteration??0)-(b.iteration??0));
   const scored=ordered.filter(c=>typeof c.metrics.combined_score==="number");
   const xval=(c:Candidate)=>ledger?c.attempt??0:c.iteration??0;
@@ -89,7 +106,7 @@ function History({records,selected,onSelect,ledger}:{records:Candidate[];selecte
   const x=(c:Candidate)=>36+((xval(c)-minX)/Math.max(1,maxX-minX))*570;
   const y=(c:Candidate)=>125-c.metrics.combined_score/maxY*105;
   return <section className="validation-card" data-testid="discovery-history">
-    <h3>Evolution history</h3>
+    <h3>{title}</h3>
     <p className="hint">{ledger?"Recorded evaluator invocations, including failures.":"Native checkpoint iterations only; omitted attempts are unknown."} Select a record to inspect its computation.</p>
     {scored.length>0?<svg viewBox="0 0 640 155" width="100%" role="img" aria-label="Recorded candidate fitness">
       <path d="M36 16 V125 H615" fill="none" stroke="currentColor" opacity=".45"/>
@@ -142,22 +159,28 @@ function DispositionPanel({detail}:{detail:NonNullable<Run["discovery"]>}){
 }
 
 export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
-  const [benchmark,setBenchmark]=useState<Benchmark>("sorting");
-  const [condition,setCondition]=useState<Condition>("evolutionary");
+  const discoverySelection=useWorkbench(s=>s.discoverySelection);
+  const setDiscoverySelection=useWorkbench(s=>s.setDiscoverySelection);
+  const revalidateDiscoverySelection=useWorkbench(s=>s.revalidateDiscoverySelection);
+  const benchmark=(discoverySelection.benchmark_id??"sorting") as Benchmark;
+  const condition=((benchmark==="sorting"?discoverySelection.condition:CONDITION_EVOLUTIONARY)??CONDITION_EVOLUTIONARY) as Condition;
+  const runId=discoverySelection.run_id??"";
+  const candidateId=discoverySelection.candidate_id??"";
+  const sample=discoverySelection.observation_index??0;
   const [runs,setRuns]=useState<RunSummary[]>([]);
-  const [runId,setRunId]=useState("");
   const [run,setRun]=useState<Run|null>(null);
-  const [candidateId,setCandidateId]=useState("");
-  const [sample,setSample]=useState(0);
-  const [iterations,setIterations]=useState(20);
+  const [iterations,setIterations]=useState(condition==="llm_sample"?3:20);
   const [model,setModel]=useState("qwen2.5-coder:7b");
   const [starting,setStarting]=useState(false);
   const [cli,setCli]=useState<boolean|null>(null);
   const [globalActive,setGlobalActive]=useState(false);
   const [refresh,setRefresh]=useState(0);
   const [error,setError]=useState("");
+  const [comparison,setComparison]=useState<ComparisonPackage|null>(null);
   const maxIterations=benchmark==="sorting"?40:10;
-  const effectiveCondition=benchmark==="sorting"?condition:"evolutionary";
+  const effectiveCondition=benchmark==="sorting"?condition:CONDITION_EVOLUTIONARY;
+
+  useEffect(()=>{void revalidateDiscoverySelection();},[revalidateDiscoverySelection]);
 
   useEffect(()=>{
     const controller=new AbortController();
@@ -166,10 +189,18 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
       .then(body=>{
         if(controller.signal.aborted)return;
         setRuns(body.items);setCli(body.cli_available);setGlobalActive(body.active_job??false);
-        setRunId(previous=>previous||body.items[0]?.run_id||"");
+        if(!runId&&body.items[0]?.run_id){
+          setDiscoverySelection({run_id:body.items[0].run_id,candidate_id:null,evaluation_id:null,evidence_seal_id:null});
+        }
       }).catch(e=>{if(!controller.signal.aborted)setError(String(e))});
     return ()=>controller.abort();
-  },[benchmark,effectiveCondition,refresh]);
+  },[benchmark,effectiveCondition,refresh,runId,setDiscoverySelection]);
+
+  useEffect(()=>{
+    void read<{latest:ComparisonPackage|null}>("/api/discovery/comparison")
+      .then(body=>setComparison(body.latest))
+      .catch(()=>setComparison(null));
+  },[refresh]);
 
   useEffect(()=>{
     if(!runId)return;
@@ -182,25 +213,38 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         if(data.run_id!==runId||data.benchmark_id!==benchmark)throw Error("Run identity mismatch");
         setRun(data);setError("");
         setRuns(previous=>[data,...previous.filter(r=>r.run_id!==data.run_id)]);
+        if(data.discovery?.seal_identity){
+          setDiscoverySelection({evidence_seal_id:data.discovery.seal_identity});
+        }
         if(isActive(data.status))timer=window.setTimeout(()=>void poll(),1500);
         else setGlobalActive(false);
       }catch(e){if(!controller.signal.aborted){setError(String(e));timer=window.setTimeout(()=>void poll(),3000)}}
     }
     void poll();
     return ()=>{controller.abort();if(timer!==undefined)window.clearTimeout(timer)};
-  },[runId,benchmark,refresh]);
+  },[runId,benchmark,refresh,setDiscoverySelection]);
 
   function chooseRun(id:string){
-    setRun(null);setRunId(id);setCandidateId("");setSample(0);setError("");
+    setRun(null);setError("");
+    setDiscoverySelection({run_id:id||null,candidate_id:null,evaluation_id:null,observation_index:0,evidence_seal_id:null});
   }
   function chooseBenchmark(b:Benchmark){
-    chooseRun("");setRuns([]);setCli(null);setBenchmark(b);setIterations(b==="sorting"?20:5);
-    if(b!=="sorting")setCondition("evolutionary");
+    chooseRun("");setRuns([]);setCli(null);setIterations(b==="sorting"?20:5);
+    setDiscoverySelection({
+      benchmark_id:b,
+      experiment_id:b==="sorting"?EXPERIMENT_SORTING:EXPERIMENT_SCALAR,
+      condition:CONDITION_EVOLUTIONARY,
+      run_id:null,candidate_id:null,evaluation_id:null,observation_index:0,evidence_seal_id:null,
+    });
   }
   function chooseCondition(c:Condition){
-    chooseRun("");setRuns([]);setCondition(c);setIterations(c==="llm_sample"?3:20);
+    chooseRun("");setRuns([]);setIterations(c==="llm_sample"?3:20);
+    setDiscoverySelection({condition:c as DiscoveryCondition,run_id:null,candidate_id:null,evaluation_id:null,observation_index:0,evidence_seal_id:null});
   }
-  function chooseCandidate(id:string){setCandidateId(id);setSample(0)}
+  function chooseCandidate(id:string){
+    const rec=[...(run?.discovery?.candidates??[]),...(run?.discovery?.attempts??[])].find(c=>c.candidate_id===id);
+    setDiscoverySelection({candidate_id:id,evaluation_id:rec?.evaluation_id??null,observation_index:0});
+  }
 
   async function start(){
     setStarting(true);setError("");
@@ -245,14 +289,14 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         </select></label>
         {benchmark==="sorting"&&<label>Condition <select data-testid="discovery-condition" value={condition} disabled={starting}
           onChange={e=>chooseCondition(e.target.value as Condition)}>
-          <option value="evolutionary">Evolutionary (OpenEvolve)</option>
-          <option value="llm_sample">Independent LLM sampling</option>
+          <option value="evolutionary">{CONDITION_LABELS.evolutionary}</option>
+          <option value="llm_sample">{CONDITION_LABELS.llm_sample}</option>
         </select></label>}
         <label>Ollama model <input value={model} disabled={busy} onChange={e=>setModel(e.target.value)}/></label>
         <label>{effectiveCondition==="llm_sample"?"Samples":"Iterations"} <input type="number" min={1} max={effectiveCondition==="llm_sample"?8:maxIterations} step={1} value={iterations} disabled={busy}
           onChange={e=>setIterations(Math.max(1,Math.min(effectiveCondition==="llm_sample"?8:maxIterations,Math.trunc(Number(e.target.value)||1))))}/></label>
         <button type="button" data-testid="discovery-start" disabled={busy||cli!==true||!model.trim()} onClick={()=>void start()}>
-          {starting?"Launching…":effectiveCondition==="llm_sample"?"Run LLM sample":"Run OpenEvolve"}
+          {starting?"Launching…":effectiveCondition==="llm_sample"?"Run independent sample":"Run native OpenEvolve"}
         </button>
         <button type="button" className="secondary" data-testid="discovery-refresh" onClick={()=>setRefresh(n=>n+1)}>Refresh archive</button>
         <label>Run <select data-testid="discovery-run-select" value={runId} onChange={e=>chooseRun(e.target.value)} disabled={starting}>
@@ -265,13 +309,25 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
     {cli===false&&<p role="status">Native OpenEvolve is not available in the server environment.</p>}
     {globalActive&&!isActive(active?.status??"")&&<p role="status">A native job is active. Select its benchmark and run, or refresh the archive.</p>}
     {error&&<p role="alert" className="error-banner">{error}</p>}
-    {active&&<p className="mono" data-testid="discovery-status">{active.status} · {active.model??"model unrecorded"} · {active.iterations??"budget unrecorded"} iterations {active.error??""}</p>}
+    {active&&<p className="mono" data-testid="discovery-status">{active.status} · {CONDITION_LABELS[effectiveCondition]} · {active.model??"model unrecorded"} · {active.iterations??active.samples??"budget unrecorded"} {effectiveCondition==="llm_sample"?"samples":"iterations"} {active.error??""}</p>}
     {active?.discovery_error&&<p role="alert">{active.discovery_error}</p>}
+    {benchmark==="sorting"&&comparison&&<section className="validation-card" data-testid="discovery-comparison">
+      <h3>Comparative conditions</h3>
+      <p className="hint">{comparison.scientific_assessment?.note??"Conditions share the same experiment context. Unsuccessful outcomes remain visible."}</p>
+      <dl className="unified-readout">
+        {Object.entries(comparison.conditions??{}).map(([key,value])=>
+          <div className="observation-field" key={key}>
+            <dt>{value.label??CONDITION_LABELS[key as DiscoveryCondition]??key}</dt>
+            <dd>{value.comparators!=null?`${value.comparators} comparators`:value.status??"—"}{value.run_id?` · ${value.run_id}`:""}</dd>
+          </div>)}
+      </dl>
+      <p className="hint">Evolutionary advantage claimed: {String(comparison.scientific_assessment?.evolutionary_advantage_claimed??false)}</p>
+    </section>}
     <div className="unified-experiment-grid">
       <section className="lab-world" data-testid="discovery-world">
         <h3>Candidate computation</h3>
         {candidate?<><p className="mono" data-testid="discovery-candidate-id">{candidate.candidate_id}</p>
-          {observations.length>0?<><label>Observation <select data-testid="discovery-observation" value={sample} onChange={e=>setSample(Number(e.target.value))}>
+          {observations.length>0?<><label>Observation <select data-testid="discovery-observation" value={sample} onChange={e=>setDiscoverySelection({observation_index:Number(e.target.value)})}>
             {observations.map((o,i)=><option key={i} value={i}>{o.held_out||o.inspection_partition?"Post-run review":"Inspection sample"} {i+1} · [{o.input.join(", ")}]</option>)}</select></label>
             {observation&&<dl className="unified-readout" data-testid="discovery-observation-readout">
               <div className="observation-field"><dt>Input</dt><dd>{observation.input.join(", ")}</dd></div>
@@ -280,14 +336,15 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
             </dl>}
             <Network candidate={candidate} observation={observation}/>
             <p className="hint">Recomputed by the trusted benchmark evaluator matching the run manifest. Exhaustive fitness is independent of these sample views.</p></>:<p className="hint">No verified computation replay for this record. {candidate.inspection_error??candidate.error??""}</p>}
-          <History records={attempts.length?attempts:native} selected={selected} onSelect={chooseCandidate} ledger={attempts.length>0}/>
+          <History records={attempts.length?attempts:native} selected={selected} onSelect={chooseCandidate} ledger={attempts.length>0}
+            title={historyLabel(detail?.lineage_kind==="independent_sample"||effectiveCondition==="llm_sample"?"llm_sample":"evolutionary")}/>
         </>:<p>No candidate evidence yet. Launch a native run or select a recorded experiment.</p>}
       </section>
       <aside className="unified-context-inspector" data-testid="discovery-inspector">
         <h3>{perspective==="world"?"Representation inspector":perspective==="engineering"?"Computational engineering":"Experimental evidence"}</h3>
         {detail&&<DispositionPanel detail={detail}/>}
         {candidate&&<><label>Candidate <select data-testid="discovery-candidate" value={selected} onChange={e=>chooseCandidate(e.target.value)}>
-          <optgroup label="Native programs">{native.map(c=><option key={c.candidate_id} value={c.candidate_id}>{label(c)}{c.candidate_id===detail?.best_candidate_id?" · recorded best":""}</option>)}</optgroup>
+          <optgroup label={effectiveCondition==="llm_sample"?"Independent proposals":"Native programs"}>{native.map(c=><option key={c.candidate_id} value={c.candidate_id}>{label(c)}{c.candidate_id===detail?.best_candidate_id?" · recorded best":""}</option>)}</optgroup>
           <optgroup label="Evaluator invocations">{attempts.map(c=><option key={c.candidate_id} value={c.candidate_id}>{label(c)} · {fmt(c.metrics.combined_score)}{c.error?" · rejected":""}</option>)}</optgroup>
         </select></label>
         <h4>Recorded fitness</h4><MetricTable metrics={candidate.metrics}/>
@@ -296,17 +353,21 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         {candidate.error&&<p role="status">{candidate.error}</p>}
         <h4>Source</h4><pre className="mono" data-testid="discovery-source" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{candidate.source||"Source unavailable"}</pre>
         {perspective==="engineering"&&<section className="validation-card" data-testid="discovery-lineage">
-          <h4>Recorded program ancestry</h4>
-          <p>Native ID: {candidate.native_id??"Not assigned to this evaluator invocation"}</p>
-          <p>Parent: {candidate.parent_id??"Not recorded"} {candidate.parent_unavailable?"(source unavailable)":""}</p>
-          {parent&&<><button type="button" className="secondary" onClick={()=>chooseCandidate(parent.candidate_id)}>Inspect parent</button><h4>Parent source (comparison)</h4><pre className="mono" style={{whiteSpace:"pre-wrap"}}>{parent.source}</pre></>}
-          {candidate.matching_native_ids&&<p>Exact source matches: {candidate.matching_native_ids.join(", ")||"None recorded"}. Matching bytes do not prove ancestry.</p>}
-          <p className="hint">{detail?.lineage_coverage}</p>
+          <h4>{effectiveCondition==="llm_sample"?"Independent proposal record":"Recorded program ancestry"}</h4>
+          <p>Content identity: {candidate.content_id??candidate.source_sha256??"Unavailable"}</p>
+          <p>Evaluation identity: {candidate.evaluation_id??candidate.candidate_id}</p>
+          <p>Native program identity: {candidate.native_id??"Not assigned"}</p>
+          {effectiveCondition==="llm_sample"
+            ?<p className="hint">Independent samples do not fabricate parent relationships or evolutionary history. Identical source bytes share one content identity and keep separate evaluation identities.</p>
+            :<><p>Parent: {candidate.parent_id??"Not recorded"} {candidate.parent_unavailable?"(source unavailable)":""}</p>
+              {parent&&<><button type="button" className="secondary" onClick={()=>chooseCandidate(parent.candidate_id)}>Inspect parent</button><h4>Parent source (comparison)</h4><pre className="mono" style={{whiteSpace:"pre-wrap"}}>{parent.source}</pre></>}
+              {candidate.matching_native_ids&&<p>Exact source matches: {candidate.matching_native_ids.join(", ")||"None recorded"}. Matching bytes do not prove ancestry.</p>}
+              <p className="hint">{detail?.lineage_coverage}</p></>}
         </section>}
         {perspective==="evidence"&&<section className="validation-card" data-testid="discovery-validation">
           <h4>Post-run validation</h4>
           {candidate.inspection?.validation?<MetricTable metrics={candidate.inspection.validation}/>:<p>Unavailable until a completed, evaluator-matched run.</p>}
-          <h4>Recorded source identity</h4><p className="mono" style={{overflowWrap:"anywhere"}}>{candidate.source_sha256}</p>
+          <h4>Recorded source identity</h4><p className="mono" style={{overflowWrap:"anywhere"}}>{candidate.content_id??candidate.source_sha256}</p>
           <p>Evaluator matches manifest: {String(detail?.evaluator_matches_manifest??false)}</p>
           <p>Recorded vs recomputed training metrics: {candidate.metric_check??"unavailable"}</p>
           {candidate.metric_check==="mismatch"&&<p role="alert">Recorded and recomputed metrics disagree; withhold acceptance.</p>}
@@ -316,7 +377,7 @@ export function DiscoveryWorkbench({perspective}:{perspective:PerspectiveId}){
         </section>}
         </>}
         {detail&&<details><summary>Evidence coverage and run provenance</summary>
-          <p>{native.length} native programs · {attempts.length} evaluator invocations. Native archive coverage may be incomplete.</p>
+          <p>{native.length} {effectiveCondition==="llm_sample"?"proposals":"native programs"} · {attempts.length} evaluator invocations. Archive coverage may be incomplete.</p>
           {detail.warnings.map((w,i)=><p key={i} className="hint">{w}</p>)}
           <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{JSON.stringify(detail.manifest,null,2)}</pre>
         </details>}

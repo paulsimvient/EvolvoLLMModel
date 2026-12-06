@@ -96,6 +96,8 @@ app.include_router(collective_router)
 from evostrategy.studio import representation_experiment as representation
 from evostrategy.studio import scalar_openevolve
 from evostrategy.studio import comparative_llm_sample
+from evostrategy.studio import comparative_experiment
+from evostrategy.studio import discovery_contracts
 from evostrategy.studio.discovery_contracts import (
     CONDITION_EVOLUTIONARY,
     CONDITION_LLM_SAMPLE,
@@ -436,6 +438,54 @@ class ScalarOeStartRequest(BaseModel):
     samples: int | None = Field(default=None, ge=1, le=8)
 
 
+class DiscoverySelectionRequest(BaseModel):
+    experiment_id: str | None = None
+    benchmark_id: str | None = None
+    condition: str | None = None
+    run_id: str | None = None
+    candidate_id: str | None = None
+    evaluation_id: str | None = None
+    observation_index: int | None = None
+    evidence_seal_id: str | None = None
+
+
+@app.get("/api/discovery/catalog")
+def discovery_catalog() -> dict[str, Any]:
+    return discovery_contracts.catalog()
+
+
+@app.get("/api/discovery/methodology")
+def discovery_methodology() -> dict[str, Any]:
+    return comparative_experiment.methodology()
+
+
+@app.get("/api/discovery/comparison")
+def discovery_comparison() -> dict[str, Any]:
+    latest = comparative_experiment.latest_comparison()
+    return {"items": [latest] if latest else [], "latest": latest}
+
+
+@app.post("/api/discovery/selection/validate")
+def discovery_selection_validate(body: DiscoverySelectionRequest) -> dict[str, Any]:
+    try:
+        selection = discovery_contracts.validate_selection(body.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    available = True
+    reason = None
+    if selection.get("run_id"):
+        from evostrategy.studio import discovery_lifecycle as life
+
+        if life.get_run(selection["run_id"]) is None:
+            available = False
+            reason = "run_not_found"
+            selection["run_id"] = None
+            selection["candidate_id"] = None
+            selection["evaluation_id"] = None
+            selection["evidence_seal_id"] = None
+    return {"selection": selection, "available": available, "reason": reason}
+
+
 @app.get("/api/representation/openevolve/runs")
 def scalar_oe_runs(benchmark: str = "scalar", condition: str = CONDITION_EVOLUTIONARY) -> dict[str, Any]:
     """Inventory of allowlisted discovery conditions (evolutionary or LLM sample)."""
@@ -453,11 +503,11 @@ def scalar_oe_runs(benchmark: str = "scalar", condition: str = CONDITION_EVOLUTI
 
 @app.get("/api/representation/openevolve/runs/{run_id}")
 def scalar_oe_run(run_id: str) -> dict[str, Any]:
-    data = scalar_openevolve.get_run(run_id)
+    from evostrategy.studio import discovery_lifecycle as life
+
+    data = life.get_run(run_id)
     if data is None:
-        data = comparative_llm_sample.get_run(run_id)
-    if data is None:
-        raise HTTPException(status_code=404, detail="OpenEvolve run not found")
+        raise HTTPException(status_code=404, detail="discovery run not found")
     return data
 
 

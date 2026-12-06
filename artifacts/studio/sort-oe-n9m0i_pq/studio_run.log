@@ -1,0 +1,64 @@
+/Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/.venv/bin/openevolve-run /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/inputs/initial_program.py /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/inputs/evaluator.py --config /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/inputs/config.yaml --output /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq --iterations 1 --primary-model qwen2.5-coder:7b --api-base http://127.0.0.1:11434/v1 --log-level INFO
+2026-12-06 16:33:43,990 - INFO - Logging to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/logs/openevolve_20261206_163343.log
+2026-12-06 16:33:44,000 - INFO - Set random seed to 42 for reproducibility
+2026-12-06 16:33:44,020 - INFO - Initialized OpenAI LLM with model: qwen2.5-coder:7b
+2026-12-06 16:33:44,020 - INFO - Initialized LLM ensemble with models: qwen2.5-coder:7b (weight: 1.00)
+2026-12-06 16:33:44,021 - INFO - Initialized prompt sampler
+2026-12-06 16:33:44,021 - INFO - Set custom templates: system=evaluator_system_message, user=None
+2026-12-06 16:33:44,021 - INFO - Initialized program database with 0 programs
+2026-12-06 16:33:44,023 - INFO - Successfully loaded evaluation function from /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/inputs/evaluator.py
+2026-12-06 16:33:44,023 - INFO - Initialized evaluator with /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/inputs/evaluator.py
+2026-12-06 16:33:44,024 - INFO - Initialized OpenEvolve with /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/inputs/initial_program.py
+2026-12-06 16:33:44,024 - INFO - Adding initial program to database
+2026-12-06 16:33:44,025 - INFO - Evaluated program 1e5f3317-9fc0-4fbb-9397-1a96ffb7df70 in 0.00s: combined_score=1.5625, train_accuracy=1.0000, train_passed=128.0000, train_cases=128.0000, held_out_accuracy=1.0000, held_out_passed=128.0000, held_out_cases=128.0000, exhaustive_binary_passed=256.0000, exhaustive_binary_cases=256.0000, exhaustive_correct=1.0000, comparators=28.0000, valid_network=1.0000
+2026-12-06 16:33:44,025 - INFO - New MAP-Elites cell occupied in island 0: {'complexity': 5, 'diversity': 0}
+2026-12-06 16:33:44,029 - INFO - Initialized process parallel controller with 1 workers
+2026-12-06 16:33:44,029 - INFO - Set max None tasks per child
+2026-12-06 16:33:44,030 - INFO - Started process pool with 1 processes
+2026-12-06 16:33:44,030 - INFO - Using island-based evolution with 2 islands
+2026-12-06 16:33:44,030 - INFO - Island Status:
+2026-12-06 16:33:44,030 - INFO -  * Island 0: 1 programs, best=1.5625, avg=1.5625, diversity=0.00, gen=0 (best: 1e5f3317-9fc0-4fbb-9397-1a96ffb7df70)
+2026-12-06 16:33:44,030 - INFO -    Island 1: 0 programs, best=0.0000, avg=0.0000, diversity=0.00, gen=0
+2026-12-06 16:33:44,030 - INFO - Starting process-based evolution from iteration 1 for 1 iterations (total: 2)
+Using API base: http://127.0.0.1:11434/v1
+Using primary model: qwen2.5-coder:7b
+Applied CLI model overrides - active models:
+  Model 1: qwen2.5-coder:7b (weight: 1.0)
+2026-12-06 16:33:44,032 - INFO - Early stopping disabled
+2026-12-06 16:33:47,201 - INFO - New MAP-Elites cell occupied in island 0: {'complexity': 0, 'diversity': 5}
+2026-12-06 16:33:47,201 - INFO - Iteration 1: Program b18da206-0411-43b8-b079-95cf3cbe821e (parent: 1e5f3317-9fc0-4fbb-9397-1a96ffb7df70) completed in 2.83s | tokens: 1221 (prompt: 1075, completion: 146)
+2026-12-06 16:33:47,201 - INFO - Metrics: combined_score=0.3125, train_accuracy=0.2969, train_passed=38.0000, train_cases=128.0000, held_out_accuracy=0.3281, held_out_passed=42.0000, held_out_cases=128.0000, exhaustive_binary_passed=80.0000, exhaustive_binary_cases=256.0000, exhaustive_correct=0.0000, comparators=16.0000, valid_network=1.0000
+2026-12-06 16:33:47,202 - INFO - Checkpoint interval reached at iteration 1
+2026-12-06 16:33:47,202 - INFO - Island Status:
+2026-12-06 16:33:47,202 - INFO -  * Island 0: 2 programs, best=1.5625, avg=0.9375, diversity=53.20, gen=1 (best: 1e5f3317-9fc0-4fbb-9397-1a96ffb7df70)
+2026-12-06 16:33:47,202 - INFO -    Island 1: 0 programs, best=0.0000, avg=0.0000, diversity=0.00, gen=0
+2026-12-06 16:33:47,204 - INFO - Saved database with 2 programs to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/checkpoints/checkpoint_1
+2026-12-06 16:33:47,205 - INFO - Saved best program at checkpoint 1 with metrics: combined_score=1.5625, train_accuracy=1.0000, train_passed=128.0000, train_cases=128.0000, held_out_accuracy=1.0000, held_out_passed=128.0000, held_out_cases=128.0000, exhaustive_binary_passed=256.0000, exhaustive_binary_cases=256.0000, exhaustive_correct=1.0000, comparators=28.0000, valid_network=1.0000
+2026-12-06 16:33:47,205 - INFO - Saved checkpoint at iteration 1 to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/checkpoints/checkpoint_1
+2026-12-06 16:33:47,205 - INFO - ✅ Evolution completed - Maximum iterations reached
+2026-12-06 16:33:47,205 - INFO - 📊 Total LLM Token Usage (1 calls): total_tokens=1221 (prompt_tokens=1075, completion_tokens=146)
+2026-12-06 16:33:47,206 - INFO - Saved database with 2 programs to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/checkpoints/checkpoint_1
+2026-12-06 16:33:47,206 - INFO - Saved best program at checkpoint 1 with metrics: combined_score=1.5625, train_accuracy=1.0000, train_passed=128.0000, train_cases=128.0000, held_out_accuracy=1.0000, held_out_passed=128.0000, held_out_cases=128.0000, exhaustive_binary_passed=256.0000, exhaustive_binary_cases=256.0000, exhaustive_correct=1.0000, comparators=28.0000, valid_network=1.0000
+2026-12-06 16:33:47,206 - INFO - Saved checkpoint at iteration 1 to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/checkpoints/checkpoint_1
+2026-12-06 16:33:47,209 - INFO - Stopped process pool
+2026-12-06 16:33:47,209 - INFO - Using tracked best program: 1e5f3317-9fc0-4fbb-9397-1a96ffb7df70
+2026-12-06 16:33:47,209 - INFO - Evolution complete. Best program has metrics: combined_score=1.5625, train_accuracy=1.0000, train_passed=128.0000, train_cases=128.0000, held_out_accuracy=1.0000, held_out_passed=128.0000, held_out_cases=128.0000, exhaustive_binary_passed=256.0000, exhaustive_binary_cases=256.0000, exhaustive_correct=1.0000, comparators=28.0000, valid_network=1.0000
+2026-12-06 16:33:47,210 - INFO - Saved best program to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/best/best_program.py with program info to /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/best/best_program_info.json
+
+Evolution complete!
+Best program metrics:
+  combined_score: 1.5625
+  train_accuracy: 1.0000
+  train_passed: 128.0000
+  train_cases: 128.0000
+  held_out_accuracy: 1.0000
+  held_out_passed: 128.0000
+  held_out_cases: 128.0000
+  exhaustive_binary_passed: 256.0000
+  exhaustive_binary_cases: 256.0000
+  exhaustive_correct: 1.0000
+  comparators: 28.0000
+  valid_network: 1.0000
+
+Latest checkpoint saved at: /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/checkpoints/checkpoint_1
+To resume, use: --checkpoint /Users/paulcummings/iCloud Drive (Archive)/Documents/code/EvoStrategy/artifacts/studio/sort-oe-n9m0i_pq/checkpoints/checkpoint_1

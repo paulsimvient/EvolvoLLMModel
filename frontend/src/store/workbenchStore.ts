@@ -5,6 +5,12 @@ import {
   type GeoState,
   type Health,
 } from "../api/client";
+import {
+  EMPTY_DISCOVERY_SELECTION,
+  loadPersistedSelection,
+  persistSelection,
+  type DiscoverySelection,
+} from "../lab/discoveryContracts";
 
 export type Selection =
   | { kind: "none" }
@@ -30,6 +36,7 @@ type WorkbenchState = {
   sessionId: string | null;
   competition: CompetitionResult | null;
   selection: Selection;
+  discoverySelection: DiscoverySelection;
   layers: LayerVisibility;
   seed: number;
   population: number;
@@ -53,6 +60,9 @@ type WorkbenchState = {
   setPlaybackSpeed: (n: number) => void;
   setInspectorTab: (t: string) => void;
   setBottomHeight: (h: number) => void;
+  setDiscoverySelection: (patch: Partial<DiscoverySelection>) => void;
+  replaceDiscoverySelection: (next: DiscoverySelection) => void;
+  revalidateDiscoverySelection: () => Promise<DiscoverySelection>;
   selectParticle: (id: string | null) => Promise<void>;
   selectCompetitionFeature: (
     kind: "measurement" | "prediction",
@@ -129,6 +139,7 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
   sessionId: null,
   competition: null,
   selection: { kind: "none" },
+  discoverySelection: typeof window === "undefined" ? {...EMPTY_DISCOVERY_SELECTION} : loadPersistedSelection(),
   layers: {
     particles: true,
     // Selective trajectory: on by default but MapWorkbench filters to selected tracer.
@@ -166,6 +177,33 @@ export const useWorkbench = create<WorkbenchState>((set, get) => ({
     set({ playbackSpeed: n, pollMs: Math.max(80, Math.round(250 / n)) }),
   setInspectorTab: (t) => set({ inspectorTab: t }),
   setBottomHeight: (h) => set({ bottomHeight: h }),
+
+  setDiscoverySelection: (patch) => {
+    const next = {...get().discoverySelection, ...patch};
+    persistSelection(next);
+    set({discoverySelection: next});
+  },
+  replaceDiscoverySelection: (next) => {
+    persistSelection(next);
+    set({discoverySelection: next});
+  },
+  revalidateDiscoverySelection: async () => {
+    const current = get().discoverySelection;
+    try {
+      const response = await fetch("/api/discovery/selection/validate", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(current),
+      });
+      if (!response.ok) return current;
+      const body = await response.json() as {selection: DiscoverySelection};
+      persistSelection(body.selection);
+      set({discoverySelection: body.selection});
+      return body.selection;
+    } catch {
+      return current;
+    }
+  },
 
   selectCompetitionFeature: (kind, detail) => {
     set({

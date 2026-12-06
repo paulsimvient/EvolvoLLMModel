@@ -16,6 +16,13 @@ from evostrategy.studio.evidence_integrity import (
     provenance,
     read_record,
 )
+from evostrategy.studio.discovery_contracts import (
+    condition_for_run_id,
+    content_id,
+    evaluation_id,
+    lineage_kind_for_condition,
+    native_program_id,
+)
 from evostrategy.studio.paths import ROOT
 
 INDEPENDENT_VERIFY = ROOT / "experiments" / "openevolve_sorting_network" / "independent_verify.py"
@@ -971,6 +978,12 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
             manifest = read_json(manifest_path)
     except (OSError, ValueError, TypeError) as exc:
         warnings.append("Manifest unreadable: " + str(exc))
+    run_condition = None
+    if isinstance(manifest, dict) and isinstance(manifest.get("condition"), str):
+        run_condition = manifest["condition"]
+    else:
+        run_condition = condition_for_run_id(out.name)
+    default_lineage = lineage_kind_for_condition(run_condition)
     pinned = (isinstance(manifest, dict) and manifest.get("run_id") == out.name
               and manifest.get("benchmark_id") == benchmark
               and manifest.get("evaluator_sha256") == file_sha(evaluator))
@@ -987,10 +1000,28 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
             parent = raw.get("parent_id")
             if parent is not None and not isinstance(parent, str):
                 raise ValueError("invalid parent identity")
-            rec = {"candidate_id": "native:" + pid, "native_id": pid, "source": source,
-                   "source_sha256": sha(source), "parent_id": parent,
-                   "iteration": raw.get("iteration_found"), "generation": raw.get("generation"),
-                   "metrics": metrics_only(raw.get("metrics")), "checkpoints": [path.parent.parent.name]}
+            source_digest = sha(source)
+            lineage_kind = raw.get("lineage_kind")
+            if not isinstance(lineage_kind, str):
+                lineage_kind = default_lineage
+            # Independent proposals never inherit evolutionary parent relationships.
+            if lineage_kind != "evolutionary_ancestry":
+                parent = None
+            rec = {
+                "candidate_id": "native:" + pid,
+                "native_id": pid,
+                "native_program_id": native_program_id(pid),
+                "content_id": content_id(source_digest),
+                "evaluation_id": evaluation_id(kind="native", identity=pid),
+                "source": source,
+                "source_sha256": source_digest,
+                "parent_id": parent,
+                "lineage_kind": lineage_kind,
+                "iteration": raw.get("iteration_found"),
+                "generation": raw.get("generation"),
+                "metrics": metrics_only(raw.get("metrics")),
+                "checkpoints": [path.parent.parent.name],
+            }
             old = candidates.get(pid)
             if old:
                 if any(old[k] != rec[k] for k in ("source_sha256", "parent_id", "metrics", "iteration")):
@@ -1014,11 +1045,22 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
                 conflicts.add(best_id)
             else:
                 if not old:
-                    candidates[best_id] = {"candidate_id": "native:" + best_id,
-                        "native_id": best_id, "source": best_source, "source_sha256": sha(best_source),
-                        "parent_id": None, "iteration": best_metrics.get("iteration"),
-                        "metrics": metrics_only(best_metrics), "checkpoints": [],
-                        "parent_unavailable": True}
+                    digest = sha(best_source)
+                    candidates[best_id] = {
+                        "candidate_id": "native:" + best_id,
+                        "native_id": best_id,
+                        "native_program_id": native_program_id(best_id),
+                        "content_id": content_id(digest),
+                        "evaluation_id": evaluation_id(kind="native", identity=best_id),
+                        "source": best_source,
+                        "source_sha256": digest,
+                        "parent_id": None,
+                        "lineage_kind": default_lineage,
+                        "iteration": best_metrics.get("iteration"),
+                        "metrics": metrics_only(best_metrics),
+                        "checkpoints": [],
+                        "parent_unavailable": True,
+                    }
                 best_candidate_id = "native:" + best_id
         elif best_id is None:
             warnings.append("Best source has no recorded native identity")
@@ -1037,10 +1079,24 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
                             raise ValueError("attempt source identity mismatch")
                         linked = [c["native_id"] for c in candidates.values()
                                   if c["source_sha256"] == raw["source_sha256"]]
-                        attempts.append({"candidate_id": "attempt:" + str(idx), "attempt": idx,
-                                         "source": source, "source_sha256": raw["source_sha256"],
-                                         "metrics": metrics_only(raw.get("metrics")), "error": raw.get("error"),
-                                         "matching_native_ids": linked, "parent_id": None})
+                        digest = raw["source_sha256"]
+                        attempts.append({
+                            "candidate_id": "attempt:" + str(idx),
+                            "attempt": idx,
+                            "evaluation_id": evaluation_id(kind="attempt", identity=str(idx)),
+                            "content_id": content_id(digest),
+                            "native_program_id": None,
+                            "source": source,
+                            "source_sha256": digest,
+                            "metrics": metrics_only(raw.get("metrics")),
+                            "error": raw.get("error"),
+                            "matching_native_ids": linked,
+                            "matching_content_ids": [content_id(digest)] if linked or digest else [],
+                            "parent_id": None,
+                            "lineage_kind": raw.get("lineage_kind")
+                            if isinstance(raw.get("lineage_kind"), str)
+                            else default_lineage,
+                        })
                     except (ValueError, TypeError, AttributeError) as exc:
                         warnings.append("Unreadable attempt " + str(idx) + ": " + str(exc))
         except (OSError, UnicodeError) as exc:
@@ -1125,8 +1181,18 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
                     dispositions = assess_dispositions(**disposition_kwargs)
                 break
 
+    # Group evaluations that share computational content identity.
+    by_content: dict[str, list[str]] = {}
+    for rec in list(candidates.values()) + attempts:
+        cid = rec.get("content_id")
+        eid = rec.get("evaluation_id")
+        if isinstance(cid, str) and isinstance(eid, str):
+            by_content.setdefault(cid, []).append(eid)
+
     return {
         "benchmark_id": benchmark,
+        "condition": run_condition,
+        "lineage_kind": default_lineage,
         "manifest": manifest,
         "evaluator_matches_manifest": pinned,
         "candidates": list(candidates.values()),
@@ -1135,12 +1201,17 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
         "warnings": warnings,
         "baseline": baseline,
         "attempt_ledger_present": ledger.is_file(),
-        "lineage_coverage": "native checkpoint records only; missing parents are not inferred",
+        "lineage_coverage": (
+            "native evolutionary ancestry only when recorded; independent proposals have no parents"
+            if default_lineage == "evolutionary_ancestry"
+            else "independent proposal records; parent relationships are never fabricated"
+        ),
         "validation_available": pinned and status == "complete",
         "dispositions": dispositions,
         "sealed_record": sealed,
         "seal_identity": reload.get("seal_identity"),
         "evidence_inventory_verification": inventory_verification,
+        "content_evaluation_index": by_content,
         "known_reference": {
             "reference_id": (known_reference or {}).get("reference_id"),
             "comparators": (known_reference or {}).get("comparators"),
@@ -1148,6 +1219,11 @@ def detail(out: Path, benchmark: str, evaluator: Path, status: str, best_metrics
             "evolutionary_discovery": False,
             "verification": (known_reference or {}).get("verification"),
             "source_sha256": (known_reference or {}).get("source_sha256"),
+            "content_id": content_id((known_reference or {}).get("source_sha256"))
+            if (known_reference or {}).get("source_sha256")
+            else None,
+            "evaluation_id": evaluation_id(kind="reference", identity="batcher_oddeven_n8_s19_v1"),
+            "lineage_kind": "reference_construction",
         }
         if known_reference
         else None,

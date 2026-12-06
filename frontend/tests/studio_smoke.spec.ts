@@ -149,6 +149,11 @@ test("unified discovery exposes native benchmark controls and preserves candidat
     return route.fallback();
   });
   await page.route("**/api/representation/openevolve/runs/sort-oe-fixture",route=>route.fulfill({json:run}));
+  await page.route("**/api/discovery/selection/validate",async route=>{
+    const body=route.request().postDataJSON() as Record<string,unknown>;
+    return route.fulfill({json:{selection:body,available:true,reason:null}});
+  });
+  await page.route("**/api/discovery/comparison",route=>route.fulfill({json:{items:[],latest:null}}));
   await page.goto("http://127.0.0.1:8765/");
   await expect(page.getByTestId("nav-discovery")).toHaveAttribute("aria-current","page");
   await expect(page.getByTestId("discovery-condition")).toHaveValue("evolutionary");
@@ -160,6 +165,7 @@ test("unified discovery exposes native benchmark controls and preserves candidat
   await expect(page.getByTestId("discovery-candidate-id")).toHaveText("native:a");
   await expect(page.getByTestId("discovery-source")).toContainText("# a");
   await expect(page.getByTestId("discovery-lineage")).toBeVisible();
+  await expect(page.getByTestId("discovery-lineage")).toContainText("Content identity");
   await page.getByTestId("perspective-evidence").click();
   await expect(page.getByTestId("discovery-candidate")).toHaveValue("native:a");
   await expect(page.getByTestId("discovery-validation")).toContainText("held out passed");

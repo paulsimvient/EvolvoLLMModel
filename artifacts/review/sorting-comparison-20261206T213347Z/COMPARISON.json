@@ -1,0 +1,276 @@
+{
+  "budgets": {
+    "evolutionary": {
+      "iterations": 1,
+      "semantics": "native_openevolve_iterations"
+    },
+    "llm_sample": {
+      "samples": 2,
+      "semantics": "independent_sample_count_not_openevolve_iterations"
+    }
+  },
+  "conditions": {
+    "evolutionary": {
+      "comparators": 28,
+      "condition_id": "evolutionary",
+      "dispositions": {
+        "attempt_records_retained": 2,
+        "computational_correctness": "correct",
+        "evidence_completeness": "complete",
+        "evidence_verification_status": "verified",
+        "execution_status": "complete",
+        "independent_verification": {
+          "comparators": 28,
+          "error": null,
+          "exhaustive_binary_cases": 256,
+          "exhaustive_binary_passed": 256,
+          "implementation": "independent_verify_v1",
+          "integer_cases": 4,
+          "integer_passed": 4,
+          "status": "verified",
+          "zero_one_verified": true
+        },
+        "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+        "reasons": [
+          "no_verified_improvement_over_seed",
+          "acceptance_not_inferred_from_native_best_pointer"
+        ],
+        "recorded_improvement": {
+          "best_comparators": 28,
+          "known_reference_comparators": 19,
+          "seed_comparators": 28,
+          "vs_known_reference": false,
+          "vs_seed": false
+        },
+        "reference_comparison": {
+          "best_comparators": 28,
+          "best_zero_one_verified": true,
+          "improved_compactness": false,
+          "improved_vs_known_reference": false,
+          "improved_vs_seed": false,
+          "known_reference_comparators": 19,
+          "known_reference_construction": "literature_batcher_odd_even_mergesort",
+          "known_reference_evolutionary_discovery": false,
+          "known_reference_id": "batcher_oddeven_n8_s19_v1",
+          "known_reference_zero_one_verified": true,
+          "seed_comparators": 28,
+          "seed_zero_one_verified": true
+        },
+        "scientific_acceptance": "not_accepted"
+      },
+      "error": null,
+      "evolutionary_search": true,
+      "label": "Native OpenEvolve",
+      "metrics": {
+        "combined_score": 1.5625,
+        "comparators": 28,
+        "exhaustive_binary_cases": 256,
+        "exhaustive_binary_passed": 256,
+        "exhaustive_correct": 1.0,
+        "held_out_accuracy": 1.0,
+        "held_out_cases": 128,
+        "held_out_passed": 128,
+        "iteration": 0,
+        "program_id": "1e5f3317-9fc0-4fbb-9397-1a96ffb7df70",
+        "train_accuracy": 1.0,
+        "train_cases": 128,
+        "train_passed": 128,
+        "valid_network": 1.0
+      },
+      "model_calls": null,
+      "run_id": "sort-oe-n9m0i_pq",
+      "seal_identity": "3187c059d726a675938a844e1282185dd2f9ea5b570264f678f65d6365e59273",
+      "status": "complete"
+    },
+    "known_reference_19": {
+      "comparators": 19,
+      "condition_id": "known_reference_19",
+      "construction": "literature_batcher_odd_even_mergesort",
+      "content_id": "content:979d17602994e778dc207170a3f876d84c9a03caa8e778f25061ba100402d497",
+      "evaluation_id": "evaluation:reference:batcher_oddeven_n8_s19_v1",
+      "evolutionary_search": false,
+      "label": "Known 19-CE Batcher reference",
+      "note": "Literature construction; not an evolutionary discovery.",
+      "source_sha256": "979d17602994e778dc207170a3f876d84c9a03caa8e778f25061ba100402d497",
+      "zero_one_verified": true
+    },
+    "llm_sample": {
+      "comparators": 28,
+      "condition_id": "llm_sample",
+      "dispositions": {
+        "attempt_records_retained": 3,
+        "computational_correctness": "correct",
+        "evidence_completeness": "complete",
+        "evidence_verification_status": "verified",
+        "execution_status": "complete",
+        "independent_verification": {
+          "comparators": 28,
+          "error": null,
+          "exhaustive_binary_cases": 256,
+          "exhaustive_binary_passed": 256,
+          "implementation": "independent_verify_v1",
+          "integer_cases": 4,
+          "integer_passed": 4,
+          "status": "verified",
+          "zero_one_verified": true
+        },
+        "note": "Execution completion, computational correctness, evidence completeness, recorded improvement and scientific acceptance are independent dispositions. Green software status is not acceptance.",
+        "reasons": [
+          "no_verified_improvement_over_seed",
+          "acceptance_not_inferred_from_native_best_pointer"
+        ],
+        "recorded_improvement": {
+          "best_comparators": 28,
+          "known_reference_comparators": 19,
+          "seed_comparators": 28,
+          "vs_known_reference": false,
+          "vs_seed": false
+        },
+        "reference_comparison": {
+          "best_comparators": 28,
+          "best_zero_one_verified": true,
+          "improved_compactness": false,
+          "improved_vs_known_reference": false,
+          "improved_vs_seed": false,
+          "known_reference_comparators": 19,
+          "known_reference_construction": "literature_batcher_odd_even_mergesort",
+          "known_reference_evolutionary_discovery": false,
+          "known_reference_id": "batcher_oddeven_n8_s19_v1",
+          "known_reference_zero_one_verified": true,
+          "seed_comparators": 28,
+          "seed_zero_one_verified": true
+        },
+        "scientific_acceptance": "not_accepted"
+      },
+      "error": null,
+      "evolutionary_search": false,
+      "label": "Independent LLM sampling",
+      "metrics": {
+        "combined_score": 1.5625,
+        "comparators": 28,
+        "exhaustive_binary_cases": 256,
+        "exhaustive_binary_passed": 256,
+        "exhaustive_correct": 1.0,
+        "held_out_accuracy": 1.0,
+        "held_out_cases": 128,
+        "held_out_passed": 128,
+        "program_id": "seed",
+        "train_accuracy": 1.0,
+        "train_cases": 128,
+        "train_passed": 128,
+        "valid_network": 1.0
+      },
+      "model_calls": [
+        {
+          "elapsed_s": 1.9144331669958774,
+          "eval_count": 103,
+          "eval_duration": 1842286000,
+          "inference_options": {
+            "temperature": 0.8
+          },
+          "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+          "prompt_eval_count": 76,
+          "prompt_eval_duration": 37570000,
+          "prompt_sha256": "b5e74c9b5538d0e76f7f39db4fcc687bf3cd3ff71b9a82874b3b9546d9ab4a1e",
+          "sample": 1,
+          "total_duration": 1901842958
+        },
+        {
+          "elapsed_s": 0.9688248749880586,
+          "eval_count": 53,
+          "eval_duration": 946371000,
+          "inference_options": {
+            "temperature": 0.8
+          },
+          "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+          "prompt_eval_count": 76,
+          "prompt_eval_duration": 18483000,
+          "prompt_sha256": "b5e74c9b5538d0e76f7f39db4fcc687bf3cd3ff71b9a82874b3b9546d9ab4a1e",
+          "sample": 2,
+          "total_duration": 967646416
+        }
+      ],
+      "run_id": "sort-llm-unl0brg1",
+      "seal_identity": "9e8bb7727a91bafb14615939c72e078539201ac468da47f8c4659fbc6f486c96",
+      "status": "complete"
+    },
+    "seed_reference": {
+      "comparators": 28,
+      "condition_id": "seed_reference",
+      "content_id": "content:eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+      "evaluation_id": "evaluation:reference:seed",
+      "evolutionary_search": false,
+      "label": "Original seed (28-CE insertion)",
+      "note": "Fixed launch seed; not an evolutionary discovery.",
+      "source_sha256": "eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+      "zero_one_verified": true
+    }
+  },
+  "elapsed_s": 8.063627167022787,
+  "experiment_id": "sorting_network_compactness_v1",
+  "finished_at": "2026-12-06T21:33:47.706162+00:00",
+  "kind": "sorting_comparative_snapshot",
+  "methodology": {
+    "conditions": [
+      "seed_reference",
+      "known_reference_19",
+      "llm_sample",
+      "evolutionary"
+    ],
+    "controls": {
+      "budget_comparison": "OpenEvolve iteration count is not equated with independent sample count. Each condition records its own budget semantics.",
+      "evaluator": "experiments/openevolve_sorting_network/evaluator.py",
+      "independent_verifier": "experiments/openevolve_sorting_network/independent_verify.py",
+      "shared_evidence_rules": "discovery_evidence.publish_terminal_evidence"
+    },
+    "experiment_id": "sorting_network_compactness_v1",
+    "non_claims": [
+      "A single diagnostic comparison does not establish evolutionary advantage.",
+      "Unsuccessful searches remain scientifically acceptable evidence."
+    ],
+    "recorded_fields": [
+      "model",
+      "model_digest",
+      "prompt_sha256",
+      "inference_options",
+      "budget",
+      "model_calls",
+      "token_usage_where_available",
+      "evaluation_attempts",
+      "elapsed_s",
+      "dispositions"
+    ],
+    "references": {
+      "known_reference_19": {
+        "comparators": 19,
+        "condition_id": "known_reference_19",
+        "construction": "literature_batcher_odd_even_mergesort",
+        "content_id": "content:979d17602994e778dc207170a3f876d84c9a03caa8e778f25061ba100402d497",
+        "evaluation_id": "evaluation:reference:batcher_oddeven_n8_s19_v1",
+        "evolutionary_search": false,
+        "label": "Known 19-CE Batcher reference",
+        "note": "Literature construction; not an evolutionary discovery.",
+        "source_sha256": "979d17602994e778dc207170a3f876d84c9a03caa8e778f25061ba100402d497",
+        "zero_one_verified": true
+      },
+      "seed_reference": {
+        "comparators": 28,
+        "condition_id": "seed_reference",
+        "content_id": "content:eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+        "evaluation_id": "evaluation:reference:seed",
+        "evolutionary_search": false,
+        "label": "Original seed (28-CE insertion)",
+        "note": "Fixed launch seed; not an evolutionary discovery.",
+        "source_sha256": "eef1a4469997ffaa4d111c162d4c0bce6faa93b1b20921f8256db14eed0fb8da",
+        "zero_one_verified": true
+      }
+    }
+  },
+  "model": "qwen2.5-coder:7b",
+  "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+  "scientific_assessment": {
+    "evolutionary_advantage_claimed": false,
+    "note": "Diagnostic comparison only. Acceptance requires sealed improvement over seed under complete evidence; this package does not assert that."
+  },
+  "started_at": "2026-12-06T21:33:39.642237+00:00"
+}

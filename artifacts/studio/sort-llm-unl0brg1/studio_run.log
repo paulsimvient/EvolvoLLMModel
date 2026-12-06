@@ -1,0 +1,36 @@
+{
+  "condition": "llm_sample",
+  "model": "qwen2.5-coder:7b",
+  "samples": 2,
+  "model_calls": [
+    {
+      "sample": 1,
+      "elapsed_s": 1.9144331669958774,
+      "eval_count": 103,
+      "prompt_eval_count": 76,
+      "eval_duration": 1842286000,
+      "prompt_eval_duration": 37570000,
+      "total_duration": 1901842958,
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "inference_options": {
+        "temperature": 0.8
+      },
+      "prompt_sha256": "b5e74c9b5538d0e76f7f39db4fcc687bf3cd3ff71b9a82874b3b9546d9ab4a1e"
+    },
+    {
+      "sample": 2,
+      "elapsed_s": 0.9688248749880586,
+      "eval_count": 53,
+      "prompt_eval_count": 76,
+      "eval_duration": 946371000,
+      "prompt_eval_duration": 18483000,
+      "total_duration": 967646416,
+      "model_digest": "dae161e27b0e90dd1856c8bb3209201fd6736d8eb66298e75ed87571486f4364",
+      "inference_options": {
+        "temperature": 0.8
+      },
+      "prompt_sha256": "b5e74c9b5538d0e76f7f39db4fcc687bf3cd3ff71b9a82874b3b9546d9ab4a1e"
+    }
+  ],
+  "note": "independent sampling; not evolutionary search"
+}
